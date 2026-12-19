@@ -1,5 +1,5 @@
 /**
- * User profile and role management for multi-user Hermes Studio.
+ * User profile and role management for multi-user Nexora.
  * Tracks user roles (super_admin vs regular_admin) and profile bindings.
  */
 import { getRedisClient, getRedisClientSync } from './redis-client'

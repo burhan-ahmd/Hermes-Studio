@@ -50,12 +50,12 @@ function NexoraStatsCard() {
     ['Cost', '$0', 'free tier (Composio + Groq)'],
   ]
   return (
-    <GlassCard title="Connectors & Usage" accentColor="#0d9488">
+    <GlassCard title="Connectors & Usage" accentColor="#6d28d9">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tiles.map(([label, value, sub]) => (
           <div key={label} className="rounded-2xl border p-3" style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-card)' }}>
-            <div className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--theme-muted)' }}>{label}</div>
-            <div className="mt-1 text-xl font-bold" style={{ color: 'var(--theme-text)' }}>{value}</div>
+            <div className="flex items-center gap-2"><span className="grid size-6 place-items-center rounded-lg text-[11px] font-bold text-white" style={{ background: 'linear-gradient(135deg,#6d28d9,#2563eb)' }}>✦</span><span className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--theme-muted)' }}>{label}</span></div>
+            <div className="mt-1.5 text-2xl font-extrabold" style={{ color: 'var(--theme-text)' }}>{value}</div>
             <div className="mt-0.5 truncate text-[11px]" title={sub} style={{ color: 'var(--theme-muted)' }}>{sub}</div>
           </div>
         ))}
@@ -66,7 +66,8 @@ function NexoraStatsCard() {
         </div>
       )}
       {d.cost_note && <div className="mt-1 text-[11px]" style={{ color: 'var(--theme-muted)' }}>{d.cost_note}</div>}
-    </GlassCard>
+          {d.free_tool_call_limit ? (<div className="mt-4"><div className="mb-1 flex justify-between text-[11px] font-semibold" style={{ color: 'var(--theme-muted)' }}><span>Composio free usage</span><span>{d.tool_calls_used} / {d.free_tool_call_limit}</span></div><div className="h-2.5 overflow-hidden rounded-full" style={{ background: 'var(--theme-border)' }}><div className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, ((d.tool_calls_used||0)/d.free_tool_call_limit)*100)}%`, background: 'linear-gradient(90deg,#6d28d9,#2563eb)' }} /></div></div>) : null}
+</GlassCard>
   )
 }
 
@@ -700,7 +701,7 @@ export function DashboardScreen() {
           className="size-12 md:size-14 rounded-xl shadow-md shadow-indigo-500/10 border border-[var(--theme-border)]"
         />
         <h1 className="text-sm font-semibold text-ink tracking-wide">
-          Hermes Studio
+          Nexora
         </h1>
         <div className="mt-1 grid w-full max-w-2xl grid-cols-2 gap-2 sm:grid-cols-4">
           <QuickAction

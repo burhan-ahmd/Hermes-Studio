@@ -51,8 +51,8 @@ export function ConnectionCheckStep({
       if (!connected) {
         setLastError(
           data.error === 'server_timeout'
-            ? 'Hermes Agent did not respond in time.'
-            : 'Hermes Agent is not reachable yet.',
+            ? 'Nexora Agent did not respond in time.'
+            : 'Nexora Agent is not reachable yet.',
         )
       }
     } catch (error) {

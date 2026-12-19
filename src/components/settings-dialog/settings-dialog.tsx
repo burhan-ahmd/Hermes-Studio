@@ -308,7 +308,7 @@ function HermesContent() {
   if (!configAvailable) {
     return (
       <BackendUnavailableState
-        feature="Hermes Agent Settings"
+        feature="Nexora Agent Settings"
         description={getUnavailableReason('config')}
       />
     )
@@ -1758,7 +1758,7 @@ export function SettingsDialog({
                 Settings
               </DialogTitle>
               <DialogDescription className="sr-only">
-                Configure Hermes Studio
+                Configure Nexora
               </DialogDescription>
             </div>
             <DialogClose

@@ -1,5 +1,5 @@
 /**
- * Hermes Agent version detection and compatibility checking.
+ * Nexora Agent version detection and compatibility checking.
  * Ensures Studio is compatible with the running Hermes gateway version.
  */
 
@@ -117,7 +117,7 @@ export function checkCompatibility(versionStr: string): {
   // Check minimum version
   if (compareVersions(parsed, minimumVersion) < 0) {
     warnings.push(
-      `Hermes Agent ${versionStr} is below the minimum supported version ${minimumVersion.major}.${minimumVersion.minor}.${minimumVersion.patch}. Some features may not work.`,
+      `Nexora Agent ${versionStr} is below the minimum supported version ${minimumVersion.major}.${minimumVersion.minor}.${minimumVersion.patch}. Some features may not work.`,
     )
   }
 
@@ -129,7 +129,7 @@ export function checkCompatibility(versionStr: string): {
 
     if (versionGap >= 2) {
       warnings.push(
-        `Hermes Agent is ${versionGap} minor versions behind recommended (${recommendedVersion.major}.${recommendedVersion.minor}.${recommendedVersion.patch}). Please update for latest features and fixes.`,
+        `Nexora Agent is ${versionGap} minor versions behind recommended (${recommendedVersion.major}.${recommendedVersion.minor}.${recommendedVersion.patch}). Please update for latest features and fixes.`,
       )
     }
   }
@@ -157,10 +157,10 @@ export async function getVersionInfo(): Promise<VersionInfo | null> {
     const compat = checkCompatibility(info.version)
     if (!compat.compatible || compat.warnings.length > 0) {
       console.log(
-        `[version] Hermes Agent ${info.version}: ${compat.warnings.join('; ')}`,
+        `[version] Nexora Agent ${info.version}: ${compat.warnings.join('; ')}`,
       )
     } else {
-      console.log(`[version] Hermes Agent ${info.version} compatible`)
+      console.log(`[version] Nexora Agent ${info.version} compatible`)
     }
   }
 

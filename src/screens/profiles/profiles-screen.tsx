@@ -1,3 +1,4 @@
+import { useChatSettingsStore } from '@/hooks/use-chat-settings'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { HugeiconsIcon } from '@hugeicons/react'
@@ -201,6 +202,7 @@ export function ProfilesScreen() {
         ...(wizardModel ? { model: wizardModel } : {}),
         ...(wizardProvider ? { provider: wizardProvider } : {}),
       })
+      useChatSettingsStore.getState().updateSettings({ displayName: newProfileName.trim() })
       toast(`Created profile ${newProfileName.trim()}`, { type: 'success' })
       setCreateOpen(false)
       resetWizard()
@@ -219,6 +221,7 @@ export function ProfilesScreen() {
     setBusyName(name)
     try {
       await postJson('/api/profiles/activate', { name })
+      useChatSettingsStore.getState().updateSettings({ displayName: name })
       toast(`Activated profile ${name}`, { type: 'success' })
       await refreshProfiles()
     } catch (error) {
@@ -260,6 +263,7 @@ export function ProfilesScreen() {
         oldName: renameTarget.name,
         newName: renameValue.trim(),
       })
+      useChatSettingsStore.getState().updateSettings({ displayName: renameValue.trim() })
       toast(`Renamed ${renameTarget.name} → ${renameValue.trim()}`, {
         type: 'success',
       })

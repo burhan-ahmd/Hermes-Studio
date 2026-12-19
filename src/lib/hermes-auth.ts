@@ -20,7 +20,7 @@ export async function fetchHermesAuthStatus(
 
     throw error instanceof Error
       ? error
-      : new Error('Failed to connect to Hermes Agent')
+      : new Error('Failed to connect to Nexora Agent')
   } finally {
     globalThis.clearTimeout(timeout)
   }

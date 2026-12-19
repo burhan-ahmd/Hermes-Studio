@@ -1,0 +1,11 @@
+# Ustad Ji orders 2026-12-20
+- Pehle UI/layout, testing aakhir mein, kuch bhoolna nahi
+- Theme Nexora premium white jaisi, sirf White+Dark, Muse jaisi clean
+- Connectors page bilkul Nexora jaisa
+- Clear/Clean chat option wazeh, memory mehfooz; New Chat click par khule; chat auto-rename
+- Hermes agent logo + loading logo + favicon badlo; app naam Hermes Studio hata kar Nexora
+- Message box premium; layout better; sidebar User/green dot/moon button responsive clickable
+- Profile naam se bane to sidebar mein aaye; default profile modify ho
+- Dashboard premium graphs/boxes/icons
+- Terminal test/fix; saaray features/tools read-only test; streaming fast; sub-agents; web search; intelligent like Pandyy, memory, mistakes se seekhna
+- Saari raat testing/improve

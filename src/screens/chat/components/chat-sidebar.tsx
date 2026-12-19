@@ -57,6 +57,7 @@ import {
   selectChatProfileDisplayName,
   useChatSettingsStore,
 } from '@/hooks/use-chat-settings'
+import { setTheme } from '@/lib/theme'
 import { StatusDot } from '@/components/status-indicator'
 import {
   MenuContent,
@@ -68,14 +69,18 @@ import {
 type WorkspaceStats = Record<string, unknown>
 
 function ThemeToggleMini() {
+  const [dark, setDark] = useState(() => typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'hermes-official')
   return (
-    <span
-      className="shrink-0 rounded-lg p-1.5"
+    <button
+      type="button"
+      title={dark ? 'White theme' : 'Dark theme'}
+      aria-label={dark ? 'White theme' : 'Dark theme'}
+      onClick={() => { const next = dark ? 'hermes-os' : 'hermes-official'; setTheme(next); setDark(!dark) }}
+      className="shrink-0 rounded-lg p-1.5 transition-colors hover:bg-primary-200 dark:hover:bg-neutral-800"
       style={{ color: 'var(--theme-muted)' }}
-      aria-label="Dark mode"
     >
       <HugeiconsIcon icon={Moon02Icon} size={16} strokeWidth={1.5} />
-    </span>
+    </button>
   )
 }
 
@@ -964,7 +969,7 @@ function ChatSidebarComponent({
                   className="bg-clip-text text-[15px] font-extrabold tracking-tight text-transparent"
                   style={{ backgroundImage: 'var(--theme-grad, linear-gradient(135deg,#6d28d9,#2563eb))' }}
                 >
-                  Nexora Studio
+                  Nexora
                 </span>
               </Link>
             </motion.div>
@@ -1144,7 +1149,7 @@ function ChatSidebarComponent({
           <MenuRoot>
             <MenuTrigger
               onClick={() => handleOpenSettings('hermes')}
-              title="Profile / Settings"
+              title="Profile / Settings — click karein"
               data-tour="settings"
               className={cn(
                 'flex items-center gap-2.5 rounded-lg py-1 transition-colors hover:bg-primary-200 dark:hover:bg-neutral-800 flex-1 min-w-0',

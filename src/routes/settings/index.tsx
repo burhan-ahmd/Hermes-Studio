@@ -419,7 +419,7 @@ function SettingsRoute() {
 
         {/* Content area */}
         <div className="flex-1 min-w-0 flex flex-col gap-4">
-          {/* ── Hermes Agent ──────────────────────────────────── */}
+          {/* ── Nexora Agent ──────────────────────────────────── */}
           {activeSection === 'hermes' && (
             <HermesConfigSection activeView="hermes" />
           )}
@@ -966,7 +966,7 @@ function IntegrationsSection() {
     <>
     <SettingsSection
       title="Integrations"
-      description="Connect external services used by Hermes Studio features."
+      description="Connect external services used by Nexora features."
       icon={SparklesIcon}
     >
       <SettingsRow
@@ -1491,7 +1491,7 @@ function ChatDisplaySection() {
           />
         </SettingsRow>
       </SettingsSection>
-      {/* Mobile Navigation removed — not relevant for Hermes Studio */}
+      {/* Mobile Navigation removed — not relevant for Nexora */}
     </>
   )
 }
@@ -1580,7 +1580,7 @@ function _LoaderStyleSection() {
   )
 }
 
-// ── Hermes Agent Configuration ──────────────────────────────────────
+// ── Nexora Agent Configuration ──────────────────────────────────────
 
 type HermesProvider = {
   id: string
@@ -1776,7 +1776,7 @@ function HermesConfigSection({
   if (loading) {
     return (
       <SettingsSection
-        title="Hermes Agent"
+        title="Nexora Agent"
         description="Loading configuration..."
         icon={Settings02Icon}
       >
@@ -1791,12 +1791,12 @@ function HermesConfigSection({
   if (!data) {
     return (
       <SettingsSection
-        title="Hermes Agent"
+        title="Nexora Agent"
         description="Could not load Hermes configuration."
         icon={Settings02Icon}
       >
         <p className="text-sm" style={{ color: 'var(--theme-muted)' }}>
-          Make sure Hermes Agent is running on localhost:8642
+          Make sure Nexora Agent is running on localhost:8642
         </p>
       </SettingsSection>
     )
@@ -1856,7 +1856,7 @@ function HermesConfigSection({
     <>
       <SettingsSection
         title="Model & Provider"
-        description="Configure the default AI model for Hermes Agent."
+        description="Configure the default AI model for Nexora Agent."
         icon={SourceCodeSquareIcon}
       >
         <SettingsRow
@@ -2042,7 +2042,7 @@ function HermesConfigSection({
 
       <SettingsSection
         title="Memory"
-        description="Configure Hermes Agent memory and user profiles."
+        description="Configure Nexora Agent memory and user profiles."
         icon={UserIcon}
       >
         <SettingsRow
@@ -2166,7 +2166,7 @@ function HermesConfigSection({
 
       <SettingsSection
         title="About"
-        description="Hermes Agent runtime information."
+        description="Nexora Agent runtime information."
         icon={Notification03Icon}
       >
         <SettingsRow
@@ -3424,7 +3424,7 @@ function SystemdAutoStartSection() {
           }}
         >
           <p style={{ ...headingStyle, fontWeight: 400, ...muteStyle }}>
-            You can still start Hermes Studio manually:
+            You can still start Nexora manually:
           </p>
           <pre
             style={{
