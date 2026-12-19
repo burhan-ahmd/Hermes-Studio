@@ -43,7 +43,7 @@ export function useVoiceInput(
   options: UseVoiceInputOptions = {},
 ): UseVoiceInputReturn {
   const {
-    lang = 'en-US',
+    lang = 'ur-PK',
     interim = true,
     onResult,
     onInterim,

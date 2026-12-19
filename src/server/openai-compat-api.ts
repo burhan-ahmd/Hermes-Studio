@@ -78,7 +78,7 @@ export async function buildRequestBody(
 ): Promise<OpenAIChatRequest> {
   const hasImage = messages.some((m) => Array.isArray(m.content) && m.content.some((c: any) => c?.type === 'image_url'))
   const model = hasImage
-    ? (process.env.NEXORA_VISION_MODEL || 'meta-llama/llama-4-maverick-17b-128e-instruct')
+    ? (process.env.NEXORA_VISION_MODEL || 'qwen/qwen3.8-27b')
     : options.model && options.model !== 'default'
       ? options.model
       : await getDefaultModel()
@@ -191,8 +191,8 @@ export async function openaiChat(
   let response = await doFetch(finalMessages)
   if (!response.ok) {
     const peek = await response.clone().text().catch(() => '')
-    if (peek.includes('model_not_found')) {
-      for (const vm of ['meta-llama/llama-4-scout-17b-16e-instruct','llama-3.2-90b-vision-preview','llama-3.2-11b-vision-preview']) {
+    if (peek.includes('model_not_found') || peek.includes('model_decommissioned')) {
+      for (const vm of ['qwen/qwen3.8-27b','meta-llama/llama-4-scout-17b-16e-instruct']) {
         response = await fetch(`${HERMES_API}/v1/chat/completions`, { method: 'POST', headers,
           body: JSON.stringify({ ...(await buildRequestBody(finalMessages, options)), model: vm }), signal: options.signal })
         if (response.ok) break

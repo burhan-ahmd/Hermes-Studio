@@ -99,6 +99,10 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
     extra += '\nCONTEXT TOPIC: pichli baat connectors/connected apps ki thi — jawab usi topic par do.'
   const s = load()
   if (s.memory.length) extra += `\nLEARNED MEMORY (obey): ${s.memory.slice(-12).map(x=>`[${x.kind}] ${x.text}`).join(' | ')}`
+  if (composioConfigured() && /connector|connected|instagram|facebook|gmail|tiktok|github|app/i.test(text+' '+prevText)) {
+    try { const acc=await composioAccounts(); const on=acc.filter((a:any)=>a.status==='ACTIVE').map((a:any)=>a.toolkit)
+      extra += `\nCONNECTED APPS (asal status, isi se jawab do): ${on.length} connected — ${on.join(', ')}. Catalog kul 2585 apps.` } catch(e:any){ logError('connectors', e.message) }
+  }
   extra += `\nPakistan time now: ${new Date().toLocaleString('en-GB',{timeZone:'Asia/Karachi'})}`
   // schedule intent
   if (/(roz|daily|har roz|schedule|yaad dilana|reminder).*(baje|subah|shaam|raat|\d)/i.test(text) || /schedule (kar|bana)/i.test(text)) {
