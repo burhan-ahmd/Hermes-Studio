@@ -524,6 +524,7 @@ function ChatSidebarComponent({
     pathname === '/new' || pathname.startsWith('/chat/new')
   const _isSettingsActive = pathname === '/settings'
   const isSkillsActive = pathname === '/skills'
+  const isConnectorsActive = pathname === '/connectors'
   const isProfilesActive = pathname === '/profiles'
   const isFilesActive = pathname === '/files'
   const isTerminalActive = pathname === '/terminal'
@@ -866,6 +867,13 @@ function ChatSidebarComponent({
       label: 'Skills',
       active: isSkillsActive,
       dataTour: 'skills',
+    },
+    {
+      kind: 'link',
+      to: '/connectors',
+      icon: PuzzleIcon,
+      label: 'Connectors',
+      active: isConnectorsActive,
     },
     {
       kind: 'link',

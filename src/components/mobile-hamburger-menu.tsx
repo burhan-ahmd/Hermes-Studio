@@ -59,6 +59,13 @@ const NAV_ITEMS = [
     match: (p: string) => p.startsWith('/memory'),
   },
   {
+    id: 'connectors',
+    label: 'Connectors',
+    icon: PuzzleIcon,
+    to: '/connectors',
+    match: (p: string) => p.startsWith('/connectors'),
+  },
+  {
     id: 'skills',
     label: 'Skills',
     icon: PuzzleIcon,

@@ -24,6 +24,7 @@ import { Route as HelpRouteImport } from './routes/help'
 import { Route as FilesRouteImport } from './routes/files'
 import { Route as DocsRouteImport } from './routes/docs'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as ConnectorsRouteImport } from './routes/connectors'
 import { Route as ConductorRouteImport } from './routes/conductor'
 import { Route as AuditRouteImport } from './routes/audit'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
@@ -193,6 +194,11 @@ const DocsRoute = DocsRouteImport.update({
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConnectorsRoute = ConnectorsRouteImport.update({
+  id: '/connectors',
+  path: '/connectors',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConductorRoute = ConductorRouteImport.update({
@@ -683,6 +689,7 @@ export interface FileRoutesByFullPath {
   '/analytics': typeof AnalyticsRoute
   '/audit': typeof AuditRoute
   '/conductor': typeof ConductorRoute
+  '/connectors': typeof ConnectorsRoute
   '/dashboard': typeof DashboardRoute
   '/docs': typeof DocsRoute
   '/files': typeof FilesRoute
@@ -795,6 +802,7 @@ export interface FileRoutesByTo {
   '/analytics': typeof AnalyticsRoute
   '/audit': typeof AuditRoute
   '/conductor': typeof ConductorRoute
+  '/connectors': typeof ConnectorsRoute
   '/dashboard': typeof DashboardRoute
   '/docs': typeof DocsRoute
   '/files': typeof FilesRoute
@@ -907,6 +915,7 @@ export interface FileRoutesById {
   '/analytics': typeof AnalyticsRoute
   '/audit': typeof AuditRoute
   '/conductor': typeof ConductorRoute
+  '/connectors': typeof ConnectorsRoute
   '/dashboard': typeof DashboardRoute
   '/docs': typeof DocsRoute
   '/files': typeof FilesRoute
@@ -1021,6 +1030,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/audit'
     | '/conductor'
+    | '/connectors'
     | '/dashboard'
     | '/docs'
     | '/files'
@@ -1133,6 +1143,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/audit'
     | '/conductor'
+    | '/connectors'
     | '/dashboard'
     | '/docs'
     | '/files'
@@ -1244,6 +1255,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/audit'
     | '/conductor'
+    | '/connectors'
     | '/dashboard'
     | '/docs'
     | '/files'
@@ -1357,6 +1369,7 @@ export interface RootRouteChildren {
   AnalyticsRoute: typeof AnalyticsRoute
   AuditRoute: typeof AuditRoute
   ConductorRoute: typeof ConductorRoute
+  ConnectorsRoute: typeof ConnectorsRoute
   DashboardRoute: typeof DashboardRoute
   DocsRoute: typeof DocsRoute
   FilesRoute: typeof FilesRoute
@@ -1546,6 +1559,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/connectors': {
+      id: '/connectors'
+      path: '/connectors'
+      fullPath: '/connectors'
+      preLoaderRoute: typeof ConnectorsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/conductor': {
@@ -2357,6 +2377,7 @@ const rootRouteChildren: RootRouteChildren = {
   AnalyticsRoute: AnalyticsRoute,
   AuditRoute: AuditRoute,
   ConductorRoute: ConductorRoute,
+  ConnectorsRoute: ConnectorsRoute,
   DashboardRoute: DashboardRoute,
   DocsRoute: DocsRoute,
   FilesRoute: FilesRoute,
