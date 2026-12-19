@@ -89,7 +89,7 @@ export const Route = createFileRoute('/connectors')({
 
     return (
       <div className="flex h-full flex-col" style={{ background: 'var(--theme-bg)' }}>
-        <MobilePageHeader title="Connectors" className="sticky top-0 z-20 bg-white" />
+        <MobilePageHeader title="Connectors" className="sticky top-0 z-20" />
         <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-6xl px-4 py-6 md:px-6">
           <div className="flex flex-wrap items-end justify-between gap-3">
@@ -100,11 +100,11 @@ export const Route = createFileRoute('/connectors')({
               </p>
             </div>
             <div className="flex gap-2 text-center">
-              <div className="rounded-2xl bg-white px-4 py-2 shadow-sm border" style={{ borderColor: 'var(--theme-border)' }}>
+              <div className="rounded-2xl  px-4 py-2 shadow-sm border" style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-card)' }}>
                 <div className="text-lg font-bold" style={{ color: 'var(--theme-text)' }}>{total || '—'}</div>
                 <div className="text-[11px]" style={{ color: 'var(--theme-muted)' }}>Apps</div>
               </div>
-              <div className="rounded-2xl bg-white px-4 py-2 shadow-sm border" style={{ borderColor: 'var(--theme-border)' }}>
+              <div className="rounded-2xl  px-4 py-2 shadow-sm border" style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-card)' }}>
                 <div className="text-lg font-bold text-teal-700">{connectedCount}</div>
                 <div className="text-[11px]" style={{ color: 'var(--theme-muted)' }}>Connected</div>
               </div>
@@ -112,25 +112,25 @@ export const Route = createFileRoute('/connectors')({
           </div>
 
           {setup && <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{setup}</div>}
-          {msg && <div className="mt-4 rounded-2xl border bg-white p-3 text-sm shadow-sm" style={{ borderColor: 'var(--theme-border)', color: 'var(--theme-text)' }}>{msg}</div>}
+          {msg && <div className="mt-4 rounded-2xl border  p-3 text-sm shadow-sm" style={{ borderColor: 'var(--theme-border)', color: 'var(--theme-text)' }}>{msg}</div>}
 
           <div className="sticky top-0 z-10 -mx-4 px-4 py-3 md:-mx-6 md:px-6" style={{ background: 'color-mix(in srgb, var(--theme-bg) 88%, transparent)', backdropFilter: 'blur(10px)' }}>
             <input value={q} onChange={e => setQ(e.target.value)} placeholder="App search karein… (Instagram, Gmail, Shopify)"
-              className="w-full rounded-2xl border bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:ring-2 focus:ring-teal-500/40"
-              style={{ borderColor: 'var(--theme-border)', color: 'var(--theme-text)' }} />
+              className="w-full rounded-2xl border  px-4 py-3 text-sm shadow-sm outline-none transition focus:ring-2 focus:ring-teal-500/40"
+              style={{ borderColor: 'var(--theme-border)', color: 'var(--theme-text)', background: 'var(--theme-card)' }} />
             <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1">
               {['All', ...cats].map(c => (
                 <button key={c} onClick={() => setCat(c)}
                   className="shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition"
                   style={cat === c
                     ? { background: '#0d9488', color: '#fff' }
-                    : { background: '#fff', color: 'var(--theme-muted)', border: '1px solid var(--theme-border)' }}>{c}</button>
+                    : { background: 'var(--theme-card)', color: 'var(--theme-muted)', border: '1px solid var(--theme-border)' }}>{c}</button>
               ))}
               <button onClick={() => setOnlyConnected(v => !v)}
                 className="shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition"
                 style={onlyConnected
                   ? { background: '#0f172a', color: '#fff' }
-                  : { background: '#fff', color: 'var(--theme-muted)', border: '1px solid var(--theme-border)' }}>
+                  : { background: 'var(--theme-card)', color: 'var(--theme-muted)', border: '1px solid var(--theme-border)' }}>
                 Connected only
               </button>
             </div>
@@ -138,15 +138,15 @@ export const Route = createFileRoute('/connectors')({
 
           {loading ? (
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {Array.from({ length: 8 }).map((_, i) => <div key={i} className="h-36 animate-pulse rounded-3xl bg-white shadow-sm" />)}
+              {Array.from({ length: 8 }).map((_, i) => <div key={i} className="h-36 animate-pulse rounded-3xl  shadow-sm" />)}
             </div>
           ) : filtered.length === 0 ? (
             <div className="mt-10 text-center text-sm" style={{ color: 'var(--theme-muted)' }}>Koi app nahi mili — search badal kar dekhein.</div>
           ) : (
             <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {filtered.slice(0, shown).map(a => (
-                <div key={a.slug} className="flex flex-col rounded-3xl border bg-white p-4 shadow-sm transition hover:shadow-md"
-                  style={{ borderColor: a.connected ? 'rgba(13,148,136,.35)' : 'var(--theme-border)' }}>
+                <div key={a.slug} className="flex flex-col rounded-3xl border  p-4 shadow-sm transition hover:shadow-md"
+                  style={{ borderColor: a.connected ? 'rgba(13,148,136,.35)' : 'var(--theme-border)', background: 'var(--theme-card)' }}>
                   <div className="flex items-center gap-3">
                     <span className="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-2xl bg-slate-50 text-sm font-bold text-slate-500">
                       {a.name.slice(0, 1)}
@@ -182,7 +182,7 @@ export const Route = createFileRoute('/connectors')({
                       className="rounded-2xl border px-3 py-2.5 text-xs font-medium transition hover:bg-slate-50"
                       style={{ borderColor: 'var(--theme-border)', color: 'var(--theme-muted)' }}>Tools</button>
                     <select value={a.write_permission || 'ask'} onChange={e => setPerm(a.slug, e.target.value)}
-                      className="rounded-2xl border bg-white px-2 py-2.5 text-xs" style={{ borderColor: 'var(--theme-border)' }} title="Write permission">
+                      className="rounded-2xl border px-2 py-2.5 text-xs" style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-card)', color: 'var(--theme-text)' }} title="Write permission">
                       <option value="allow">Write: Allow</option>
                       <option value="ask">Write: Ask</option>
                       <option value="deny">Write: Deny</option>

@@ -1296,7 +1296,7 @@ code {
 
 /* Muse-like premium light polish (Ustad Ji 2026-12-20): smooth, soft, white.
    Sirf polish hai — koi feature/layout remove nahi, dark themes untouched. */
-:root {
+[data-theme='hermes-os'] {
   --theme-bg: #f6f7f9;
   --theme-border: #e6e8ee;
   --theme-border-subtle: #eef0f4;
