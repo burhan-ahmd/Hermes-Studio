@@ -56,7 +56,7 @@ export function ChatEmptyState({
           />
           <img
             src="/hermes-avatar.webp"
-            alt="Hermes"
+            alt="Nexora"
             className="relative size-20 rounded-2xl"
             style={{
               boxShadow:

@@ -90,9 +90,9 @@ export function HelpScreen() {
         <section id="getting-started" style={sectionStyle}>
           <h2 style={h2Style}>1. Getting Started</h2>
 
-          <h3 style={h3Style}>Connecting to Hermes Gateway</h3>
+          <h3 style={h3Style}>Connecting to Nexora Gateway</h3>
           <p style={pStyle}>
-            Nexora communicates with your AI agents through the Hermes Gateway server. Before you can use any features, you need to establish a connection.
+            Nexora communicates with your AI agents through the Nexora Gateway server. Before you can use any features, you need to establish a connection.
           </p>
           <ol style={olStyle}>
             <li>Open the Settings screen by clicking the gear icon in the sidebar or pressing <kbd style={kbdStyle}>Ctrl+,</kbd>.</li>
@@ -102,7 +102,7 @@ export function HelpScreen() {
             <li>A green indicator in the top bar confirms a successful connection.</li>
           </ol>
           <div style={tipStyle}>
-            <strong>Tip:</strong> If you are running Hermes Gateway locally, the default URL is usually <code>http://localhost:3001</code>. The connection status indicator in the top navigation bar shows green when connected and red when disconnected.
+            <strong>Tip:</strong> If you are running Nexora Gateway locally, the default URL is usually <code>http://localhost:3001</code>. The connection status indicator in the top navigation bar shows green when connected and red when disconnected.
           </div>
 
           <h3 style={h3Style}>First-time Setup</h3>
@@ -668,7 +668,7 @@ export function HelpScreen() {
             <li>Multiple terminal tabs are supported - click <strong>+</strong> to create a new tab.</li>
           </ol>
           <div style={noteStyle}>
-            <strong>Note:</strong> The terminal is connected to the same system where your Hermes Gateway runs. Commands execute on that machine.
+            <strong>Note:</strong> The terminal is connected to the same system where your Nexora Gateway runs. Commands execute on that machine.
           </div>
         </section>
 
@@ -729,7 +729,7 @@ export function HelpScreen() {
             Configure how Nexora connects to your gateway:
           </p>
           <ul style={ulStyle}>
-            <li><strong>Gateway URL</strong> - The HTTP address of your Hermes Gateway server.</li>
+            <li><strong>Gateway URL</strong> - The HTTP address of your Nexora Gateway server.</li>
             <li><strong>API Key</strong> - Authentication key for secured gateways.</li>
             <li><strong>Reconnect Interval</strong> - How often to retry if the connection drops (default: 5 seconds).</li>
             <li><strong>WebSocket</strong> - Enable/disable WebSocket for real-time streaming (recommended: enabled).</li>
@@ -793,7 +793,7 @@ export function HelpScreen() {
 
           <h3 style={h3Style}>Systemd Auto-start</h3>
           <p style={pStyle}>
-            Configure Hermes Gateway to start automatically with your system:
+            Configure Nexora Gateway to start automatically with your system:
           </p>
           <ol style={olStyle}>
             <li>In Settings, find the <strong>System</strong> section.</li>
@@ -994,7 +994,7 @@ export function HelpScreen() {
           </p>
           <ol style={olStyle}>
             <li>Verify your Gateway URL is correct in Settings (check for typos, correct port number).</li>
-            <li>Ensure the Hermes Gateway server is running. If you installed it as a systemd service, check with: <code>systemctl --user status hermes-gateway</code>.</li>
+            <li>Ensure the Nexora Gateway server is running. If you installed it as a systemd service, check with: <code>systemctl --user status hermes-gateway</code>.</li>
             <li>Check that no firewall is blocking the connection port.</li>
             <li>If using a remote server, ensure your network can reach it (try pinging the host).</li>
             <li>Try the <strong>Test Connection</strong> button in Settings - it provides specific error messages.</li>
@@ -1016,7 +1016,7 @@ export function HelpScreen() {
             If certain features appear grayed out or show "unavailable":
           </p>
           <ul style={ulStyle}>
-            <li>Some features require specific gateway capabilities. Update your Hermes Gateway to the latest version.</li>
+            <li>Some features require specific gateway capabilities. Update your Nexora Gateway to the latest version.</li>
             <li>Check that required skills are installed and enabled in the Skills screen.</li>
             <li>Verify your gateway's configuration includes the necessary modules (e.g., the conductor module for missions).</li>
             <li>Ensure your connection has the appropriate permissions. Some gateways restrict features by API key scope.</li>

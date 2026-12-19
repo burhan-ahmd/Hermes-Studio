@@ -215,7 +215,7 @@ export function HermesOnboarding() {
         setBackendStatus('ready')
         setBackendMessage(
           data.capabilities.sessions
-            ? 'Backend connected. Core chat works, and Hermes gateway enhancements are available.'
+            ? 'Backend connected. Core chat works, and Nexora gateway enhancements are available.'
             : 'Backend connected. Core chat is ready.',
         )
         return
@@ -494,7 +494,7 @@ export function HermesOnboarding() {
             <div className="space-y-4 text-center">
               <img
                 src="/hermes-avatar.webp"
-                alt="Hermes"
+                alt="Nexora"
                 className="mx-auto size-20 rounded-2xl"
                 style={{
                   filter: 'drop-shadow(0 8px 24px rgba(99,102,241,0.3))',
@@ -502,7 +502,7 @@ export function HermesOnboarding() {
               />
               <h2 className="text-xl font-bold">Welcome to Nexora</h2>
               <p className="text-sm" style={mutedStyle}>
-                Works with any OpenAI-compatible backend. Hermes gateway APIs
+                Works with any OpenAI-compatible backend. Nexora gateway APIs
                 unlock sessions, memory, skills, and other extras automatically.
               </p>
               <button
@@ -572,8 +572,8 @@ export function HermesOnboarding() {
                     </p>
                     <p className="mt-2" style={mutedStyle}>
                       Use any backend that exposes{' '}
-                      <code>/v1/chat/completions</code>. If you point Hermes
-                      Workspace at a Hermes gateway, enhanced features unlock
+                      <code>/v1/chat/completions</code>. If you point Nexora
+                      Workspace at a Nexora gateway, enhanced features unlock
                       automatically.
                     </p>
                     <div
@@ -629,7 +629,7 @@ export function HermesOnboarding() {
                 <p style={mutedStyle}>Backend mode</p>
                 <p className="mt-1">
                   {backendInfo?.capabilities?.sessions
-                    ? 'Hermes gateway detected'
+                    ? 'Nexora gateway detected'
                     : 'Portable OpenAI-compatible backend'}
                 </p>
                 {configuredModel ? (
@@ -931,7 +931,7 @@ export function HermesOnboarding() {
               <div className="text-4xl">🧪</div>
               <h2 className="text-lg font-bold">Test Chat</h2>
               <p className="text-sm" style={mutedStyle}>
-                Verify that core chat works first. Enhanced Hermes features are
+                Verify that core chat works first. Enhanced Nexora features are
                 optional and appear automatically when supported.
               </p>
 
@@ -1051,8 +1051,8 @@ export function HermesOnboarding() {
               <p className="text-sm" style={mutedStyle}>
                 Core chat is set up.{' '}
                 {enhancedFeatures.length > 0
-                  ? 'This backend also exposes Hermes gateway enhancements.'
-                  : 'If you later connect a Hermes gateway, enhanced features unlock automatically.'}
+                  ? 'This backend also exposes Nexora gateway enhancements.'
+                  : 'If you later connect a Nexora gateway, enhanced features unlock automatically.'}
               </p>
               <div
                 className="grid grid-cols-3 gap-2 text-xs"

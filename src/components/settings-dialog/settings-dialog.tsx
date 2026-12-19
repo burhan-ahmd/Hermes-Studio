@@ -798,7 +798,7 @@ function AppearanceContent() {
       <div className={SETTINGS_CARD_CLASS}>
         <Row
           label="System metrics footer"
-          description="Show a persistent footer with CPU, RAM, disk, and Hermes status."
+          description="Show a persistent footer with CPU, RAM, disk, and Nexora status."
         >
           <Switch
             checked={settings.showSystemMetricsFooter}
@@ -809,7 +809,7 @@ function AppearanceContent() {
           />
         </Row>
 
-        {/* Mobile chat nav removed — not relevant for Hermes */}
+        {/* Mobile chat nav removed — not relevant for Nexora */}
       </div>
     </div>
   )
@@ -930,7 +930,7 @@ function _LoaderContent() {
   const { settings: cs, updateSettings: updateCS } = useChatSettingsStore()
   const styles: Array<{ value: LoaderStyle; label: string }> = [
     { value: 'dots', label: 'Dots' },
-    { value: 'braille-hermes', label: 'Hermes' },
+    { value: 'braille-hermes', label: 'Nexora' },
     { value: 'braille-orbit', label: 'Orbit' },
     { value: 'braille-breathe', label: 'Breathe' },
     { value: 'braille-pulse', label: 'Pulse' },
@@ -1025,7 +1025,7 @@ function ChatContent() {
           />
         </Row>
       </div>
-      {/* Loading animation removed — not relevant for Hermes */}
+      {/* Loading animation removed — not relevant for Nexora */}
     </div>
   )
 }
@@ -1134,10 +1134,10 @@ function _AdvancedContent() {
     <div className="space-y-4">
       <SectionHeader
         title="Advanced"
-        description="Hermes endpoint, connectivity, and data management."
+        description="Nexora endpoint, connectivity, and data management."
       />
       <div className={SETTINGS_CARD_CLASS}>
-        <Row label="Hermes URL" description="Used for API requests from Studio">
+        <Row label="Nexora URL" description="Used for API requests from Studio">
           <div className="w-full max-w-sm">
             <Input
               type="url"
@@ -1145,7 +1145,7 @@ function _AdvancedContent() {
               value={settings.hermesUrl}
               onChange={(e) => validateAndUpdateUrl(e.target.value)}
               className="h-8 w-full rounded-lg border-primary-200 text-sm"
-              aria-label="Hermes URL"
+              aria-label="Nexora URL"
               aria-invalid={!!urlError}
               aria-describedby={urlError ? urlErrorId : undefined}
             />
@@ -1160,14 +1160,14 @@ function _AdvancedContent() {
             )}
           </div>
         </Row>
-        <Row label="API Server Key" description="API_SERVER_KEY for non-loopback Hermes instances (v0.9.0)">
+        <Row label="API Server Key" description="API_SERVER_KEY for non-loopback Nexora instances (v0.9.0)">
           <Input
             type="password"
             placeholder="sk-…"
             value={settings.hermesApiKey}
             onChange={(e) => updateSettings({ hermesApiKey: e.target.value })}
             className="h-8 w-full max-w-sm rounded-lg border-primary-200 text-sm"
-            aria-label="Hermes API server key"
+            aria-label="Nexora API server key"
           />
         </Row>
         <Row label="Connection status">

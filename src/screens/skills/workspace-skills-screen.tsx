@@ -288,7 +288,7 @@ export function WorkspaceSkillsScreen() {
                   </div>
                 ) : visibleSkills.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-[var(--theme-border)] bg-[var(--theme-bg)]/70 px-4 py-5 text-sm text-[var(--theme-muted)]">
-                    No skills found in `~/.hermes/skills` for Hermes.
+                    No skills found in `~/.hermes/skills` for Nexora.
                   </div>
                 ) : (
                   visibleSkills.map((skill) => {

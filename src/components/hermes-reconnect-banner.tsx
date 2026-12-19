@@ -11,7 +11,7 @@ type BannerState = 'hidden' | 'disconnected' | 'connected'
 
 async function probeHermesHealth(): Promise<boolean> {
   // Use the portable-aware connection status endpoint first,
-  // which works with both full Hermes and OpenAI-compatible backends.
+  // which works with both full Nexora and OpenAI-compatible backends.
   try {
     const response = await fetch('/api/connection-status', {
       cache: 'no-store',
@@ -170,17 +170,17 @@ export function HermesReconnectBanner({
       }
 
       if (!response.ok || !payload.ok) {
-        throw new Error(payload.error || 'Failed to start Hermes agent')
+        throw new Error(payload.error || 'Failed to start Nexora agent')
       }
 
       setMessage(
         payload.message === 'already running'
-          ? 'Hermes agent is already running'
-          : 'Starting Hermes agent…',
+          ? 'Nexora agent is already running'
+          : 'Starting Nexora agent…',
       )
     } catch (error) {
       setMessage(
-        error instanceof Error ? error.message : 'Failed to start Hermes agent',
+        error instanceof Error ? error.message : 'Failed to start Nexora agent',
       )
     } finally {
       setIsStarting(false)
@@ -220,7 +220,7 @@ export function HermesReconnectBanner({
           />
           <div className="min-w-0">
             <p className="text-sm font-semibold">
-              {isDisconnected ? 'Hermes agent not connected' : 'Connected'}
+              {isDisconnected ? 'Nexora agent not connected' : 'Connected'}
             </p>
             {message ? (
               <p className="truncate text-xs opacity-80">{message}</p>

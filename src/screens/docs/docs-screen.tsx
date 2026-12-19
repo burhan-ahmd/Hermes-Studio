@@ -124,7 +124,7 @@ export function DocsScreen() {
 
           <h3 style={h3Style}>What is Nexora</h3>
           <p style={pStyle}>
-            Nexora is a full-featured web-based control panel for managing, monitoring, and orchestrating AI agents running on the Hermes Gateway. It provides a rich graphical interface for chat, multi-agent coordination, task tracking, memory management, skill installation, cron job scheduling, and system observability. The application is designed as a single-page progressive web app that connects to one or more Hermes Gateway instances via HTTP and Server-Sent Events (SSE).
+            Nexora is a full-featured web-based control panel for managing, monitoring, and orchestrating AI agents running on the Nexora Gateway. It provides a rich graphical interface for chat, multi-agent coordination, task tracking, memory management, skill installation, cron job scheduling, and system observability. The application is designed as a single-page progressive web app that connects to one or more Nexora Gateway instances via HTTP and Server-Sent Events (SSE).
           </p>
 
           <h3 style={h3Style}>Architecture</h3>
@@ -136,14 +136,14 @@ export function DocsScreen() {
             <li><strong>Routing:</strong> TanStack Router (file-based route generation) with type-safe route params and search params.</li>
             <li><strong>Data Fetching:</strong> TanStack Query for server state management with automatic caching, refetching, and optimistic updates.</li>
             <li><strong>Build System:</strong> Vite with TanStack Start for SSR-capable bundling, HMR, and production builds.</li>
-            <li><strong>Server Layer:</strong> TanStack Start server functions handle API routes. The server process runs as a Node.js HTTP server that proxies to the Hermes Gateway.</li>
+            <li><strong>Server Layer:</strong> TanStack Start server functions handle API routes. The server process runs as a Node.js HTTP server that proxies to the Nexora Gateway.</li>
             <li><strong>State Management:</strong> Zustand with persist middleware for client settings. React state and TanStack Query for ephemeral/server state.</li>
             <li><strong>Styling:</strong> Tailwind CSS 4 with a custom CSS variable theming layer. All colors are theme-aware via <code style={codeStyle}>var(--theme-*)</code> tokens.</li>
           </ul>
 
           <h3 style={h3Style}>Gateway Connection Model</h3>
           <p style={pStyle}>
-            Nexora does not directly communicate with LLM providers. Instead, it connects to a Hermes Gateway server that manages agent sessions, tool execution, memory, and provider routing. The connection model works as follows:
+            Nexora does not directly communicate with LLM providers. Instead, it connects to a Nexora Gateway server that manages agent sessions, tool execution, memory, and provider routing. The connection model works as follows:
           </p>
           <ol style={olStyle}>
             <li>On startup, the Studio server probes the configured gateway URL to detect available capabilities.</li>
@@ -205,7 +205,7 @@ export function DocsScreen() {
               <tr>
                 <td style={tdStyle}><strong>Chat</strong></td>
                 <td style={tdCodeStyle}>/chat/:sessionKey</td>
-                <td style={tdStyle}>Primary conversational interface. Features session sidebar, streaming message display, approval cards, attachment handling, inspector panel, context meter, and multi-model selection. Supports both enhanced Hermes sessions and portable chat completions.</td>
+                <td style={tdStyle}>Primary conversational interface. Features session sidebar, streaming message display, approval cards, attachment handling, inspector panel, context meter, and multi-model selection. Supports both enhanced Nexora sessions and portable chat completions.</td>
               </tr>
               <tr>
                 <td style={tdStyle}><strong>Files</strong></td>
@@ -309,7 +309,7 @@ export function DocsScreen() {
 
           <h3 style={h3Style}>Session Management</h3>
           <p style={pStyle}>
-            Every conversation in Nexora exists within a session. Sessions are server-managed entities created on the Hermes Gateway. Each session maintains its own context window, message history, tool permissions, and memory state.
+            Every conversation in Nexora exists within a session. Sessions are server-managed entities created on the Nexora Gateway. Each session maintains its own context window, message history, tool permissions, and memory state.
           </p>
           <ul style={ulStyle}>
             <li><strong>Creation:</strong> Sessions are created via <code style={codeStyle}>POST /api/sessions</code> which delegates to the gateway. Each session receives a unique key (UUID format).</li>
@@ -326,7 +326,7 @@ export function DocsScreen() {
           <ol style={olStyle}>
             <li>User sends a message via <code style={codeStyle}>POST /api/sessions/send</code> which dispatches to the gateway.</li>
             <li>The client opens an SSE connection to <code style={codeStyle}>GET /api/chat-events</code> with the session key as a query parameter.</li>
-            <li>The server proxies SSE events from the Hermes Gateway, forwarding token-by-token streaming data.</li>
+            <li>The server proxies SSE events from the Nexora Gateway, forwarding token-by-token streaming data.</li>
             <li>Events include: <code style={codeStyle}>message_start</code>, <code style={codeStyle}>content_delta</code>, <code style={codeStyle}>content_end</code>, <code style={codeStyle}>tool_use</code>, <code style={codeStyle}>tool_result</code>, <code style={codeStyle}>approval_required</code>, <code style={codeStyle}>error</code>.</li>
             <li>The client accumulates deltas into complete messages, updating the React state incrementally for smooth rendering.</li>
             <li>When the stream ends (either naturally or via abort), the client reconciles with the full message history from the gateway.</li>
@@ -334,7 +334,7 @@ export function DocsScreen() {
 
           <h3 style={h3Style}>Message Persistence</h3>
           <p style={pStyle}>
-            Messages are persisted by the Hermes Gateway using a tiered storage strategy:
+            Messages are persisted by the Nexora Gateway using a tiered storage strategy:
           </p>
           <ul style={ulStyle}>
             <li><strong>Primary (Redis):</strong> When <code style={codeStyle}>REDIS_URL</code> is configured, messages are stored in Redis sorted sets keyed by session. This provides fast retrieval and supports TTL-based expiration.</li>
@@ -442,7 +442,7 @@ export function DocsScreen() {
 
           <h4 style={h4Style}>Gateway-Native Architecture</h4>
           <p style={pStyle}>
-            The Conductor V2 system uses a gateway-native approach where orchestration is performed by a dedicated Hermes agent session rather than client-side logic. The orchestrator agent receives a mission goal and a dispatch skill, then autonomously decomposes the work and spawns worker sessions.
+            The Conductor V2 system uses a gateway-native approach where orchestration is performed by a dedicated Nexora agent session rather than client-side logic. The orchestrator agent receives a mission goal and a dispatch skill, then autonomously decomposes the work and spawns worker sessions.
           </p>
 
           <h4 style={h4Style}>Mission Phases</h4>
@@ -464,7 +464,7 @@ export function DocsScreen() {
             <li>Client sends <code style={codeStyle}>POST /api/conductor-spawn</code> with the goal, orchestrator model, worker model, projects directory, max parallel count, and supervised flag.</li>
             <li>The server loads the workspace-dispatch skill from disk (searching multiple candidate paths).</li>
             <li>An orchestrator prompt is constructed combining the goal with the dispatch skill instructions.</li>
-            <li>A Hermes cron job is created on the gateway to run the orchestrator as a one-shot task.</li>
+            <li>A Nexora cron job is created on the gateway to run the orchestrator as a one-shot task.</li>
             <li>The orchestrator agent decomposes the goal and spawns worker sessions via the dispatch skill.</li>
             <li>The client polls worker session statuses every 3 seconds to track progress.</li>
           </ol>
@@ -707,7 +707,7 @@ export function DocsScreen() {
 
           <h3 style={h3Style}>Skill Registry</h3>
           <p style={pStyle}>
-            Nexora provides access to a registry of 2000+ skills available from skillsmp.com (the Hermes skill marketplace). Skills extend agent capabilities by providing structured instructions, tool definitions, and workflow patterns. The skills screen displays installed skills with their status (enabled/disabled) and available skills from the hub.
+            Nexora provides access to a registry of 2000+ skills available from skillsmp.com (the Nexora skill marketplace). Skills extend agent capabilities by providing structured instructions, tool definitions, and workflow patterns. The skills screen displays installed skills with their status (enabled/disabled) and available skills from the hub.
           </p>
 
           <h3 style={h3Style}>Installation Flow</h3>
@@ -715,7 +715,7 @@ export function DocsScreen() {
             Skill installation follows a two-tier strategy:
           </p>
           <ol style={olStyle}>
-            <li><strong>Gateway installation:</strong> The primary path sends an install request to the Hermes Gateway via <code style={codeStyle}>POST /api/skills/install</code>. The gateway downloads the skill from the registry and places it in the skills directory.</li>
+            <li><strong>Gateway installation:</strong> The primary path sends an install request to the Nexora Gateway via <code style={codeStyle}>POST /api/skills/install</code>. The gateway downloads the skill from the registry and places it in the skills directory.</li>
             <li><strong>ClawHub fallback:</strong> If gateway installation fails (older gateway version, network issues), the system falls back to the ClawHub API for skill retrieval.</li>
           </ol>
           <p style={pStyle}>
@@ -890,7 +890,7 @@ export function DocsScreen() {
         <section id="api-reference" style={sectionStyle}>
           <h2 style={h2Style}>12. API Reference</h2>
           <p style={pStyle}>
-            All API endpoints are served by the Nexora server process and proxy to the Hermes Gateway where appropriate. Base path: <code style={codeStyle}>/api</code>. All mutating endpoints require <code style={codeStyle}>Content-Type: application/json</code>. Authentication is via session cookie or Bearer token.
+            All API endpoints are served by the Nexora server process and proxy to the Nexora Gateway where appropriate. Base path: <code style={codeStyle}>/api</code>. All mutating endpoints require <code style={codeStyle}>Content-Type: application/json</code>. Authentication is via session cookie or Bearer token.
           </p>
 
           <h3 style={h3Style}>Authentication</h3>
@@ -1098,13 +1098,13 @@ export function DocsScreen() {
             <tbody>
               <tr><td style={tdCodeStyle}>GET</td><td style={tdCodeStyle}>/api/ping</td><td style={tdStyle}>Health check. Returns 200 with timestamp.</td></tr>
               <tr><td style={tdCodeStyle}>GET</td><td style={tdCodeStyle}>/api/system-health</td><td style={tdStyle}>Detailed system health including gateway connectivity, Redis status, and uptime.</td></tr>
-              <tr><td style={tdCodeStyle}>GET</td><td style={tdCodeStyle}>/api/systemd-status</td><td style={tdStyle}>Get systemd service status for the Hermes gateway process.</td></tr>
-              <tr><td style={tdCodeStyle}>POST</td><td style={tdCodeStyle}>/api/systemd-control</td><td style={tdStyle}>Control the Hermes gateway systemd service (start, stop, restart).</td></tr>
+              <tr><td style={tdCodeStyle}>GET</td><td style={tdCodeStyle}>/api/systemd-status</td><td style={tdStyle}>Get systemd service status for the Nexora gateway process.</td></tr>
+              <tr><td style={tdCodeStyle}>POST</td><td style={tdCodeStyle}>/api/systemd-control</td><td style={tdStyle}>Control the Nexora gateway systemd service (start, stop, restart).</td></tr>
               <tr><td style={tdCodeStyle}>GET</td><td style={tdCodeStyle}>/api/models</td><td style={tdStyle}>List available LLM models from the gateway.</td></tr>
               <tr><td style={tdCodeStyle}>GET</td><td style={tdCodeStyle}>/api/workspace</td><td style={tdStyle}>Get workspace information (path, profile, gateway version).</td></tr>
               <tr><td style={tdCodeStyle}>GET</td><td style={tdCodeStyle}>/api/gateway-status</td><td style={tdStyle}>Get gateway connection status and detected capabilities.</td></tr>
               <tr><td style={tdCodeStyle}>GET</td><td style={tdCodeStyle}>/api/connection-status</td><td style={tdStyle}>Lightweight connection check (faster than full health).</td></tr>
-              <tr><td style={tdCodeStyle}>POST</td><td style={tdCodeStyle}>/api/start-hermes</td><td style={tdStyle}>Start the Hermes gateway process if not running.</td></tr>
+              <tr><td style={tdCodeStyle}>POST</td><td style={tdCodeStyle}>/api/start-hermes</td><td style={tdStyle}>Start the Nexora gateway process if not running.</td></tr>
               <tr><td style={tdCodeStyle}>POST</td><td style={tdCodeStyle}>/api/start-agent</td><td style={tdStyle}>Start an agent session with specific configuration.</td></tr>
             </tbody>
           </table>
@@ -1146,7 +1146,7 @@ export function DocsScreen() {
               <tr><th style={thStyle}>Method</th><th style={thStyle}>Path</th><th style={thStyle}>Description</th></tr>
             </thead>
             <tbody>
-              <tr><td style={tdCodeStyle}>ANY</td><td style={tdCodeStyle}>/api/hermes-proxy/*</td><td style={tdStyle}>Transparent proxy to the Hermes Gateway. Forwards any request path and method. Used for direct gateway access from custom integrations.</td></tr>
+              <tr><td style={tdCodeStyle}>ANY</td><td style={tdCodeStyle}>/api/hermes-proxy/*</td><td style={tdStyle}>Transparent proxy to the Nexora Gateway. Forwards any request path and method. Used for direct gateway access from custom integrations.</td></tr>
             </tbody>
           </table>
         </section>
@@ -1168,7 +1168,7 @@ export function DocsScreen() {
             <tbody>
               <tr><td style={tdCodeStyle}>hermesUrl</td><td style={tdStyle}>string</td><td style={tdCodeStyle}>""</td><td style={tdStyle}>Gateway server URL (e.g., http://localhost:8642)</td></tr>
               <tr><td style={tdCodeStyle}>hermesToken</td><td style={tdStyle}>string</td><td style={tdCodeStyle}>""</td><td style={tdStyle}>Bearer token for gateway authentication</td></tr>
-              <tr><td style={tdCodeStyle}>hermesApiKey</td><td style={tdStyle}>string</td><td style={tdCodeStyle}>""</td><td style={tdStyle}>API server key for non-loopback Hermes instances</td></tr>
+              <tr><td style={tdCodeStyle}>hermesApiKey</td><td style={tdStyle}>string</td><td style={tdCodeStyle}>""</td><td style={tdStyle}>API server key for non-loopback Nexora instances</td></tr>
               <tr><td style={tdCodeStyle}>theme</td><td style={tdStyle}>"system" | "dark"</td><td style={tdCodeStyle}>"system"</td><td style={tdStyle}>Color scheme preference</td></tr>
               <tr><td style={tdCodeStyle}>accentColor</td><td style={tdStyle}>"orange" | "purple" | "blue" | "green"</td><td style={tdCodeStyle}>"blue"</td><td style={tdStyle}>UI accent color</td></tr>
               <tr><td style={tdCodeStyle}>editorFontSize</td><td style={tdStyle}>number</td><td style={tdCodeStyle}>13</td><td style={tdStyle}>Monaco editor font size in pixels</td></tr>
@@ -1200,7 +1200,7 @@ export function DocsScreen() {
 
           <h3 style={h3Style}>Gateway Configuration</h3>
           <p style={pStyle}>
-            The Hermes Gateway is configured via <code style={codeStyle}>~/.hermes/config.yaml</code>. Studio reads and writes this configuration through the <code style={codeStyle}>/api/hermes-config</code> endpoint. Key configuration sections:
+            The Nexora Gateway is configured via <code style={codeStyle}>~/.hermes/config.yaml</code>. Studio reads and writes this configuration through the <code style={codeStyle}>/api/hermes-config</code> endpoint. Key configuration sections:
           </p>
           <pre style={preStyle}>{`# ~/.hermes/config.yaml
 server:
@@ -1269,7 +1269,7 @@ jobs:
               <tr><th style={thStyle}>Variable</th><th style={thStyle}>Default</th><th style={thStyle}>Description</th></tr>
             </thead>
             <tbody>
-              <tr><td style={tdCodeStyle}>HERMES_API_URL</td><td style={tdCodeStyle}>http://127.0.0.1:8642</td><td style={tdStyle}>URL of the Hermes Gateway server. The Studio server connects here for all gateway operations.</td></tr>
+              <tr><td style={tdCodeStyle}>HERMES_API_URL</td><td style={tdCodeStyle}>http://127.0.0.1:8642</td><td style={tdStyle}>URL of the Nexora Gateway server. The Studio server connects here for all gateway operations.</td></tr>
               <tr><td style={tdCodeStyle}>HERMES_API_TOKEN</td><td style={tdStyle}>(none)</td><td style={tdStyle}>Bearer token for authenticating with the gateway. Sent as Authorization header on all proxy requests.</td></tr>
               <tr><td style={tdCodeStyle}>HERMES_PASSWORD</td><td style={tdStyle}>(none)</td><td style={tdStyle}>Password required to log into Nexora. When set, the login screen is shown on first visit.</td></tr>
               <tr><td style={tdCodeStyle}>REDIS_URL</td><td style={tdStyle}>(none)</td><td style={tdStyle}>Redis connection URL for session token persistence. Example: redis://localhost:6379. When unset, tokens are stored in memory only.</td></tr>
@@ -1294,9 +1294,9 @@ jobs:
               <tr><th style={thStyle}>Theme ID</th><th style={thStyle}>Label</th><th style={thStyle}>Description</th></tr>
             </thead>
             <tbody>
-              <tr><td style={tdCodeStyle}>hermes-os</td><td style={tdStyle}>Hermes OS</td><td style={tdStyle}>Electric blue cinematic agent OS theme. The default theme.</td></tr>
-              <tr><td style={tdCodeStyle}>hermes-official</td><td style={tdStyle}>Hermes Official</td><td style={tdStyle}>Navy and indigo flagship theme with professional aesthetics.</td></tr>
-              <tr><td style={tdCodeStyle}>hermes-classic</td><td style={tdStyle}>Hermes Classic</td><td style={tdStyle}>Bronze accents on dark charcoal for a warm, sophisticated look.</td></tr>
+              <tr><td style={tdCodeStyle}>hermes-os</td><td style={tdStyle}>Nexora OS</td><td style={tdStyle}>Electric blue cinematic agent OS theme. The default theme.</td></tr>
+              <tr><td style={tdCodeStyle}>hermes-official</td><td style={tdStyle}>Nexora Official</td><td style={tdStyle}>Navy and indigo flagship theme with professional aesthetics.</td></tr>
+              <tr><td style={tdCodeStyle}>hermes-classic</td><td style={tdStyle}>Nexora Classic</td><td style={tdStyle}>Bronze accents on dark charcoal for a warm, sophisticated look.</td></tr>
               <tr><td style={tdCodeStyle}>hermes-slate</td><td style={tdStyle}>Slate</td><td style={tdStyle}>Cool blue developer theme with subtle gradients.</td></tr>
               <tr><td style={tdCodeStyle}>hermes-mono</td><td style={tdStyle}>Mono</td><td style={tdStyle}>Clean monochrome grayscale for minimal distraction.</td></tr>
             </tbody>
@@ -1394,7 +1394,7 @@ jobs:
           </p>
           <dl style={dlStyle}>
             <dt style={dtStyle}>enhanced-hermes</dt>
-            <dd style={ddStyle}>Full Hermes gateway with session management, tools, approvals, memory, and skills. All features are available.</dd>
+            <dd style={ddStyle}>Full Nexora gateway with session management, tools, approvals, memory, and skills. All features are available.</dd>
             <dt style={dtStyle}>portable</dt>
             <dd style={ddStyle}>Basic OpenAI-compatible chat completions. Only streaming chat is available. No sessions, tools, or approvals.</dd>
             <dt style={dtStyle}>disconnected</dt>
@@ -1414,7 +1414,7 @@ jobs:
 
           <h3 style={h3Style}>Session Persistence Backends</h3>
           <p style={pStyle}>
-            The Hermes Gateway supports two persistence backends for session data:
+            The Nexora Gateway supports two persistence backends for session data:
           </p>
           <dl style={dlStyle}>
             <dt style={dtStyle}>Redis</dt>

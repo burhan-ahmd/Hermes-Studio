@@ -289,7 +289,7 @@ export function ProfilesScreen() {
             <h1 className="text-lg font-semibold text-primary-900">Profiles</h1>
           </div>
           <p className="mt-1 text-sm text-[var(--theme-muted)]">
-            Browse and manage Hermes profiles stored under{' '}
+            Browse and manage Nexora profiles stored under{' '}
             <span className="font-mono">~/.hermes/profiles</span>.
           </p>
         </div>

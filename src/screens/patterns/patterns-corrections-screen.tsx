@@ -3,7 +3,7 @@
 /**
  * Patterns & Corrections Screen — surfaces agent learnings from MEMORY.md.
  *
- * Hermes stores memory as `§`-delimited entries in ~/.hermes/memories/MEMORY.md.
+ * Nexora stores memory as `§`-delimited entries in ~/.hermes/memories/MEMORY.md.
  * This screen reads that file, classifies each entry, and presents two tabs:
  *
  *   Patterns   — all entries NOT prefixed with "CORRECTION:"

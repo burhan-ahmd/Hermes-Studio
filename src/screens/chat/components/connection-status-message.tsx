@@ -25,8 +25,8 @@ function classifyConnectionError(
   if (!normalizedError && !status) {
     return {
       title: 'Not connected',
-      description: "Nexora can't reach Hermes.",
-      action: 'Check that Hermes is running, then try again.',
+      description: "Nexora can't reach Nexora.",
+      action: 'Check that Nexora is running, then try again.',
     }
   }
 
@@ -38,8 +38,8 @@ function classifyConnectionError(
   ) {
     return {
       title: 'Authentication required',
-      description: 'Hermes rejected the connection token.',
-      action: 'Go to Settings -> Advanced -> Hermes to update your token.',
+      description: 'Nexora rejected the connection token.',
+      action: 'Go to Settings -> Advanced -> Nexora to update your token.',
     }
   }
 
@@ -50,15 +50,15 @@ function classifyConnectionError(
   ) {
     return {
       title: 'Pairing required',
-      description: "This device isn't paired with Hermes yet.",
+      description: "This device isn't paired with Nexora yet.",
       action: 'Check Nexora Agent connection.',
     }
   }
 
   if (lower.includes('econnrefused') && lower.includes('8642')) {
     return {
-      title: 'Hermes WebAPI not running',
-      description: 'The Hermes WebAPI server is not running on port 8642.',
+      title: 'Nexora WebAPI not running',
+      description: 'The Nexora WebAPI server is not running on port 8642.',
       action: 'Run: cd hermes-agent && pip install -e . && hermes-webapi',
     }
   }
@@ -71,16 +71,16 @@ function classifyConnectionError(
     lower.includes('timeout')
   ) {
     return {
-      title: 'Hermes unreachable',
-      description: "Can't connect to Hermes at the configured URL.",
-      action: 'Make sure Hermes is running and the URL is correct.',
+      title: 'Nexora unreachable',
+      description: "Can't connect to Nexora at the configured URL.",
+      action: 'Make sure Nexora is running and the URL is correct.',
     }
   }
 
   return {
     title: 'Connection error',
     description: normalizedError || 'Something went wrong.',
-    action: 'Try refreshing or check Settings -> Advanced -> Hermes.',
+    action: 'Try refreshing or check Settings -> Advanced -> Nexora.',
   }
 }
 
@@ -133,7 +133,7 @@ export function ConnectionStatusMessage({
         />
         <div className="flex-1 text-xs">
           <p className="font-medium">
-            {isChecking ? 'Connecting to Hermes...' : errorInfo.title}
+            {isChecking ? 'Connecting to Nexora...' : errorInfo.title}
           </p>
           {!isChecking ? (
             <>

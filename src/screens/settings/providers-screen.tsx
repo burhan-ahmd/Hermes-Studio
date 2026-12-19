@@ -139,7 +139,7 @@ async function fetchModels(): Promise<{
 }> {
   const response = await fetch(`${HERMES_API_URL}/v1/models`)
   if (!response.ok) {
-    throw new Error(`Hermes models request failed (${response.status})`)
+    throw new Error(`Nexora models request failed (${response.status})`)
   }
 
   const payload = (await response.json()) as
@@ -389,7 +389,7 @@ function buildProviderSummaries(payload: {
       name: getProviderDisplayName(providerId),
       description:
         metadata?.description ||
-        'Configured provider in your local Hermes setup.',
+        'Configured provider in your local Nexora setup.',
       modelCount,
       status: modelCount > 0 ? 'active' : 'configured',
     })
@@ -1102,7 +1102,7 @@ function ActiveModelCard({
         <div className="mt-5 space-y-4">
           <ModelConfigSection
             title="Primary Model"
-            description="Default provider, model, and base URL used for new Hermes requests."
+            description="Default provider, model, and base URL used for new Nexora requests."
             value={primaryConfig}
             onChange={setPrimaryConfig}
             modelOptions={modelOptions}
@@ -1117,7 +1117,7 @@ function ActiveModelCard({
                   Fallback Model
                 </h3>
                 <p className="text-sm text-[var(--theme-muted)]">
-                  Optional secondary model Hermes can use if the primary path
+                  Optional secondary model Nexora can use if the primary path
                   fails.
                 </p>
               </div>
@@ -1201,7 +1201,7 @@ function ActiveModelCard({
 
             <p className="mt-4 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-card2)] px-3 py-2 text-sm text-[var(--theme-muted)]">
               Slow local runners such as Ollama and `llama-server` often need
-              more headroom before Hermes decides a stream has stalled.
+              more headroom before Nexora decides a stream has stalled.
             </p>
           </section>
         </div>
@@ -1260,7 +1260,7 @@ function ProviderManagementSection(props: {
               Configured Providers
             </h3>
             <p className="mt-1 text-xs text-[var(--theme-muted)]">
-              API keys stay in your local Hermes config and are never sent to
+              API keys stay in your local Nexora config and are never sent to
               Studio.
             </p>
           </div>
@@ -1272,14 +1272,14 @@ function ProviderManagementSection(props: {
 
         {modelsQuery.isPending ? (
           <p className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-card)] px-3 py-2 text-sm text-[var(--theme-muted)]">
-            Loading providers from Hermes...
+            Loading providers from Nexora...
           </p>
         ) : null}
 
         {modelsQuery.error ? (
           <div className="rounded-xl border border-[var(--theme-border)] bg-[var(--theme-card)] px-4 py-3">
             <p className="mb-2 text-sm text-[var(--theme-text)]">
-              Unable to load providers right now. Check your Hermes connection.
+              Unable to load providers right now. Check your Nexora connection.
             </p>
             <Button
               variant="outline"
@@ -1588,7 +1588,7 @@ export function ProvidersScreen({ embedded = false }: ProvidersScreenProps) {
                 Settings
               </h1>
               <p className="text-sm text-[var(--theme-muted)]">
-                Configure providers plus Hermes agent defaults in one place.
+                Configure providers plus Nexora agent defaults in one place.
               </p>
             </div>
 

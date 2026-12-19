@@ -159,7 +159,7 @@ async function fetchModels(): Promise<{
   providerLabels?: Record<string, string>
   providers?: Array<HermesProviderOption>
 }> {
-  // Prefer Hermes' current provider models; fetch other providers lazily if needed.
+  // Prefer Nexora' current provider models; fetch other providers lazily if needed.
   try {
     const richRes = await fetch('/api/hermes-proxy/api/available-models')
     if (richRes.ok) {
@@ -243,7 +243,7 @@ async function fetchModels(): Promise<{
 
   const response = await fetch(`${HERMES_API_URL}/v1/models`)
   if (!response.ok) {
-    throw new Error(`Hermes models request failed (${response.status})`)
+    throw new Error(`Nexora models request failed (${response.status})`)
   }
 
   const payload = (await response.json()) as
@@ -316,7 +316,7 @@ async function fetchModelsForProvider(
     `/api/hermes-proxy/api/available-models?provider=${encodeURIComponent(normalizedProvider)}`,
   )
   if (!response.ok) {
-    throw new Error(`Hermes models request failed (${response.status})`)
+    throw new Error(`Nexora models request failed (${response.status})`)
   }
 
   const payload = (await response.json()) as HermesAvailableModelsResponse
@@ -783,7 +783,7 @@ function ChatComposerComponent({
   const [internalThinkingLevel, setInternalThinkingLevel] =
     useState<ThinkingLevel>('low')
   const thinkingLevel = externalThinkingLevel ?? internalThinkingLevel
-  // Thinking toggle removed for Hermes (not supported) — keeping state for type compat
+  // Thinking toggle removed for Nexora (not supported) — keeping state for type compat
   const _handleThinkingToggle = useCallback(() => {
     const next = nextThinkingLevel(thinkingLevel)
     if (onThinkingLevelChange) {
@@ -935,7 +935,7 @@ function ChatComposerComponent({
 
   const currentModel = currentModelQuery.data ?? ''
 
-  // Auto-switch to hermes-agent model on mount (Nexora always uses Hermes)
+  // Auto-switch to hermes-agent model on mount (Nexora always uses Nexora)
   // Removed: auto-switch to hermes-agent. The workspace respects the
   // model/provider configured in ~/.hermes/config.yaml. Users switch
   // via the model selector or Settings page.
@@ -2187,7 +2187,7 @@ function ChatComposerComponent({
                                   No models available
                                 </p>
                                 <p className="text-xs">
-                                  Check your Hermes provider configuration.
+                                  Check your Nexora provider configuration.
                                 </p>
                               </div>
                             )
@@ -2412,7 +2412,7 @@ function ChatComposerComponent({
                     </Button>
                   </PromptInputAction>
                 )}
-                {/* Token counter — bottom bar, mirrors Hermes style, triggers at ~25 tokens */}
+                {/* Token counter — bottom bar, mirrors Nexora style, triggers at ~25 tokens */}
                 {value.length >= 100 && (
                   <span className="ml-1 text-[10px] text-[var(--theme-muted)] tabular-nums select-none">
                     ~{Math.ceil(value.length / 4)} tokens

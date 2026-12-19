@@ -413,7 +413,7 @@ export function McpSettingsScreen() {
         setNotice(payload.message ?? null)
       } catch {
         setNotice(
-          'Could not load MCP config from Hermes. You can still draft servers here.',
+          'Could not load MCP config from Nexora. You can still draft servers here.',
         )
       } finally {
         setLoading(false)

@@ -58,7 +58,7 @@ const PRESETS: Record<string, Array<string>> = {
     braille(D2, D5),
   ],
 
-  // Hermes caduceus motion 🦀
+  // Nexora caduceus motion 🦀
   // Open pincer → closing → gripped → releasing
   hermes: [
     // Open wide - two "arms" spread

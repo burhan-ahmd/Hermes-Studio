@@ -458,7 +458,7 @@ function SettingsRoute() {
 
                 {/* Accent color removed — themes control accent */}
               </SettingsSection>
-              {/* LoaderStyleSection removed — not relevant for Hermes */}
+              {/* LoaderStyleSection removed — not relevant for Nexora */}
             </>
           )}
 
@@ -694,7 +694,7 @@ const IDENTITY_FILES = [
     path: 'SOUL.md',
     label: 'Soul (persona)',
     description:
-      'Defines the agent\'s personality and tone. Loaded fresh on every message — changes take effect immediately without restarting Hermes.',
+      'Defines the agent\'s personality and tone. Loaded fresh on every message — changes take effect immediately without restarting Nexora.',
   },
   {
     path: 'persona.md',
@@ -798,7 +798,7 @@ function IdentityFileEditor() {
   return (
     <SettingsSection
       title="Identity Files"
-      description="Edit the files that define your Hermes agent's personality, startup behaviour, and coding guidelines. Changes are saved directly to ~/.hermes."
+      description="Edit the files that define your Nexora agent's personality, startup behaviour, and coding guidelines. Changes are saved directly to ~/.hermes."
       icon={UserIcon}
     >
       {/* File picker */}
@@ -1207,7 +1207,7 @@ function PlatformsSection() {
   return (
     <SettingsSection
       title="Messaging Platforms"
-      description="Connect Hermes to chat platforms. Tokens are saved to ~/.hermes/.env and take effect after restarting the gateway with hermes --gateway."
+      description="Connect Nexora to chat platforms. Tokens are saved to ~/.hermes/.env and take effect after restarting the gateway with hermes --gateway."
       icon={MessageMultiple01Icon}
     >
       {CHAT_PLATFORMS.map((platform) => (
@@ -1502,7 +1502,7 @@ type LoaderStyleOption = { value: LoaderStyle; label: string }
 
 const LOADER_STYLES: Array<LoaderStyleOption> = [
   { value: 'dots', label: 'Dots' },
-  { value: 'braille-hermes', label: 'Hermes' },
+  { value: 'braille-hermes', label: 'Nexora' },
   { value: 'braille-orbit', label: 'Orbit' },
   { value: 'braille-breathe', label: 'Breathe' },
   { value: 'braille-pulse', label: 'Pulse' },
@@ -1792,7 +1792,7 @@ function HermesConfigSection({
     return (
       <SettingsSection
         title="Nexora Agent"
-        description="Could not load Hermes configuration."
+        description="Could not load Nexora configuration."
         icon={Settings02Icon}
       >
         <p className="text-sm" style={{ color: 'var(--theme-muted)' }}>
@@ -1896,7 +1896,7 @@ function HermesConfigSection({
         </SettingsRow>
         <SettingsRow
           label="Model"
-          description="The model Hermes uses for conversations."
+          description="The model Nexora uses for conversations."
         >
           <div className="flex w-full max-w-sm gap-2">
             {availableModels.length > 0 ? (
@@ -2171,7 +2171,7 @@ function HermesConfigSection({
       >
         <SettingsRow
           label="Config location"
-          description="Where Hermes stores its configuration."
+          description="Where Nexora stores its configuration."
         >
           <span
             className="text-xs font-mono"
@@ -2330,7 +2330,7 @@ function HermesConfigSection({
       <>
         <SettingsSection
           title="Approvals"
-          description="Control how Hermes requests approval for dangerous actions."
+          description="Control how Nexora requests approval for dangerous actions."
           icon={LockIcon}
         >
           <SettingsRow

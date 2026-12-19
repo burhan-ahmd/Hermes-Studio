@@ -30,9 +30,9 @@ function getSetupSteps(
       note: 'Portable chat works with any backend that exposes /v1/chat/completions (Ollama, LiteLLM, vLLM, etc.)',
     },
     {
-      title: 'Optional: run a Hermes gateway locally',
+      title: 'Optional: run a Nexora gateway locally',
       command: 'git clone https://github.com/outsourc-e/hermes-agent.git',
-      note: 'Hermes gateway APIs unlock sessions, skills, memory, and other workspace extras automatically',
+      note: 'Nexora gateway APIs unlock sessions, skills, memory, and other workspace extras automatically',
     },
     {
       title: 'Install the gateway',
@@ -188,7 +188,7 @@ export function ConnectionStartupScreen({ onConnected }: Props) {
       <div className="flex w-full max-w-lg flex-col items-center text-center">
         <img
           src="/hermes-avatar.webp"
-          alt="Hermes"
+          alt="Nexora"
           className="mb-5 h-20 w-20 rounded-2xl object-cover shadow-[0_12px_40px_rgba(0,0,0,0.45)]"
         />
 
@@ -222,7 +222,7 @@ export function ConnectionStartupScreen({ onConnected }: Props) {
               Welcome! Let&apos;s connect your backend
             </p>
             <p className="mt-2 text-sm leading-6 text-white/60">
-              Nexora works with any OpenAI-compatible backend. Hermes
+              Nexora works with any OpenAI-compatible backend. Nexora
               gateway APIs unlock enhanced features automatically when they are
               available.
             </p>
@@ -246,7 +246,7 @@ export function ConnectionStartupScreen({ onConnected }: Props) {
                     Detecting...
                   </span>
                 ) : (
-                  'Auto-Start Hermes Gateway'
+                  'Auto-Start Nexora Gateway'
                 )}
               </button>
 

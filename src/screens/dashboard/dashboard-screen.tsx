@@ -693,11 +693,11 @@ export function DashboardScreen() {
 
   return (
     <div className="min-h-full px-4 py-4 md:px-8 md:py-6 lg:px-10 space-y-5 pb-28">
-      {/* ── Header: Hermes Logo + Quick Actions ── */}
+      {/* ── Header: Nexora Logo + Quick Actions ── */}
       <div className="flex flex-col items-center gap-3 py-3">
         <img
           src="/hermes-avatar.webp"
-          alt="Hermes"
+          alt="Nexora"
           className="size-12 md:size-14 rounded-xl shadow-md shadow-indigo-500/10 border border-[var(--theme-border)]"
         />
         <h1 className="text-sm font-semibold text-ink tracking-wide">

@@ -144,7 +144,7 @@ function UsageTable({
 
       {hasZeroRows && (
         <div className="px-4 py-2 text-[10px] text-[var(--theme-muted)]">
-          Entries showing — require Hermes enhanced mode. Token data is not
+          Entries showing — require Nexora enhanced mode. Token data is not
           available in portable mode.
         </div>
       )}
@@ -196,7 +196,7 @@ export function CostPanel({ crewId, members }: CostPanelProps) {
           </p>
           <p className="mt-1 max-w-xs text-xs text-[var(--theme-muted)]">
             Token counts are captured after each agent run completes.
-            Requires Hermes enhanced mode.
+            Requires Nexora enhanced mode.
           </p>
         </div>
       </div>

@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * Session History Archive — browse all Hermes sessions with full metadata.
+ * Session History Archive — browse all Nexora sessions with full metadata.
  *
  * Two-pane layout:
  *   Left  — searchable, sortable list of all sessions

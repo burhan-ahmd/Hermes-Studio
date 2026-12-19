@@ -9,3 +9,5 @@
 - Dashboard premium graphs/boxes/icons
 - Terminal test/fix; saaray features/tools read-only test; streaming fast; sub-agents; web search; intelligent like Pandyy, memory, mistakes se seekhna
 - Saari raat testing/improve
+- Har button/feature/possibility test, jo response na de fix; connectors tools, web, sub-agents, speed/smooth/optimization
+- Layout totally premium Muse jaisa, menu smooth khule, message box premium, streaming answers

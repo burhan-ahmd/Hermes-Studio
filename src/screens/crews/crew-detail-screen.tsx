@@ -346,7 +346,7 @@ export function CrewDetailScreen() {
           payload.error || payload.errorMessage ? 'error' : 'done'
         setLiveMembers((prev) => ({ ...prev, [sk]: status }))
         void updateMemberStatus(crewId, sk, status)
-        // Fetch token counts from Hermes and record them in the cost store
+        // Fetch token counts from Nexora and record them in the cost store
         if (member) {
           void fetchAndRecordUsage(
             crewId,
