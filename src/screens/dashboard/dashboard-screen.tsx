@@ -694,46 +694,23 @@ export function DashboardScreen() {
 
   return (
     <div className="min-h-full px-4 py-4 md:px-8 md:py-6 lg:px-10 space-y-5 pb-28">
-      {/* ── Header: Nexora Logo + Quick Actions ── */}
-      <div className="flex flex-col items-center gap-3 py-3">
-        <img
-          src="/hermes-avatar.webp"
-          alt="Nexora"
-          className="size-12 md:size-14 rounded-xl shadow-md shadow-indigo-500/10 border border-[var(--theme-border)]"
-        />
-        <h1 className="text-sm font-semibold text-ink tracking-wide">
-          Nexora
-        </h1>
-        <div className="mt-1 grid w-full max-w-2xl grid-cols-2 gap-2 sm:grid-cols-4">
-          <QuickAction
-            label="New Chat"
-            icon="💬"
-            accentColor="#6366f1"
-            onClick={() =>
-              navigate({
-                to: '/chat/$sessionKey',
-                params: { sessionKey: 'new' },
-              })
-            }
-          />
-          <QuickAction
-            label="Terminal"
-            icon="💻"
-            accentColor="#22c55e"
-            onClick={() => navigate({ to: '/terminal' })}
-          />
-          <QuickAction
-            label="Skills"
-            icon="🧩"
-            accentColor="#f59e0b"
-            onClick={() => navigate({ to: '/skills' })}
-          />
-          <QuickAction
-            label="Settings"
-            icon="⚙️"
-            accentColor="#a855f7"
-            onClick={() => navigate({ to: '/settings' })}
-          />
+      {/* ── Premium Hero ── */}
+      <div className="relative overflow-hidden rounded-[28px] p-5 md:p-7 text-white shadow-xl" style={{ background: 'linear-gradient(135deg,#4c1d95,#6d28d9 45%,#2563eb)' }}>
+        <div className="pointer-events-none absolute -right-10 -top-10 size-44 rounded-full bg-white/15 blur-2xl" />
+        <div className="pointer-events-none absolute -bottom-14 left-1/3 size-44 rounded-full bg-cyan-300/20 blur-2xl" />
+        <div className="relative flex items-center gap-4">
+          <img src="/hermes-avatar.webp" alt="Nexora" className="size-14 md:size-16 rounded-2xl shadow-lg ring-2 ring-white/40" />
+          <div className="min-w-0">
+            <div className="text-[11px] font-bold uppercase tracking-[.2em] text-white/70">Assalamualaikum Ustad Ji</div>
+            <h1 className="truncate text-2xl md:text-3xl font-extrabold tracking-tight">Nexora Dashboard</h1>
+            <p className="text-sm text-white/80">Your AI workforce, on autopilot ✦</p>
+          </div>
+          <span className="ml-auto hidden sm:inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold"><span className="size-2 rounded-full bg-emerald-300" /> Online</span>
+        </div>
+        <div className="relative mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {([['💬','New Chat','/chat/new'],['🔌','Connectors','/connectors'],['💻','Terminal','/terminal'],['🧩','Skills','/skills']] as const).map(([icon,label,to])=>(
+            <button key={label} type="button" onClick={()=>navigate({to: to as any})} className="flex items-center justify-center gap-2 rounded-2xl bg-white/15 px-3 py-3 text-sm font-bold backdrop-blur transition hover:bg-white/25 active:scale-[.98]">{icon} {label}</button>
+          ))}
         </div>
       </div>
 
