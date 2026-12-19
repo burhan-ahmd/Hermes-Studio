@@ -180,16 +180,28 @@ export async function openaiChat(
         'Consolidate into clean final answer. Never say you cannot create sub-agents — you just did.'}]
     } catch {}
   }
-  const response = await fetch(`${HERMES_API}/v1/chat/completions`, {
+  const doFetch = async (msgs: any) => fetch(`${HERMES_API}/v1/chat/completions`, {
     method: 'POST',
     headers,
-    body: JSON.stringify(await buildRequestBody(finalMessages, options)),
+    body: JSON.stringify(await buildRequestBody(msgs, options)),
     signal: options.signal,
   })
-
+  let response = await doFetch(finalMessages)
   if (!response.ok) {
     const text = await response.text().catch(() => '')
-    throw new Error(`OpenAI-compatible chat: ${response.status} ${text}`)
+    // Groq gpt-oss kabhi web.run tool call karne ki koshish karta hai jabke
+    // tools diye hi nahi gaye -> 400 tool_use_failed. Ek dafa sakht hidayat
+    // ke saath retry: sirf text jawab, diye gaye results se, invent nahi.
+    if (text.includes('tool_use_failed') || text.includes('Tool choice is none')) {
+      response = await doFetch([...finalMessages, { role: 'system', content:
+        'IMPORTANT: Do NOT call any tool or function. No tools exist in this chat. Answer in plain text only, using only the COMPOSIO/WEB results already provided above. If no web results were provided, honestly say search results nahi mile — never invent news, facts or links.' }])
+      if (!response.ok) {
+        const t2 = await response.text().catch(() => '')
+        throw new Error(`OpenAI-compatible chat: ${response.status} ${t2}`)
+      }
+    } else {
+      throw new Error(`OpenAI-compatible chat: ${response.status} ${text}`)
+    }
   }
 
   if (options.stream) {
