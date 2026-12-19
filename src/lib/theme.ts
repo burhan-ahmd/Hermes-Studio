@@ -13,32 +13,32 @@ export const THEMES: Array<{
 }> = [
   {
     id: 'hermes-os',
-    label: 'Hermes OS',
-    description: 'Electric blue cinematic agent OS theme',
+    label: 'Muse White',
+    description: 'Premium white, teal + indigo (default)',
     icon: '◈',
   },
   {
     id: 'hermes-official',
-    label: 'Hermes Official',
-    description: 'Navy and indigo flagship theme',
+    label: 'Midnight Indigo',
+    description: 'Deep navy with violet glow',
     icon: '⚕',
   },
   {
     id: 'hermes-classic',
-    label: 'Hermes Classic',
-    description: 'Bronze accents on dark charcoal',
+    label: 'Royal Bronze',
+    description: 'Charcoal with gold bronze accents',
     icon: '🔶',
   },
   {
     id: 'hermes-slate',
-    label: 'Slate',
-    description: 'Cool blue developer theme',
+    label: 'Ocean Emerald',
+    description: 'Deep ocean teal, emerald accents',
     icon: '🔷',
   },
   {
     id: 'hermes-mono',
-    label: 'Mono',
-    description: 'Clean monochrome grayscale',
+    label: 'Graphite Mono',
+    description: 'Pure black graphite, silver accents',
     icon: '◐',
   },
 ]

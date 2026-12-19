@@ -181,7 +181,7 @@ export function ConnectionStartupScreen({ onConnected }: Props) {
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto px-6 py-10 text-white"
       style={{
-        backgroundColor: '#0A0E1A',
+        backgroundColor: 'var(--theme-bg, #0A0E1A)', color: 'var(--theme-text, #fff)',
         fontFamily: 'Inter, system-ui, sans-serif',
       }}
     >

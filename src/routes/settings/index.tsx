@@ -91,11 +91,11 @@ const THEME_PREVIEWS: Record<
   { bg: string; panel: string; border: string; accent: string; text: string }
 > = {
   'hermes-os': {
-    bg: '#080c14',
-    panel: '#0f1828',
-    border: '#18263c',
-    accent: '#38bdf8',
-    text: '#e4edff',
+    bg: '#f7f9fc',
+    panel: '#ffffff',
+    border: '#e2e8f0',
+    accent: '#0d9488',
+    text: '#0f172a',
   },
   'hermes-official': {
     bg: '#0A0E1A',
@@ -108,21 +108,21 @@ const THEME_PREVIEWS: Record<
     bg: '#0d0f12',
     panel: '#1a1f26',
     border: '#2a313b',
-    accent: '#b98a44',
+    accent: '#d4a24e',
     text: '#eceff4',
   },
   'hermes-slate': {
-    bg: '#0d1117',
-    panel: '#1c2128',
-    border: '#30363d',
-    accent: '#7eb8f6',
-    text: '#c9d1d9',
+    bg: '#06231f',
+    panel: '#0b2f2a',
+    border: '#14532d',
+    accent: '#34d399',
+    text: '#d1fae5',
   },
   'hermes-mono': {
-    bg: '#111111',
-    panel: '#222222',
-    border: '#333333',
-    accent: '#aaaaaa',
+    bg: '#0a0a0a',
+    panel: '#171717',
+    border: '#2e2e2e',
+    accent: '#e5e5e5',
     text: '#e6edf3',
   },
 }
