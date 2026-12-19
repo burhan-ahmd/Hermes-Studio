@@ -92,6 +92,10 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
   if (!text) return messages
   bumpStat('chat'); learnFromMessage(text)
   let extra = ''
+  const prevText = messages.slice(-6).map((m:any)=>typeof m.content==='string'?m.content:'').join(' ').toLowerCase()
+  if (text.trim().length <= 30) extra += '\nSHORT FOLLOW-UP: owner ka chhota jawab/sawal pichli conversation ke context mein samjho. "u", "hn", "acha", "phir", "connectors?" jaisay alfaaz par kabhi "samajh nahi aaya" mat bolo — pichla topic jari rakho, wahi jawab do jo manga gaya tha.'
+  if (/connector|instagram|facebook|gmail|tiktok|github/.test(prevText) && !/instagram|facebook|gmail|tiktok|github|connector/.test(text.toLowerCase()))
+    extra += '\nCONTEXT TOPIC: pichli baat connectors/connected apps ki thi — jawab usi topic par do.'
   const s = load()
   if (s.memory.length) extra += `\nLEARNED MEMORY (obey): ${s.memory.slice(-12).map(x=>`[${x.kind}] ${x.text}`).join(' | ')}`
   extra += `\nPakistan time now: ${new Date().toLocaleString('en-GB',{timeZone:'Asia/Karachi'})}`
@@ -100,9 +104,9 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
     const sch = addSchedule(text); extra += `\nSCHEDULE CREATED by code: ${JSON.stringify(sch)}. Confirm short.`
   }
   // composio read route
-  const wantsData = /follower|following|dm|message|post|page|email|mail|profile|stats|kitne|kitny|check|batao|dikhao/i.test(text)
+  const wantsData = /follower|following|dm|message|post|page|email|mail|profile|stats|kitne|kitny|check|batao|dikhao|connector|connected|connect hai/i.test(text) || /connector|instagram/.test(prevText)
   if (wantsData && composioConfigured()) {
-    for (const [re,tool,args] of ROUTES) if (re.test(text)) {
+    for (const [re,tool,args] of ROUTES) if (re.test(text) || re.test(prevText)) {
       try { const res:any = await composioExecute(tool,args); extra += `\nCOMPOSIO TOOL RESULT ${tool} (real data, answer from this only): ${JSON.stringify(res).slice(0,3500)}` }
       catch(e:any){ extra += `\nCOMPOSIO ${tool} failed honestly: ${e.message}. Say exact limit, offer alternative.` }
       break
