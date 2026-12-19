@@ -113,8 +113,8 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
   } else if (wantsData && !composioConfigured() && /instagram|facebook|gmail|tiktok|github/i.test(text)) {
     extra += '\nComposio key env mein nahi lagi abhi (setup_required). Honestly batao, fake data kabhi nahi.'
   }
-  // internet
-  if (/search|internet|web|latest|news|trend|research|maloom|pata karo|price|rate/i.test(text)) {
+  // internet (sub-agent task mein worker khud search karega, supervisor nahi)
+  if (!wantsSubAgents(text) && /search|internet|web|latest|news|trend|research|maloom|pata karo|price|rate/i.test(text)) {
     const results = await webSearch(text.replace(/search karo|internet par|web par/gi,'').slice(0,160))
     if (results.length) extra += `\nWEB SEARCH RESULTS (cite links): ${results.map(r=>`${r.title} — ${r.url}`).join(' | ')}`
   }
@@ -136,12 +136,20 @@ export async function nexoraStatus(){
 // Real blank sub-agents: supervisor spawns worker + reviewer model calls.
 export function wantsSubAgents(text:string){ return /sub[- ]?agent|team banao|agents banao|bara task|big task|carousel|slides|research karke|multi[- ]?step/i.test(text) }
 export async function spawnBlankSubAgents(task:string, call:(sys:string,user:string)=>Promise<string>){
-  const agents=[{name:'Agent-1',role:'Research + main work',goal:task},
-                {name:'Agent-2',role:'Review quality hard, fix weak parts',goal:task}]
+  const agents=[{name:'Agent-1',role:'Research + main work',goal:task,status:'running'},
+                {name:'Agent-2',role:'Review quality hard, fix weak parts',goal:task,status:'waiting'}]
+  // Worker khud web search karta hai — supervisor nahi.
+  let web=''
+  if (/search|research|latest|news|trend|maloom|pata/i.test(task)) {
+    const r=await webSearch(task.slice(0,160)).catch(()=>[])
+    if (r.length) web=`\nWEB SEARCH RESULTS (worker ne khud search kiya, links cite karo): ${r.map((x:any)=>`${x.title} — ${x.url}`).join(' | ')}`
+  }
   const work=await call('You are a blank sub-agent created by the supervisor. Roman Urdu/English only, never Hindi. Do the work fully, mukhtasar aur mukammal, no fake data.',
-    `Role: ${agents[0].role}. Goal: ${task}`)
+    `Role: ${agents[0].role}. Goal: ${task}${web}`)
+  agents[0].status='done'; agents[1].status='running'
   const review=await call('You are a blank reviewer sub-agent. Roman Urdu/English only. Review hard, list issues, give improved final version.',
     `Task: ${task}\nDraft:\n${work.slice(0,4000)}`)
+  agents[1].status='done'
   return {agents, work, review}
 }
 

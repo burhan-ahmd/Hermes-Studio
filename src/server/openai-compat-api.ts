@@ -179,7 +179,7 @@ export async function openaiChat(
       finalMessages = [...finalMessages, {role:'system',content:
         `BLANK SUB-AGENTS YOU CREATED AND RAN (real): ${sub.agents.map(a=>a.name+'='+a.role).join(', ')}. `+
         `Worker output: ${sub.work.slice(0,3000)}\nReviewer output: ${sub.review.slice(0,3000)}\n`+
-        'Consolidate into clean final answer. Never say you cannot create sub-agents — you just did.'}]
+        'Final answer ki pehli lines mein lazmi dikhao: 🤖 Agent-1 (Research + main work) — done ✅ | 🤖 Agent-2 (Review) — done ✅, phir reviewed final result. Jhoot kabhi nahi: jo kaam worker ne kiya wahi usi ka batao, supervisor ne khud search nahi kiya.'}]
     } catch {}
   }
   const doFetch = async (msgs: any) => fetch(`${HERMES_API}/v1/chat/completions`, {
