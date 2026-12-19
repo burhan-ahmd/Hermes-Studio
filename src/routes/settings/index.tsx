@@ -104,27 +104,6 @@ const THEME_PREVIEWS: Record<
     accent: '#6366F1',
     text: '#E6EAF2',
   },
-  'hermes-classic': {
-    bg: '#0d0f12',
-    panel: '#1a1f26',
-    border: '#2a313b',
-    accent: '#d4a24e',
-    text: '#eceff4',
-  },
-  'hermes-slate': {
-    bg: '#06231f',
-    panel: '#0b2f2a',
-    border: '#14532d',
-    accent: '#34d399',
-    text: '#d1fae5',
-  },
-  'hermes-mono': {
-    bg: '#0a0a0a',
-    panel: '#171717',
-    border: '#2e2e2e',
-    accent: '#e5e5e5',
-    text: '#e6edf3',
-  },
 }
 
 function WorkspaceThemePicker() {

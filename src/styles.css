@@ -1313,3 +1313,11 @@ button:active { transform: scale(.985); }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* Premium refine: boxes, fonts, icons — layout wahi, sirf polish */
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; letter-spacing: -0.011em; }
+h1, h2, h3 { letter-spacing: -0.022em; }
+:where(button, input, select, textarea) { font: inherit; }
+:where(.rounded-2xl, .rounded-xl) { border-radius: 18px; }
+[data-theme='hermes-os'] :where(.rounded-2xl, .rounded-xl) { box-shadow: var(--theme-shadow-1); }
+svg { shape-rendering: geometricPrecision; }

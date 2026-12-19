@@ -1,9 +1,6 @@
 export type ThemeId =
   | 'hermes-os'
   | 'hermes-official'
-  | 'hermes-classic'
-  | 'hermes-slate'
-  | 'hermes-mono'
 
 export const THEMES: Array<{
   id: ThemeId
@@ -13,33 +10,15 @@ export const THEMES: Array<{
 }> = [
   {
     id: 'hermes-os',
-    label: 'Muse White',
-    description: 'Premium white, teal + indigo (default)',
+    label: 'White',
+    description: 'Clean premium white, Muse jaisi (default)',
     icon: '◈',
   },
   {
     id: 'hermes-official',
-    label: 'Midnight Indigo',
-    description: 'Deep navy with violet glow',
+    label: 'Dark',
+    description: 'Elegant deep dark, soft indigo glow',
     icon: '⚕',
-  },
-  {
-    id: 'hermes-classic',
-    label: 'Royal Bronze',
-    description: 'Charcoal with gold bronze accents',
-    icon: '🔶',
-  },
-  {
-    id: 'hermes-slate',
-    label: 'Ocean Emerald',
-    description: 'Deep ocean teal, emerald accents',
-    icon: '🔷',
-  },
-  {
-    id: 'hermes-mono',
-    label: 'Graphite Mono',
-    description: 'Pure black graphite, silver accents',
-    icon: '◐',
   },
 ]
 
