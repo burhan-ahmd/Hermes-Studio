@@ -43,18 +43,22 @@ async function ccall(method:string, path:string, body?:any, params?:Record<strin
   return data
 }
 const items = (d:any)=> Array.isArray(d)?d:(d.items||d.data||d.connected_accounts||d.toolkits||d.results||[])
-export async function composioAccounts() {
+let _accCache:{at:number,data:any[]}|null=null
+export async function composioAccounts(force=false) {
   if (!composioConfigured()) return []
+  if (!force && _accCache && Date.now()-_accCache.at<60_000) return _accCache.data
   const d = await ccall('GET','/connected_accounts',undefined,{limit:'100'})
-  return items(d).map((a:any)=>({id:a.id, toolkit:a.toolkit?.slug||a.toolkit_slug||a.slug, status:a.status, user_id:a.user_id||a.entity_id}))
+  const data = items(d).map((a:any)=>({id:a.id, toolkit:a.toolkit?.slug||a.toolkit_slug||a.slug, status:a.status, user_id:a.user_id||a.entity_id}))
+  _accCache={at:Date.now(),data}; return data
 }
-export async function composioExecute(tool:string, args:any={}) {
-  const toolkit = tool.split('_')[0].toLowerCase()
+export async function composioExecute(tool:string, args:any={}, toolkitHint='') {
+  const toolkit = (toolkitHint || tool.split('_')[0]).toLowerCase()
   const accounts = await composioAccounts().catch(()=>[])
   const match = accounts.find((a:any)=>a.toolkit===toolkit && a.status==='ACTIVE')
   const body:any = {user_id: match?.user_id || process.env.NEXORA_CLIENT_ID || 'demo-client', arguments: args}
   if (match?.id) body.connected_account_id = match.id
-  bumpStat('tool',tool); return ccall('POST',`/tools/execute/${tool}`,body)
+  try { const r = await ccall('POST',`/tools/execute/${tool}`,body); bumpStat('tool',tool); return r }
+  catch(e:any){ logError('tool', `${tool}: ${e.message}`); throw e }
 }
 export async function composioConnectLink(toolkit:string, callback?:string) {
   const cfgs = items(await ccall('GET','/auth_configs',undefined,{toolkit_slug:toolkit,limit:'50'}))
@@ -69,12 +73,13 @@ const strip=(s:string)=>s.replace(/<[^>]+>/g,' ').replace(/&amp;/g,'&').replace(
 export async function webSearch(q:string,n=6){ bumpStat('web')
   try{ const r=await fetch(`https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(q)}`,{headers:{'User-Agent':'Mozilla/5.0'},signal:AbortSignal.timeout(12000)}); const html=await r.text()
     const out:any[]=[]; const re=/<a[^>]+href="([^"]+)"[^>]*class='result-link'[^>]*>(.*?)<\/a>/gs; let m
-    while((m=re.exec(html))&&out.length<n) out.push({title:strip(m[2]).slice(0,160),url:m[1].replace(/&amp;/g,'&')})
+    while((m=re.exec(html))&&out.length<n) out.push({title:strip(m[2]).slice(0,160),url:m[1].replace(/&amp;/g,'&'),snippet:''})
     if(out.length) return out
   }catch{}
   try{ const r=await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`,{headers:{'User-Agent':'Mozilla/5.0'},signal:AbortSignal.timeout(12000)}); const html=await r.text()
-    const out:any[]=[]; const re=/class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)<\/a>/gs; let m
-    while((m=re.exec(html))&&out.length<n){ let u=m[1].replace(/&amp;/g,'&'); const ud=u.match(/uddg=([^&]+)/); if(ud)u=decodeURIComponent(ud[1]); out.push({title:strip(m[2]).slice(0,160),url:u}) }
+    const out:any[]=[]; const re=/class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)<\/a>[\s\S]{0,600}?class="result__snippet"[^>]*>(.*?)<\/a>/gs; let m
+    while((m=re.exec(html))&&out.length<n){ let u=m[1].replace(/&amp;/g,'&'); const ud=u.match(/uddg=([^&]+)/); if(ud)u=decodeURIComponent(ud[1]); out.push({title:strip(m[2]).slice(0,160),url:u,snippet:strip(m[3]||'').slice(0,300)}) }
+    if(!out.length){ const re2=/class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)<\/a>/gs; while((m=re2.exec(html))&&out.length<n){ let u=m[1].replace(/&amp;/g,'&'); const ud=u.match(/uddg=([^&]+)/); if(ud)u=decodeURIComponent(ud[1]); out.push({title:strip(m[2]).slice(0,160),url:u,snippet:''}) } }
     return out
   }catch{ return [] }
 }
@@ -89,7 +94,7 @@ const ROUTES: Array<[RegExp,string,any]> = [
 ]
 export async function enrichMessages(messages:Array<{role:string;content:any}>) {
   const lastUser = [...messages].reverse().find(m=>m.role==='user')
-  const text = typeof lastUser?.content==='string'?lastUser.content:''
+  const text = typeof lastUser?.content==='string'?lastUser.content:Array.isArray(lastUser?.content)?lastUser.content.filter((c:any)=>c?.type==='text').map((c:any)=>c.text).join(' '):''
   if (!text) return messages
   bumpStat('chat'); learnFromMessage(text)
   let extra = ''
@@ -108,16 +113,58 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
   if (/(roz|daily|har roz|schedule|yaad dilana|reminder).*(baje|subah|shaam|raat|\d)/i.test(text) || /schedule (kar|bana)/i.test(text)) {
     const sch = addSchedule(text); extra += `\nSCHEDULE CREATED by code: ${JSON.stringify(sch)}. Confirm short.`
   }
-  // composio read route
-  const wantsData = /follower|following|dm|message|post|page|email|mail|profile|stats|kitne|kitny|check|batao|dikhao|connector|connected|connect hai/i.test(text) || /connector|instagram/.test(prevText)
+  // composio routes: known read direct, generic read/write loop with permission gate
+  const wantsData = /follower|following|dm|message|post|page|email|mail|profile|stats|kitne|kitny|check|batao|dikhao|connector|connected|connect hai|comment|insight|video|repo|issue|send|bhej|publish|upload|reply|create/i.test(text) || /connector|instagram/.test(prevText)
   if (wantsData && composioConfigured()) {
-    for (const [re,tool,args] of ROUTES) if (re.test(text) || re.test(prevText)) {
-      try { const res:any = await composioExecute(tool,args); extra += `\nCOMPOSIO TOOL RESULT ${tool} (real data, answer from this only): ${JSON.stringify(res).slice(0,3500)}` }
-      catch(e:any){ extra += `\nCOMPOSIO ${tool} failed honestly: ${e.message}. Say exact limit, offer alternative.` }
+    const writeIntent = /\b(post|publish|send|bhej|bhejo|upload|reply|comment karo|create|bana do|dm karo|message karo|email karo|lagao|laga do)\b/i.test(text) && !/kitne|kitny|check|connected|status|dikhao|batao/i.test(text)
+    let routed = false
+    if (!writeIntent) for (const [re,tool,args] of ROUTES) if (re.test(text)) {
+      try { const res:any = await composioExecute(tool,args); extra += `\nCOMPOSIO TOOL RESULT ${tool} (real data, answer from this only): ${JSON.stringify(res).slice(0,3500)}`; routed = true }
+      catch(e:any){ extra += `\nCOMPOSIO ${tool} failed honestly: ${e.message}. Say exact limit, offer alternative.`; routed = true }
       break
     }
-    if (/dm|conversation/i.test(text) && /instagram|insta/i.test(text)) {
+    if (!writeIntent && /dm|conversation/i.test(text) && /instagram|insta/i.test(text)) {
       try { const res:any = await composioExecute('INSTAGRAM_LIST_ALL_CONVERSATIONS',{}); extra += `\nCOMPOSIO DM RESULT: ${JSON.stringify(res).slice(0,3500)}` } catch {}
+    }
+    // Generic loop: koi bhi connected app, tool keyword-score se chuno.
+    const PLATFORMS: Array<[RegExp,string]> = [[/instagram|insta|\big\b/i,'instagram'],[/facebook|\bfb\b/i,'facebook'],[/gmail|email|mail/i,'gmail'],[/tiktok/i,'tiktok'],[/github|repo/i,'github'],[/youtube/i,'youtube'],[/pinterest/i,'pinterest'],[/linkedin/i,'linkedin'],[/reddit/i,'reddit'],[/slack/i,'slack'],[/notion/i,'notion'],[/shopify/i,'shopify'],[/wordpress/i,'wordpress'],[/telegram/i,'telegram'],[/discord/i,'discord'],[/drive/i,'googledrive'],[/calendar/i,'googlecalendar'],[/sheets?/i,'googlesheets']]
+    const plat = PLATFORMS.find(([re])=>re.test(text))
+    if (plat && (writeIntent || !routed)) {
+      const slug = plat[1]
+      try {
+        const acc = await composioAccounts()
+        const isOn = acc.some((a:any)=>a.toolkit===slug && a.status==='ACTIVE')
+        if (!isOn) extra += `\n${slug} connected nahi hai. Honestly batao ke Connectors page se one-click connect karein, fake data kabhi nahi.`
+        else {
+          const { tools } = await composioTools(slug)
+          const words = text.toLowerCase().split(/[^a-z]+/).filter(w=>w.length>3)
+          const WRITE_RE = /CREATE|SEND|POST|PUBLISH|REPLY|UPLOAD|UPDATE|DELETE|ADD|SET/
+          const scored = tools.map((t:any)=>{ const hay=(t.slug+' '+t.description).toLowerCase(); let sc=words.filter(w=>hay.includes(w)).length; if(writeIntent && WRITE_RE.test(t.slug)) sc+=3; if(!writeIntent && WRITE_RE.test(t.slug)) sc-=3; return {t,sc} }).sort((a:any,b:any)=>b.sc-a.sc)
+          const pick = scored[0]?.t
+          if (pick && scored[0].sc > 0) {
+            if (writeIntent) {
+              const perm = load().permissions[slug]?.write || 'ask'
+              if (perm === 'deny') extra += `\nWRITE BLOCKED: ${slug} write permission Deny hai. Execute bilkul nahi kiya. Owner ko batao permission Deny hai, Connectors page se Allow karein to hoga.`
+              else if (perm === 'ask') extra += `\nWRITE APPROVAL REQUIRED: tool ${pick.slug} ready hai lekin permission Ask hai. Execute nahi kiya. Owner se ek line mein poochho: "Allow karun to abhi ${slug} par ye kar dun?" Exact content jo bhejna/post karna hai wo dikhao.`
+              else {
+                const quoted = text.match(/["“]([^"”]{2,500})["”]/)?.[1] || text.split(/:\s*/).slice(1).join(': ') || text
+                const args:any = {}
+                for (const k of (pick.params||[])) {
+                  if (/text|message|content|caption|body|description|comment/.test(k)) args[k]=quoted
+                  else if (/title|subject|name/.test(k)) args[k]=quoted.slice(0,120)
+                  else if (/recipient|to|email|username|user_id|channel|page_id/.test(k)) { const m=text.match(/@[\w.]+|[\w.+-]+@[\w-]+\.[\w.]+/); if(m) args[k]=m[0] }
+                  else if (/max_results|limit|count/.test(k)) args[k]=5
+                }
+                try { const res:any = await composioExecute(pick.slug, args, slug); extra += `\nWRITE EXECUTED ${pick.slug} (permission Allow): ${JSON.stringify(res).slice(0,2500)}. Result confirm karo link/id ke saath agar hai.` }
+                catch(e:any){ extra += `\nWRITE FAILED ${pick.slug}: ${e.message}. Honestly exact wajah batao, fake success kabhi nahi.` }
+              }
+            } else {
+              try { const res:any = await composioExecute(pick.slug, {}, slug); extra += `\nCOMPOSIO TOOL RESULT ${pick.slug} (real data, answer from this only): ${JSON.stringify(res).slice(0,3500)}` }
+              catch(e:any){ extra += `\nCOMPOSIO ${pick.slug} failed honestly: ${e.message}.` }
+            }
+          }
+        }
+      } catch(e:any){ logError('tool-loop', e.message) }
     }
   } else if (wantsData && !composioConfigured() && /instagram|facebook|gmail|tiktok|github/i.test(text)) {
     extra += '\nComposio key env mein nahi lagi abhi (setup_required). Honestly batao, fake data kabhi nahi.'
@@ -125,7 +172,7 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
   // internet (sub-agent task mein worker khud search karega, supervisor nahi)
   if (!wantsSubAgents(text) && /search|internet|web|latest|news|trend|research|maloom|pata karo|price|rate/i.test(text)) {
     const results = await webSearch(text.replace(/search karo|internet par|web par/gi,'').slice(0,160))
-    if (results.length) extra += `\nWEB SEARCH RESULTS (cite links): ${results.map(r=>`${r.title} — ${r.url}`).join(' | ')}`
+    if (results.length) extra += `\nWEB SEARCH RESULTS (cite links): ${results.map((r:any)=>`${r.title}${r.snippet?': '+r.snippet:''} — ${r.url}`).join(' | ')}`
   }
   if (/bara task|carousel|slides|post tayyar|research karke|plan banao/i.test(text))
     extra += '\nBIG TASK: blank sub-agents banao (research, work, review), har ek ka role/goal/instructions likho internally, review karke final clean output do. Post lagana ho to exact content approval zaroor.'
@@ -143,15 +190,15 @@ export async function nexoraStatus(){
 }
 
 // Real blank sub-agents: supervisor spawns worker + reviewer model calls.
-export function wantsSubAgents(text:string){ return /sub[- ]?agent|team banao|agents banao|bara task|big task|carousel|slides|research karke|multi[- ]?step/i.test(text) }
+export function wantsSubAgents(text:string){ return /sub[- ]?agent|team banao|agents banao|bara task|big task|carousel|slides|research karke|multi[- ]?step|agent laga|kisi ko kaam|ek agent/i.test(text) }
 export async function spawnBlankSubAgents(task:string, call:(sys:string,user:string)=>Promise<string>){
   const agents=[{name:'Agent-1',role:'Research + main work',goal:task,status:'running'},
                 {name:'Agent-2',role:'Review quality hard, fix weak parts',goal:task,status:'waiting'}]
   // Worker khud web search karta hai — supervisor nahi.
   let web=''
-  if (/search|research|latest|news|trend|maloom|pata/i.test(task)) {
+  if (/search|research|latest|news|trend|maloom|pata|web|fetch|browse|find|best|top \d|restaurant|price|rate|list/i.test(task)) {
     const r=await webSearch(task.slice(0,160)).catch(()=>[])
-    if (r.length) web=`\nWEB SEARCH RESULTS (worker ne khud search kiya, links cite karo): ${r.map((x:any)=>`${x.title} — ${x.url}`).join(' | ')}`
+    if (r.length) web=`\nWEB SEARCH RESULTS (worker ne khud search kiya, links cite karo): ${r.map((x:any)=>`${x.title}${x.snippet?': '+x.snippet:''} — ${x.url}`).join(' | ')}`
   }
   const work=await call('You are a blank sub-agent created by the supervisor. Roman Urdu/English only, never Hindi. Do the work fully, mukhtasar aur mukammal, no fake data.',
     `Role: ${agents[0].role}. Goal: ${task}${web}`)
@@ -231,9 +278,17 @@ function parseToolkit(t:any){
     logo: meta.logo || t.logo || `https://logos.composio.dev/api/${slug}`,
     tools_count: tools, managed_auth: null, curated: false }
 }
+let _catalogRefreshing = false
 export async function composioFullCatalog(){
   if (!composioConfigured()) return []
   if (catalogCache.items.length && Date.now()-catalogCache.ts < 1800_000) return catalogCache.items
+  if (catalogCache.items.length) { // stale-while-revalidate: foran purana, peeche refresh
+    if (!_catalogRefreshing) { _catalogRefreshing = true; composioFullCatalogFresh().catch(()=>{}).finally(()=>{ _catalogRefreshing = false }) }
+    return catalogCache.items
+  }
+  return composioFullCatalogFresh()
+}
+async function composioFullCatalogFresh(){
   const out:Array<any> = [], seen = new Set<string>()
   let cursor:any = null
   for (let page=0; page<30; page++){
@@ -303,7 +358,7 @@ export async function nexoraStats(){
   let accounts:Array<any>=[], catalogTotal=CURATED_APPS.length
   if (composioConfigured()){
     try{ accounts=await composioAccounts() }catch{}
-    try{ catalogTotal=(await composioCatalog()).total }catch{}
+    catalogTotal = catalogCache.items.length ? catalogCache.items.length + CURATED_APPS.length : 2585; if(!catalogCache.items.length) composioFullCatalog().catch(()=>{})
   }
   const connected=[...new Set(accounts.filter((a:any)=>a.status==='ACTIVE').map((a:any)=>a.toolkit))]
   return { ok:true, composio_configured:composioConfigured(), connected_apps:connected,
@@ -318,7 +373,8 @@ export async function composioTools(toolkit:string){
   if (!composioConfigured()) return { ok:false, setup_required:true, tools:[], error:'COMPOSIO_API_KEY env nahi lagi' }
   const d:any = await ccall('GET','/tools',undefined,{toolkit_slug:toolkit,limit:'100'})
   const tools = items(d).map((t:any)=>({ slug:t.slug||t.name, name:t.name||t.slug,
-    description:String(t.description||'').slice(0,160) }))
+    description:String(t.description||'').slice(0,160),
+    params:Object.keys(t.input_parameters?.properties||t.parameters?.properties||{}) }))
   return { ok:true, toolkit, count:tools.length, tools }
 }
 const hashKey=(k:string)=>createHash('sha256').update(k).digest('hex')

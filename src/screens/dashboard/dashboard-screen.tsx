@@ -56,7 +56,7 @@ function NexoraStatsCard() {
           <div key={label} className="rounded-2xl border p-3" style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-card)' }}>
             <div className="flex items-center gap-2"><span className="grid size-6 place-items-center rounded-lg text-[11px] font-bold text-white" style={{ background: 'linear-gradient(135deg,#6d28d9,#2563eb)' }}>✦</span><span className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--theme-muted)' }}>{label}</span></div>
             <div className="mt-1.5 text-2xl font-extrabold" style={{ color: 'var(--theme-text)' }}>{value}</div>
-            <div className="mt-0.5 truncate text-[11px]" title={sub} style={{ color: 'var(--theme-muted)' }}>{sub}</div>
+            <div className="mt-0.5 break-words text-[11px] leading-snug" title={sub} style={{ color: 'var(--theme-muted)' }}>{sub}</div>
           </div>
         ))}
       </div>
@@ -66,7 +66,7 @@ function NexoraStatsCard() {
         </div>
       )}
       {d.cost_note && <div className="mt-1 text-[11px]" style={{ color: 'var(--theme-muted)' }}>{d.cost_note}</div>}
-          {(d.recent_errors||[]).length ? (<div className="mt-4"><div className="mb-1 text-[11px] font-semibold uppercase tracking-wide" style={{ color: '#dc2626' }}>⚠ Recent Errors (Activity)</div>{d.recent_errors.slice(0,5).map((e:any,i:number)=>(<div key={i} className="truncate rounded-lg px-2 py-1 text-[11px]" title={e.message} style={{ background: 'rgba(220,38,38,.07)', color: 'var(--theme-text)' }}>{new Date(e.at).toLocaleTimeString()} · {e.source}: {e.message}</div>))}</div>) : null}
+          {(d.recent_errors||[]).length ? (<div className="mt-4"><div className="mb-1 text-[11px] font-semibold uppercase tracking-wide" style={{ color: '#dc2626' }}>⚠ Recent Errors (Activity)</div>{d.recent_errors.slice(0,5).map((e:any,i:number)=>(<div key={i} className="break-all rounded-lg px-2 py-1 text-[11px]" title={e.message} style={{ background: 'rgba(220,38,38,.07)', color: 'var(--theme-text)' }}>{new Date(e.at).toLocaleTimeString()} · {e.source}: {e.message}</div>))}</div>) : null}
       {d.free_tool_call_limit ? (<div className="mt-4"><div className="mb-1 flex justify-between text-[11px] font-semibold" style={{ color: 'var(--theme-muted)' }}><span>Composio free usage</span><span>{d.tool_calls_used} / {d.free_tool_call_limit}</span></div><div className="h-2.5 overflow-hidden rounded-full" style={{ background: 'var(--theme-border)' }}><div className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, ((d.tool_calls_used||0)/d.free_tool_call_limit)*100)}%`, background: 'linear-gradient(90deg,#6d28d9,#2563eb)' }} /></div></div>) : null}
 </GlassCard>
   )
@@ -380,11 +380,11 @@ function ModelCard() {
   const connectionQuery = useQuery({
     queryKey: ['hermes', 'connection-status'],
     queryFn: async () => {
-      const res = await fetch('/api/connection-status', { signal: AbortSignal.timeout(5000) })
+      const res = await fetch('/api/connection-status', { signal: AbortSignal.timeout(15000) })
       if (!res.ok) return null
       return res.json() as Promise<{ status: string; chatReady: boolean }>
     },
-    staleTime: 15_000,
+    staleTime: 5_000, refetchInterval: 10_000, retry: 3,
   })
   const config = configQuery.data as Record<string, unknown> | undefined
   const modelName = (config?.activeModel ?? '—') as string
@@ -395,6 +395,7 @@ function ModelCard() {
     configBlock?.base_url ??
     '') as string
   const connected = connectionQuery.data?.chatReady ?? false
+  const checking = connectionQuery.isPending || (connectionQuery.isFetching && !connectionQuery.data)
   const fallbackBlock = config?.fallback_model as
     | Record<string, unknown>
     | undefined
@@ -418,10 +419,10 @@ function ModelCard() {
               connected ? 'bg-emerald-500' : 'bg-red-500',
             )}
           />
-          {connected ? 'Online' : 'Offline'}
+          {checking ? 'Checking…' : connected ? 'Online' : 'Offline'}
         </span>
       }
-      accentColor={connected ? '#22c55e' : '#ef4444'}
+      accentColor={checking ? '#f59e0b' : connected ? '#22c55e' : '#ef4444'}
       className="h-full"
     >
       <div className="space-y-2">
@@ -699,7 +700,7 @@ export function DashboardScreen() {
         <div className="pointer-events-none absolute -right-10 -top-10 size-44 rounded-full bg-white/15 blur-2xl" />
         <div className="pointer-events-none absolute -bottom-14 left-1/3 size-44 rounded-full bg-cyan-300/20 blur-2xl" />
         <div className="relative flex items-center gap-4">
-          <img src="/hermes-avatar.webp" alt="Nexora" className="size-14 md:size-16 rounded-2xl shadow-lg ring-2 ring-white/40" />
+          <img src="/logo-icon.png" alt="Nexora" className="size-14 md:size-16 rounded-2xl shadow-lg ring-2 ring-white/40" />
           <div className="min-w-0">
             <div className="text-[11px] font-bold uppercase tracking-[.2em] text-white/70">Assalamualaikum Ustad Ji</div>
             <h1 className="truncate text-2xl md:text-3xl font-extrabold tracking-tight">Nexora Dashboard</h1>

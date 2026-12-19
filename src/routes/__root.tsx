@@ -29,15 +29,9 @@ const APP_CSP = [
   "frame-src 'self' http: https:",
 ].join('; ')
 
-const THEME_STORAGE_KEY = 'hermes-theme'
-const DEFAULT_THEME = 'hermes-os'
-const VALID_THEMES = [
-  'hermes-os',
-  'hermes-official',
-  'hermes-classic',
-  'hermes-slate',
-  'hermes-mono',
-]
+const THEME_STORAGE_KEY = 'nexora-theme'
+const DEFAULT_THEME = 'nexora-white'
+const VALID_THEMES = ['nexora-white', 'nexora-dark']
 
 const themeScript = `
 (() => {
@@ -45,9 +39,9 @@ const themeScript = `
 
   try {
     const root = document.documentElement
-    const storedTheme = localStorage.getItem('${THEME_STORAGE_KEY}')
+    const rawTheme = localStorage.getItem('${THEME_STORAGE_KEY}') || localStorage.getItem('hermes-theme'); const storedTheme = rawTheme==='hermes-os'?'nexora-white':rawTheme&&rawTheme.startsWith('hermes-')?'nexora-dark':rawTheme
     const theme = ${JSON.stringify(VALID_THEMES)}.includes(storedTheme) ? storedTheme : '${DEFAULT_THEME}'
-    const isLight = theme === 'hermes-os'
+    const isLight = theme === 'nexora-white'
     root.classList.remove('light', 'system', 'dark')
     root.classList.add(isLight ? 'light' : 'dark')
     root.setAttribute('data-theme', theme)
@@ -69,11 +63,8 @@ const themeColorScript = `
     const root = document.documentElement
     const theme = root.getAttribute('data-theme') || '${DEFAULT_THEME}'
     const colors = {
-      'hermes-os': '#ffffff',
-      'hermes-official': '#0A0E1A',
-      'hermes-classic': '#0d0f12',
-      'hermes-slate': '#0d1117',
-      'hermes-mono': '#111111',
+      'nexora-white': '#ffffff',
+      'nexora-dark': '#0A0E1A',
     }
     const nextColor = colors[theme] || colors['${DEFAULT_THEME}']
 
@@ -84,7 +75,7 @@ const themeColorScript = `
       document.head.appendChild(meta)
     }
     meta.setAttribute('content', nextColor)
-    root.style.setProperty('color-scheme', theme === 'hermes-os' ? 'light' : 'dark')
+    root.style.setProperty('color-scheme', theme === 'nexora-white' ? 'light' : 'dark')
   } catch {}
 })()
 `
@@ -254,59 +245,24 @@ function RootDocument({ children }: { children: React.ReactNode }) {
             if (document.getElementById('splash-screen')) return;
             var bg = '#ffffff', txt = '#0f172a', muted = '#64748b', accent = '#0d9488';
             try {
-              var theme = localStorage.getItem('${THEME_STORAGE_KEY}') || '${DEFAULT_THEME}';
-              if (theme === 'hermes-official') {
+              var theme = localStorage.getItem('${THEME_STORAGE_KEY}') || localStorage.getItem('hermes-theme') || '${DEFAULT_THEME}';
+              if (theme === 'nexora-dark') {
                 bg = '#0A0E1A';
                 txt = '#E6EAF2';
                 muted = '#9AA5BD';
                 accent = '#6366F1';
-              } else if (theme === 'hermes-classic') {
-                bg = '#0d0f12';
-                txt = '#eceff4';
-                muted = '#7f8a96';
-                accent = '#818cf8';
-              } else if (theme === 'hermes-official-light') {
-                bg = '#F6F8FC';
-                txt = '#111827';
-                muted = '#4B5563';
-                accent = '#4F46E5';
-              } else if (theme === 'hermes-classic-light') {
-                bg = '#F6F8FC';
-                txt = '#1a1f26';
-                muted = '#64748b';
-                accent = '#818cf8';
-              } else if (theme === 'hermes-slate') {
-                bg = '#0d1117';
-                txt = '#c9d1d9';
-                muted = '#8b949e';
-                accent = '#7eb8f6';
-              } else if (theme === 'hermes-slate-light') {
-                bg = '#F6F8FA';
-                txt = '#24292f';
-                muted = '#57606A';
-                accent = '#3b82f6';
-              } else if (theme === 'hermes-mono') {
-                bg = '#111111';
-                txt = '#e6edf3';
-                muted = '#888888';
-                accent = '#aaaaaa';
-              } else if (theme === 'hermes-mono-light') {
-                bg = '#FAFAFA';
-                txt = '#1a1a1a';
-                muted = '#666666';
-                accent = '#666666';
               }
             } catch(e){}
 
-            var isDark = !['hermes-os','hermes-official-light','hermes-classic-light','hermes-slate-light','hermes-mono-light'].includes(theme);
+            var isDark = theme === 'nexora-dark';
             var quips = ["Consulting the oracle...","Loading ancient knowledge...","Warming up the messenger...","Calibrating tool chain...","Summoning Nexora...","Preparing the workspace...","Bridging realms...","Initializing agent runtime..."];
             var quip = quips[Math.floor(Math.random() * quips.length)];
 
             var d = document.createElement('div');
             d.id = 'splash-screen';
             d.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:'+bg+';transition:opacity 0.5s ease;';
-            d.innerHTML = '<img src="/hermes-avatar.webp" alt="Nexora" style="width:80px;height:80px;margin-bottom:20px;border-radius:16px;filter:drop-shadow(0 8px 32px color-mix(in srgb,'+accent+' 45%, transparent))" />'
-              + '<img src="'+(isDark ? '/hermes-banner.png' : '/hermes-banner-light.png')+'" alt="Nexora" style="width:280px;height:auto;margin-bottom:8px;filter:drop-shadow(0 4px 16px '+(isDark ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.1)')+')" />'
+            d.innerHTML = '<img src="/logo-icon.png" alt="Nexora" style="width:80px;height:80px;margin-bottom:20px;border-radius:16px;filter:drop-shadow(0 8px 32px color-mix(in srgb,'+accent+' 45%, transparent))" />'
+              + '<div style="font:800 34px/1.1 system-ui,-apple-system,sans-serif;letter-spacing:-0.02em;color:'+txt+'">Nexora</div>'
               + '<div style="font:400 14px/1 system-ui,-apple-system,sans-serif;letter-spacing:0.04em;color:'+muted+'">Studio</div>'
               + '<div style="margin-top:28px;width:140px;height:3px;background:'+(isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)')+';border-radius:3px;overflow:hidden;position:relative"><div id=splash-bar style="width:0%;height:100%;background:'+accent+';border-radius:3px;transition:width 0.4s ease"></div></div>';
             document.body.prepend(d);

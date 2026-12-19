@@ -434,6 +434,19 @@ function isTextFile(file: File): boolean {
   return inferTextMimeTypeFromFileName(file.name).length > 0
 }
 
+const DOC_MIME: Record<string, string> = {
+  pdf: 'application/pdf',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', wav: 'audio/wav', webm: 'audio/webm',
+}
+function docMimeOf(file: File): string {
+  const ext = /\.([a-z0-9]+)$/i.exec(file.name)?.[1]?.toLowerCase() || ''
+  if (DOC_MIME[ext]) return DOC_MIME[ext]
+  if (file.type === 'application/pdf' || file.type.startsWith('audio/') || /wordprocessingml|spreadsheetml/.test(file.type)) return file.type
+  return ''
+}
+
 function formatFileSize(size: number): string {
   if (!Number.isFinite(size) || size <= 0) return ''
   const units = ['B', 'KB', 'MB', 'GB'] as const
@@ -463,7 +476,7 @@ function hasAttachableData(dt: DataTransfer | null): boolean {
   const files = Array.from(dt.files)
   return files.some(
     (file) =>
-      isImageFile(file) || isTextFile(file) || file.type.trim().length === 0,
+      isImageFile(file) || isTextFile(file) || docMimeOf(file) !== '' || file.type.trim().length === 0,
   )
 }
 
@@ -1187,8 +1200,19 @@ function ChatComposerComponent({
           async (file, index): Promise<ChatComposerAttachment | null> => {
             const imageFile = isImageFile(file)
             const textFile = isTextFile(file)
-            if (!imageFile && !textFile && file.type.trim().length > 0) {
+            const docMime = docMimeOf(file)
+            if (!imageFile && !textFile && !docMime && file.type.trim().length > 0) {
+              toast(`“${file.name}” attach nahi ho sakti — formats: image, PDF, DOCX, XLSX, text, audio.`, { type: 'warning' })
               return null
+            }
+            if (docMime && file.size > 10 * 1024 * 1024) {
+              toast(`“${file.name}” 10MB se bari hai, chhoti file bhejein.`, { type: 'warning' })
+              return null
+            }
+            if (docMime && !imageFile && !textFile) {
+              const dataUrl = await readFileAsDataUrl(file)
+              if (!dataUrl) return null
+              return { id: crypto.randomUUID(), name: file.name, contentType: docMime, size: file.size, dataUrl, kind: 'file' as const }
             }
 
             if (file.size > MAX_ATTACHMENT_FILE_SIZE) {
@@ -1451,6 +1475,10 @@ function ChatComposerComponent({
 
   // Voice input (tap = speech-to-text)
   const voiceInput = useVoiceInput({
+    lang: 'ur-PK',
+    onError: useCallback((err: string) => {
+      toast(err === 'not-allowed' ? 'Mic permission band hai — browser settings se mic allow karein.' : `Voice input nahi chala (${err}). Long-press karke voice note bhej dein.`, { type: 'warning' })
+    }, []),
     onResult: useCallback(
       (text: string) => {
         if (!text.trim()) return
@@ -1794,7 +1822,7 @@ function ChatComposerComponent({
       <input
         ref={attachmentInputRef}
         type="file"
-        accept="image/*,.md,.txt,.json,.csv,.ts,.tsx,.js,.py"
+        accept="image/*,.md,.txt,.json,.csv,.ts,.tsx,.js,.py,.pdf,.docx,.xlsx,.mp3,.m4a,.ogg,.wav,.webm"
         multiple
         className="hidden"
         onChange={handleAttachmentInputChange}

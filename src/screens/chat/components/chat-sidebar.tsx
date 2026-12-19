@@ -69,13 +69,13 @@ import {
 type WorkspaceStats = Record<string, unknown>
 
 function ThemeToggleMini() {
-  const [dark, setDark] = useState(() => typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'hermes-official')
+  const [dark, setDark] = useState(() => typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'nexora-dark')
   return (
     <button
       type="button"
       title={dark ? 'White theme' : 'Dark theme'}
       aria-label={dark ? 'White theme' : 'Dark theme'}
-      onClick={() => { const next = dark ? 'hermes-os' : 'hermes-official'; setTheme(next); setDark(!dark) }}
+      onClick={() => { const next = dark ? 'nexora-white' : 'nexora-dark'; setTheme(next); setDark(!dark) }}
       className="shrink-0 rounded-lg p-1.5 transition-colors hover:bg-primary-200 dark:hover:bg-neutral-800"
       style={{ color: 'var(--theme-muted)' }}
     >

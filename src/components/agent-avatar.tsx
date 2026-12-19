@@ -142,7 +142,7 @@ function AgentAvatar({
             </span>
           ) : (
             <img
-              src="/hermes-avatar.webp"
+              src="/logo-icon.png"
               alt="Nexora"
               className={cn(
                 getLogoSizeClassName(size),

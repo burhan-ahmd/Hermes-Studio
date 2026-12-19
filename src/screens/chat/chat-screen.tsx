@@ -1656,20 +1656,9 @@ export function ChatScreen({
       // Inject text/file attachment content directly into the message body.
       // Servers reliably forward text in the message body; file attachments
       // may be silently dropped for non-image types.
-      const textBlocks = normalizedAttachments
-        .filter((a) => {
-          const mime =
-            normalizeMimeType(a.contentType ?? '') ||
-            readDataUrlMimeType(a.dataUrl ?? '')
-          return !isImageMimeType(mime) && (a.dataUrl ?? '').length > 0
-        })
-        .map((a) => {
-          const raw = a.dataUrl ?? ''
-          const content = raw.startsWith('data:')
-            ? atob(raw.split(',')[1] ?? '')
-            : raw
-          return `\n\n<attachment name="${a.name ?? 'file'}">\n${content}\n</attachment>`
-        })
+      // Server har attachment khud parhta hai (text/PDF/DOCX/audio whisper).
+      // Client body mein inject karne se double-inject + binary garbage hota tha.
+      const textBlocks: Array<string> = []
       const enrichedBody = body + textBlocks.join('')
 
       let optimisticClientId = existingClientId

@@ -1,12 +1,7 @@
 import { useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
 
-const LIGHT_THEMES = new Set([
-  'hermes-official-light',
-  'hermes-classic-light',
-  'hermes-slate-light',
-  'hermes-mono-light',
-])
+const LIGHT_THEMES = new Set(['nexora-white'])
 
 function useIsLightTheme(): boolean {
   const [light, setLight] = useState(false)

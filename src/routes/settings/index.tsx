@@ -90,14 +90,14 @@ const THEME_PREVIEWS: Record<
   ThemeId,
   { bg: string; panel: string; border: string; accent: string; text: string }
 > = {
-  'hermes-os': {
+  'nexora-white': {
     bg: '#f7f9fc',
     panel: '#ffffff',
     border: '#e2e8f0',
     accent: '#0d9488',
     text: '#0f172a',
   },
-  'hermes-official': {
+  'nexora-dark': {
     bg: '#0A0E1A',
     panel: '#11182A',
     border: '#24304A',
@@ -798,7 +798,7 @@ function IdentityFileEditor() {
   return (
     <SettingsSection
       title="Identity Files"
-      description="Edit the files that define your Nexora agent's personality, startup behaviour, and coding guidelines. Changes are saved directly to ~/.hermes."
+      description="Edit the files that define your Nexora agent's personality, startup behaviour, and coding guidelines. Changes are saved directly to Nexora storage."
       icon={UserIcon}
     >
       {/* File picker */}
@@ -1207,7 +1207,7 @@ function PlatformsSection() {
   return (
     <SettingsSection
       title="Messaging Platforms"
-      description="Connect Nexora to chat platforms. Tokens are saved to ~/.hermes/.env and take effect after restarting the gateway with hermes --gateway."
+      description="Connect Nexora to chat platforms. Tokens are saved to Nexora env and take effect after restart."
       icon={MessageMultiple01Icon}
     >
       {CHAT_PLATFORMS.map((platform) => (
@@ -1965,7 +1965,7 @@ function HermesConfigSection({
 
       <SettingsSection
         title="API Keys"
-        description="Manage provider API keys stored in ~/.hermes/.env"
+        description="Manage provider API keys stored in Nexora env (Render par env vars se set hoti hain)"
         icon={CloudIcon}
       >
         {data.providers

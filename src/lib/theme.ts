@@ -1,6 +1,6 @@
 export type ThemeId =
-  | 'hermes-os'
-  | 'hermes-official'
+  | 'nexora-white'
+  | 'nexora-dark'
 
 export const THEMES: Array<{
   id: ThemeId
@@ -9,21 +9,21 @@ export const THEMES: Array<{
   icon: string
 }> = [
   {
-    id: 'hermes-os',
+    id: 'nexora-white',
     label: 'White',
     description: 'Clean premium white, Muse jaisi (default)',
     icon: '◈',
   },
   {
-    id: 'hermes-official',
+    id: 'nexora-dark',
     label: 'Dark',
     description: 'Elegant deep dark, soft indigo glow',
-    icon: '⚕',
+    icon: '✦',
   },
 ]
 
-const STORAGE_KEY = 'hermes-theme'
-const DEFAULT_THEME: ThemeId = 'hermes-os'
+const STORAGE_KEY = 'nexora-theme'
+const DEFAULT_THEME: ThemeId = 'nexora-white'
 const THEME_SET = new Set<ThemeId>(THEMES.map((theme) => theme.id))
 
 export function isValidTheme(
@@ -34,14 +34,16 @@ export function isValidTheme(
 
 export function getTheme(): ThemeId {
   if (typeof window === 'undefined') return DEFAULT_THEME
-  const stored = localStorage.getItem(STORAGE_KEY)
+  const stored = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('hermes-theme')
+  if (stored === 'hermes-os') return 'nexora-white'
+  if (stored && stored.startsWith('hermes-')) return 'nexora-dark'
   return isValidTheme(stored) ? stored : DEFAULT_THEME
 }
 
 export function setTheme(theme: ThemeId): void {
   const root = document.documentElement
   root.setAttribute('data-theme', theme)
-  const dark = theme === 'hermes-official'
+  const dark = theme === 'nexora-dark'
   root.classList.remove('light', 'system', 'dark')
   root.classList.add(dark ? 'dark' : 'light')
   root.style.setProperty('color-scheme', dark ? 'dark' : 'light')

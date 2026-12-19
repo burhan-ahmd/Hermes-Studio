@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto'
+import { inflateSync, inflateRawSync } from 'node:zlib'
+import { logError } from '../../server/nexora-brain'
+import { HERMES_API } from '../../server/gateway-capabilities'
 import { createFileRoute } from '@tanstack/react-router'
 import { resolveSessionKey } from '../../server/session-utils'
 import { isAuthenticated } from '../../server/auth-middleware'
@@ -118,7 +121,62 @@ function getChatMessage(
  * If there are image attachments, returns an array of content parts;
  * otherwise returns a plain string.
  */
-function buildMultimodalContent(
+
+// ---- Attachment extraction: audio whisper, PDF, DOCX/XLSX (server-side) ----
+async function transcribeAudio(b64: string, mime: string, name: string): Promise<string> {
+  const token = process.env.HERMES_API_TOKEN || ''
+  if (!token) return ''
+  const ext = mime.includes('mp4')||mime.includes('m4a') ? 'm4a' : mime.includes('ogg') ? 'ogg' : mime.includes('mpeg')||mime.includes('mp3') ? 'mp3' : mime.includes('wav') ? 'wav' : 'webm'
+  const form = new FormData()
+  form.append('file', new Blob([Buffer.from(b64,'base64')], { type: mime || 'audio/webm' }), name || `voice.${ext}`)
+  form.append('model', process.env.NEXORA_WHISPER_MODEL || 'whisper-large-v3-turbo')
+  const r = await fetch(`${HERMES_API}/v1/audio/transcriptions`, { method:'POST', headers:{ Authorization:`Bearer ${token}` }, body: form, signal: AbortSignal.timeout(60_000) })
+  if (!r.ok) { const t = await r.text().catch(()=> ''); logError('audio', `whisper ${r.status} ${t.slice(0,200)}`); return '' }
+  const d:any = await r.json().catch(()=>({}))
+  return String(d.text || '').trim()
+}
+function extractPdfText(buf: Buffer): string {
+  const out: string[] = []
+  const raw = buf.toString('latin1')
+  const re = /stream\r?\n([\s\S]*?)\r?\nendstream/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(raw)) && out.join(' ').length < 12000) {
+    let content = m[1]
+    try { content = inflateSync(Buffer.from(m[1],'latin1')).toString('latin1') } catch { try { content = inflateRawSync(Buffer.from(m[1],'latin1')).toString('latin1') } catch {} }
+    const tj = /\((?:\\.|[^\\()])*\)\s*(?:Tj|'|")/g; let t: RegExpExecArray | null
+    while ((t = tj.exec(content))) out.push(t[0].slice(1, t[0].lastIndexOf(')')).replace(/\\([()\\])/g,'$1'))
+    const tjArr = /\[((?:\((?:\\.|[^\\()])*\)|[^\]])*)\]\s*TJ/g
+    while ((t = tjArr.exec(content))) { const parts = [...t[1].matchAll(/\((?:\\.|[^\\()])*\)/g)].map(x=>x[0].slice(1,-1).replace(/\\([()\\])/g,'$1')); if(parts.length) out.push(parts.join('')) }
+  }
+  return out.join(' ').replace(/\s+/g,' ').trim().slice(0,12000)
+}
+function unzipEntry(buf: Buffer, wanted: string): string {
+  let off = 0
+  while (off + 30 < buf.length) {
+    if (buf.readUInt32LE(off) !== 0x04034b50) break
+    const method = buf.readUInt16LE(off+8)
+    const compSize = buf.readUInt32LE(off+18)
+    const nameLen = buf.readUInt16LE(off+26)
+    const extraLen = buf.readUInt16LE(off+28)
+    const name = buf.toString('utf8', off+30, off+30+nameLen)
+    const dataStart = off+30+nameLen+extraLen
+    const data = buf.subarray(dataStart, dataStart+compSize)
+    if (name === wanted) {
+      try { return (method === 8 ? inflateRawSync(data) : data).toString('utf8') } catch { return '' }
+    }
+    off = dataStart + compSize
+  }
+  return ''
+}
+function extractDocxText(buf: Buffer): string {
+  const xml = unzipEntry(buf, 'word/document.xml') || unzipEntry(buf, 'xl/sharedStrings.xml')
+  if (!xml) return ''
+  return xml.replace(/<\/w:p>/g,'\n').replace(/<\/si>/g,'\n').replace(/<[^>]+>/g,'')
+    .replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"')
+    .replace(/[ \t]+/g,' ').trim().slice(0,12000)
+}
+
+async function buildMultimodalContent(
   message: string,
   attachments?: Array<Record<string, unknown>>,
 ): string | Array<OpenAICompatContentPart> {
@@ -150,11 +208,29 @@ function buildMultimodalContent(
 
   const textFiles: Array<string> = []
   if (attachments) for (const att of attachments) {
-    const mime = String(att.contentType || att.mimeType || '')
+    const mime = String(att.contentType || att.mimeType || '').toLowerCase()
+    const name = String(att.name || 'file')
     if (mime.startsWith('image/')) continue
     const b64 = String(att.base64 || att.content || '')
     if (!b64) continue
-    try { const txt = Buffer.from(b64, 'base64').toString('utf8'); if (txt && !txt.includes('\u0000')) textFiles.push(`\n\n[Attached file: ${att.name || 'file'}]\n${txt.slice(0, 12000)}`) } catch {}
+    try {
+      const buf = Buffer.from(b64, 'base64')
+      if (mime.startsWith('audio/') || /\.(webm|mp3|m4a|ogg|wav)$/i.test(name)) {
+        const transcript = await transcribeAudio(b64, mime, name)
+        textFiles.push(transcript ? `\n\n[Voice note transcript: ${name}]\n${transcript}` : `\n\n[Voice note ${name}: transcription nahi ho saki, honestly batao ke dobara bhejein]`)
+      } else if (mime === 'application/pdf' || /\.pdf$/i.test(name)) {
+        const txt = extractPdfText(buf)
+        textFiles.push(txt ? `\n\n[Attached PDF: ${name}]\n${txt}` : `\n\n[PDF ${name}: text extract nahi hua (scan/image PDF ho sakta hai), honestly batao]`)
+      } else if (/wordprocessingml|spreadsheetml/.test(mime) || /\.(docx|xlsx)$/i.test(name)) {
+        const txt = extractDocxText(buf)
+        textFiles.push(txt ? `\n\n[Attached file: ${name}]\n${txt}` : `\n\n[File ${name}: text extract nahi hua, honestly batao]`)
+      } else if (mime.startsWith('text/') || /json|csv|markdown|javascript|typescript|python/.test(mime) || /\.(txt|md|json|csv|ts|tsx|js|py|log|xml|html|css)$/i.test(name)) {
+        const txt = buf.toString('utf8')
+        if (txt && !txt.includes('\u0000')) textFiles.push(`\n\n[Attached file: ${name}]\n${txt.slice(0, 12000)}`)
+      } else {
+        textFiles.push(`\n\n[File ${name} (${mime || 'unknown'}): ye format parha nahi ja sakta, honestly batao konsay formats chalte hain: image, PDF, DOCX, XLSX, text, audio]`)
+      }
+    } catch (e:any) { logError('file', `${name}: ${e?.message || e}`) }
   }
   if (imageParts.length === 0) {
     return getChatMessage(message, attachments) + textFiles.join('')
@@ -423,7 +499,7 @@ export const Route = createFileRoute('/api/send-stream')({
                 })
 
                 try {
-                  const userContent = buildMultimodalContent(
+                  const userContent = await buildMultimodalContent(
                     message,
                     attachments,
                   )
@@ -490,9 +566,10 @@ export const Route = createFileRoute('/api/send-stream')({
                   })
                   closeStream()
                 } catch (err) {
+                  logError('chat-stream', err instanceof Error ? err.message : String(err))
                   if (!streamClosed) {
                     sendEvent('error', {
-                      message: normalizeHermesErrorMessage(err),
+                      message: 'Maazrat Ustad Ji, jawab nahi aa saka. Dobara try karein — error Activity mein save ho gaya hai.',
                       sessionKey: portableSessionKey,
                       runId,
                     })

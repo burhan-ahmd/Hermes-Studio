@@ -428,9 +428,15 @@ export function HermesOnboarding() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return
-    if (!localStorage.getItem(ONBOARDING_KEY)) {
-      setShow(true)
-    }
+    if (localStorage.getItem(ONBOARDING_KEY)) return
+    // Backend pehle se connected hai (portable/Groq) to setup overlay mat dikhao.
+    fetch('/api/connection-status')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.chatReady) localStorage.setItem(ONBOARDING_KEY, 'true')
+        else setShow(true)
+      })
+      .catch(() => setShow(true))
   }, [])
 
   useEffect(() => {
@@ -493,7 +499,7 @@ export function HermesOnboarding() {
           {step === 'welcome' && (
             <div className="space-y-4 text-center">
               <img
-                src="/hermes-avatar.webp"
+                src="/logo-icon.png"
                 alt="Nexora"
                 className="mx-auto size-20 rounded-2xl"
                 style={{

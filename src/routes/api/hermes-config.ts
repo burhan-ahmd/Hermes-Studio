@@ -207,12 +207,19 @@ export const Route = createFileRoute('/api/hermes-config')({
             (modelObj.provider as string) || (config.provider as string) || ''
         }
 
+        // Portable mode: config.yaml khali hota hai, asal model/provider env se hai.
+        if (!activeModel) activeModel = process.env.HERMES_DEFAULT_MODEL || ''
+        if (!activeProvider) {
+          const url = process.env.HERMES_API_URL || ''
+          activeProvider = url.includes('groq') ? 'Groq' : url.includes('openai') ? 'OpenAI' : url ? 'Custom (env)' : ''
+          if (url && !config.base_url) config.base_url = url
+        }
         return Response.json({
           config,
           providers: providerStatus,
           activeProvider,
           activeModel,
-          hermesHome: HERMES_HOME,
+          hermesHome: HERMES_HOME.replace(/\.hermes$/, '.nexora (portable)'),
         })
       },
 

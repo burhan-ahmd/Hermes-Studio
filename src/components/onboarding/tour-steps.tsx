@@ -16,7 +16,7 @@ export const tourSteps: Array<Step> = [
         }}
       >
         <img
-          src="/hermes-avatar.webp"
+          src="/logo-icon.png"
           alt="Nexora"
           style={{ width: 48, height: 48, borderRadius: 12 }}
         />

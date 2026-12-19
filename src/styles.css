@@ -739,13 +739,13 @@ code {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
 }
 
-/* Agent Status Strip — visible only in hermes-os theme */
+/* Agent Status Strip — visible only in nexora-white theme */
 .agent-status-strip {
   display: none;
   height: 0;
   overflow: hidden;
 }
-[data-theme='hermes-os'] .agent-status-strip {
+[data-theme='nexora-white'] .agent-status-strip {
   display: flex;
   height: 30px;
   align-items: center;
@@ -763,7 +763,7 @@ code {
 }
 
 /* ── Hermes Workspace Themes ── */
-[data-theme='hermes-os'] {
+[data-theme='nexora-white'] {
   --statusbar-h: 30px;
   color-scheme: light !important;
   --theme-bg: #f6f7fb;
@@ -815,7 +815,7 @@ code {
   --glow-cyan: 0 6px 18px rgba(37, 99, 235, 0.18);
 }
 
-[data-theme='hermes-official'] {
+[data-theme='nexora-dark'] {
   --theme-bg: #0a0e1a;
   --theme-sidebar: #0d1220;
   --theme-panel: #0d1220;
@@ -863,164 +863,13 @@ code {
   --theme-input: #0f1728;
 }
 
-[data-theme='hermes-classic'] {
-  --theme-bg: #0d0f12;
-  --theme-sidebar: #13171c;
-  --theme-panel: #13171c;
-  --theme-card: #1a1f26;
-  --theme-card2: #1f252d;
-  --theme-hover: #1f252d;
-  --theme-border: #2a313b;
-  --theme-border-subtle: #222933;
-  --theme-text: #eceff4;
-  --theme-muted: #7f8a96;
-  --theme-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.55);
-  --theme-shadow-2: 0 6px 16px rgba(0, 0, 0, 0.52);
-  --theme-shadow-3: 0 16px 36px rgba(0, 0, 0, 0.62);
-  --theme-glass: rgba(13, 15, 18, 0.88);
-  --theme-focus: #818cf8;
-  --theme-accent: #818cf8;
-  --theme-accent-secondary: #a5b4fc;
-  --theme-accent-subtle: rgba(129, 140, 248, 0.14);
-  --theme-accent-border: rgba(129, 140, 248, 0.3);
-  --theme-active: #4c88c7;
-  --theme-link: #6fa8c9;
-  --theme-success: #4fa36c;
-  --theme-warning: #f59e0b;
-  --theme-danger: #b55252;
-  --theme-stripe: rgba(42, 49, 59, 0.48);
-  --theme-header-bg: #13171c;
-  --theme-header-border: #2a313b;
-  --theme-sidebar: #11151a;
-  --chat-user-bg: #1a2533;
-  --chat-user-border: #35506d;
-  --chat-user-foreground: #eaf2fb;
-  --chat-assistant-bg: #151a21;
-  --chat-assistant-border: #2b333d;
-  --chat-assistant-foreground: #eceff4;
-  --composer-bg: #10141a;
-  --composer-border: #2d3640;
-  --composer-placeholder: #7f8a96;
-  --tool-card-bg: #121820;
-  --tool-card-border: #2a3440;
-  --tool-card-title: #dce6f2;
-  --tool-card-muted: #8fa1b5;
-  --code-bg: #0f1318;
-  --code-border: #28313b;
-  --code-foreground: #d7dee7;
-  --theme-input: #232a33;
-}
 
-[data-theme='hermes-slate'] {
-  --theme-bg: #06231f;
-  --theme-sidebar: #06231f;
-  --theme-panel: #0a2e29;
-  --theme-card: #0e3831;
-  --theme-card2: #12443b;
-  --theme-hover: #12443b;
-  --theme-border: #1b5a4d;
-  --theme-border-subtle: #12443b;
-  --theme-text: #d7f5ea;
-  --theme-muted: #8fc7b4;
-  --theme-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.55);
-  --theme-shadow-2: 0 6px 16px rgba(0, 0, 0, 0.52);
-  --theme-shadow-3: 0 16px 36px rgba(0, 0, 0, 0.62);
-  --theme-glass: rgba(6, 35, 31, 0.9);
-  --theme-focus: #34d399;
-  --theme-accent: #34d399;
-  --theme-accent-secondary: #2dd4bf;
-  --theme-accent-subtle: rgba(52, 211, 153, 0.16);
-  --theme-accent-border: rgba(52, 211, 153, 0.35);
-  --theme-active: #34d399;
-  --theme-link: #2dd4bf;
-  --theme-success: #63d0a6;
-  --theme-warning: #e6a855;
-  --theme-danger: #f7a072;
-  --theme-stripe: rgba(48, 54, 61, 0.48);
-  --theme-header-bg: #0a2e29;
-  --theme-header-border: #1b5a4d;
-  --chat-user-bg: #0c3a33;
-  --chat-user-border: #1f6a58;
-  --chat-user-foreground: #ecfdf5;
-  --chat-assistant-bg: #0a2e29;
-  --chat-assistant-border: #175244;
-  --chat-assistant-foreground: #e6fff4;
-  --composer-bg: #06231f;
-  --composer-border: #1b5a4d;
-  --composer-placeholder: #7fb8a4;
-  --tool-card-bg: #082a25;
-  --tool-card-border: #175244;
-  --tool-card-title: #d7f5ea;
-  --tool-card-muted: #8fc7b4;
-  --code-bg: #06231f;
-  --code-border: #145040;
-  --code-foreground: #d7f5ea;
-  --theme-input: #0e3831;
-}
 
-[data-theme='hermes-mono'] {
-  --theme-bg: #111111;
-  --theme-sidebar: #111111;
-  --theme-panel: #1a1a1a;
-  --theme-card: #222222;
-  --theme-card2: #2a2a2a;
-  --theme-hover: #2a2a2a;
-  --theme-border: #333333;
-  --theme-border-subtle: #222222;
-  --theme-text: #e6edf3;
-  --theme-muted: #888888;
-  --theme-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.55);
-  --theme-shadow-2: 0 6px 16px rgba(0, 0, 0, 0.52);
-  --theme-shadow-3: 0 16px 36px rgba(0, 0, 0, 0.62);
-  --theme-glass: rgba(17, 17, 17, 0.88);
-  --theme-focus: #aaaaaa;
-  --theme-accent: #aaaaaa;
-  --theme-accent-secondary: #cccccc;
-  --theme-accent-subtle: rgba(170, 170, 170, 0.14);
-  --theme-accent-border: rgba(170, 170, 170, 0.3);
-  --theme-active: #aaaaaa;
-  --theme-link: #cccccc;
-  --theme-success: #888888;
-  --theme-warning: #999999;
-  --theme-danger: #cccccc;
-  --theme-stripe: rgba(51, 51, 51, 0.48);
-  --theme-header-bg: #1a1a1a;
-  --theme-header-border: #333333;
-  --chat-user-bg: #1e1e1e;
-  --chat-user-border: #4a4a4a;
-  --chat-user-foreground: #e6edf3;
-  --chat-assistant-bg: #1a1a1a;
-  --chat-assistant-border: #333333;
-  --chat-assistant-foreground: #e6edf3;
-  --composer-bg: #111111;
-  --composer-border: #333333;
-  --composer-placeholder: #888888;
-  --tool-card-bg: #1a1a1a;
-  --tool-card-border: #333333;
-  --tool-card-title: #e6edf3;
-  --tool-card-muted: #a0a0a0;
-  --code-bg: #111111;
-  --code-border: #333333;
-  --code-foreground: #e6edf3;
-  --theme-input: #222222;
-}
 
-[data-theme='hermes-official'] html,
-[data-theme='hermes-official'] body,
-[data-theme='hermes-official'] #root,
-[data-theme='hermes-official'] .dark,
-[data-theme='hermes-classic'] html,
-[data-theme='hermes-classic'] body,
-[data-theme='hermes-classic'] #root,
-[data-theme='hermes-classic'] .dark,
-[data-theme='hermes-slate'] html,
-[data-theme='hermes-slate'] body,
-[data-theme='hermes-slate'] #root,
-[data-theme='hermes-slate'] .dark,
-[data-theme='hermes-mono'] html,
-[data-theme='hermes-mono'] body,
-[data-theme='hermes-mono'] #root,
-[data-theme='hermes-mono'] .dark {
+[data-theme='nexora-dark'] html,
+[data-theme='nexora-dark'] body,
+[data-theme='nexora-dark'] #root,
+[data-theme='nexora-dark'] .dark {
   background-color: var(--theme-bg);
   color: var(--theme-text);
 }
@@ -1031,10 +880,7 @@ code {
    to theme-appropriate values so ALL existing Tailwind classes work.
    Dark: 50=darkest surface, 950=lightest text (already set above) */
 
-[data-theme='hermes-official'],
-[data-theme='hermes-classic'],
-[data-theme='hermes-slate'],
-[data-theme='hermes-mono'] {
+[data-theme='nexora-dark'] {
   --color-primary-50: var(--theme-panel);
   --color-primary-100: var(--theme-card);
   --color-primary-200: var(--theme-border);
@@ -1054,10 +900,9 @@ code {
   --color-accent-600: var(--theme-accent);
 }
 
-
-/* Default light shell (hermes-os) */
-[data-theme='hermes-os'] body,
-[data-theme='hermes-os'] #root {
+/* Default light shell (nexora-white) */
+[data-theme='nexora-white'] body,
+[data-theme='nexora-white'] #root {
   background-color: var(--theme-bg);
   color: var(--theme-text);
 }
@@ -1082,52 +927,52 @@ code {
   transition-duration: 0.05s !important;
 }
 
-/* ── Default Light Theme Overrides (hermes-os = premium white) ───────
+/* ── Default Light Theme Overrides (nexora-white = premium white) ───────
    Nexora-like: white surfaces, light sidebar, soft shadows, rounded
    corners, Inter, violet→blue gradient (Nexora). Dark themes
    (official/classic/slate/mono) remain selectable and untouched.
    ─────────────────────────────────────────────────────────────────── */
 
-[data-theme='hermes-os'] {
+[data-theme='nexora-white'] {
   font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
-[data-theme='hermes-os'] ::selection {
+[data-theme='nexora-white'] ::selection {
   background: rgba(109, 40, 217, 0.18);
 }
-[data-theme='hermes-os'] :focus-visible {
+[data-theme='nexora-white'] :focus-visible {
   outline: 2px solid rgba(109, 40, 217, 0.55);
   outline-offset: 2px;
 }
 
 /* Light sidebar + header */
-[data-theme='hermes-os'] aside {
+[data-theme='nexora-white'] aside {
   background-color: #ffffff !important;
   border-right: 1px solid #e2e8f0 !important;
   box-shadow: 1px 0 12px rgba(15, 23, 42, 0.04);
   color: #0f172a;
 }
-[data-theme='hermes-os'] aside .font-semibold {
+[data-theme='nexora-white'] aside .font-semibold {
   font-family: 'Inter', system-ui, sans-serif;
   letter-spacing: -0.02em;
   color: #0f172a;
 }
 
 /* Active nav: teal tint pill */
-[data-theme='hermes-os'] .bg-accent-500\/10 {
+[data-theme='nexora-white'] .bg-accent-500\/10 {
   background: rgba(109, 40, 217, 0.09) !important;
   border-radius: 0.75rem;
   color: #6d28d9 !important;
 }
-[data-theme='hermes-os'] .bg-accent-500\/10 svg {
+[data-theme='nexora-white'] .bg-accent-500\/10 svg {
   color: #6d28d9 !important;
   opacity: 1;
 }
-[data-theme='hermes-os'] .text-accent-500 { color: #6d28d9 !important; }
-[data-theme='hermes-os'] .bg-accent-500 { background-color: #6d28d9 !important; }
-[data-theme='hermes-os'] .hover\:bg-accent-600:hover { background-color: #6d28d9 !important; }
+[data-theme='nexora-white'] .text-accent-500 { color: #6d28d9 !important; }
+[data-theme='nexora-white'] .bg-accent-500 { background-color: #6d28d9 !important; }
+[data-theme='nexora-white'] .hover\:bg-accent-600:hover { background-color: #6d28d9 !important; }
 
 /* Composer: white, rounded, soft shadow */
-[data-theme='hermes-os'] .composer-input {
+[data-theme='nexora-white'] .composer-input {
   background: #ffffff !important;
   border: 1px solid #e6e8f0 !important;
   border-radius: 26px !important;
@@ -1136,71 +981,71 @@ code {
   font-size: 0.9375rem;
   color: #0f172a;
 }
-[data-theme='hermes-os'] .composer-input:focus-within {
+[data-theme='nexora-white'] .composer-input:focus-within {
   border-color: rgba(109, 40, 217, 0.55) !important;
   box-shadow: 0 0 0 4px rgba(109,40,217,.12), 0 12px 38px rgba(109,40,217,.16) !important;
 }
 
 /* Cards / KPI */
-[data-theme='hermes-os'] .kpi-card {
+[data-theme='nexora-white'] .kpi-card {
   background: #ffffff;
   border-color: #e2e8f0;
   border-radius: 1rem;
 }
-[data-theme='hermes-os'] .kpi-card:hover {
+[data-theme='nexora-white'] .kpi-card:hover {
   border-color: rgba(109, 40, 217, 0.35);
   box-shadow: var(--theme-shadow-2);
   transform: translateY(-1px);
 }
 
 /* Rounded controls (keep pills/circles) */
-[data-theme='hermes-os'] :where(button, input, textarea, select):not(.rounded-full) {
+[data-theme='nexora-white'] :where(button, input, textarea, select):not(.rounded-full) {
   border-radius: 0.75rem;
 }
-[data-theme='hermes-os'] :where(input, textarea, select) {
+[data-theme='nexora-white'] :where(input, textarea, select) {
   background-color: #ffffff;
   color: #0f172a;
 }
-[data-theme='hermes-os'] ::placeholder { color: #94a3b8; }
+[data-theme='nexora-white'] ::placeholder { color: #94a3b8; }
 
 /* Scrollbars */
-[data-theme='hermes-os'] *:hover { scrollbar-color: rgba(100, 116, 139, 0.35) transparent; }
-[data-theme='hermes-os'] *:hover::-webkit-scrollbar-thumb { background-color: rgba(100, 116, 139, 0.35); }
+[data-theme='nexora-white'] *:hover { scrollbar-color: rgba(100, 116, 139, 0.35) transparent; }
+[data-theme='nexora-white'] *:hover::-webkit-scrollbar-thumb { background-color: rgba(100, 116, 139, 0.35); }
 
 /* Hardcoded dark utilities -> light equivalents (incl. dark: variants,
    which follow OS scheme / the .dark class set by theme.ts) */
-[data-theme='hermes-os'] :where(.bg-neutral-900, .bg-neutral-800, .bg-slate-800, .bg-gray-800,
+[data-theme='nexora-white'] :where(.bg-neutral-900, .bg-neutral-800, .bg-slate-800, .bg-gray-800,
   .dark\:bg-neutral-900, .dark\:bg-neutral-800, .dark\:bg-slate-800, .dark\:bg-neutral-900\/60) {
   background-color: #ffffff !important;
 }
-[data-theme='hermes-os'] :where(.bg-neutral-700, .bg-slate-700, .dark\:bg-neutral-700) {
+[data-theme='nexora-white'] :where(.bg-neutral-700, .bg-slate-700, .dark\:bg-neutral-700) {
   background-color: #f1f5f9 !important;
 }
-[data-theme='hermes-os'] :where(.bg-white\/5, .bg-white\/10) {
+[data-theme='nexora-white'] :where(.bg-white\/5, .bg-white\/10) {
   background-color: rgba(15, 23, 42, 0.04) !important;
 }
-[data-theme='hermes-os'] :where(.hover\:bg-neutral-800:hover, .hover\:bg-white\/10:hover, .hover\:bg-neutral-700:hover) {
+[data-theme='nexora-white'] :where(.hover\:bg-neutral-800:hover, .hover\:bg-white\/10:hover, .hover\:bg-neutral-700:hover) {
   background-color: #f1f5f9 !important;
 }
-[data-theme='hermes-os'] :where(.text-neutral-100, .text-neutral-200, .text-gray-100,
+[data-theme='nexora-white'] :where(.text-neutral-100, .text-neutral-200, .text-gray-100,
   .dark\:text-neutral-100, .dark\:text-neutral-200, .dark\:text-gray-100, .dark\:text-white) {
   color: #1e293b !important;
 }
-[data-theme='hermes-os'] :where(.text-neutral-300, .text-slate-300, .dark\:text-neutral-300) {
+[data-theme='nexora-white'] :where(.text-neutral-300, .text-slate-300, .dark\:text-neutral-300) {
   color: #475569 !important;
 }
-[data-theme='hermes-os'] :where(.text-white, .text-white\/70, .text-white\/80, .text-white\/90) {
+[data-theme='nexora-white'] :where(.text-white, .text-white\/70, .text-white\/80, .text-white\/90) {
   color: #0f172a !important;
 }
 /* …but keep white text on filled accent/dark buttons */
-[data-theme='hermes-os'] :where(.bg-accent-500, .bg-accent-600, .bg-primary-800, .bg-primary-900,
+[data-theme='nexora-white'] :where(.bg-accent-500, .bg-accent-600, .bg-primary-800, .bg-primary-900,
   .bg-primary-950, .bg-teal-500, .bg-teal-600, .bg-indigo-500, .bg-indigo-600,
   .bg-emerald-500, .bg-emerald-600, .bg-red-500, .bg-red-600, .bg-slate-900, .bg-slate-800) :where(.text-white, .text-white\/70, .text-white\/80),
-[data-theme='hermes-os'] :where(.bg-accent-500, .bg-accent-600, .bg-primary-800, .bg-primary-900,
+[data-theme='nexora-white'] :where(.bg-accent-500, .bg-accent-600, .bg-primary-800, .bg-primary-900,
   .bg-primary-950, .bg-teal-500, .bg-teal-600, .bg-indigo-500, .bg-indigo-600).text-white {
   color: #ffffff !important;
 }
-[data-theme='hermes-os'] :where(.border-neutral-700, .border-neutral-800, .border-neutral-950,
+[data-theme='nexora-white'] :where(.border-neutral-700, .border-neutral-800, .border-neutral-950,
   .border-slate-700, .border-gray-600, .border-white\/10, .border-white\/20,
   .dark\:border-neutral-700, .dark\:border-neutral-800, .dark\:border-neutral-950, .dark\:border-slate-700) {
   border-color: #e2e8f0 !important;
@@ -1208,10 +1053,10 @@ code {
 
 /* Mobile: white drawer / bars, softer elevation */
 @media (max-width: 767px) {
-  [data-theme='hermes-os'] aside {
+  [data-theme='nexora-white'] aside {
     box-shadow: var(--theme-shadow-3);
   }
-  [data-theme='hermes-os'] .composer-input {
+  [data-theme='nexora-white'] .composer-input {
     border-radius: 0.875rem;
   }
 }
@@ -1298,7 +1143,7 @@ code {
 
 /* Muse-like premium light polish (Ustad Ji 2026-12-20): smooth, soft, white.
    Sirf polish hai — koi feature/layout remove nahi, dark themes untouched. */
-[data-theme='hermes-os'] {
+[data-theme='nexora-white'] {
   --theme-bg: #f6f7f9;
   --theme-border: #e6e8ee;
   --theme-border-subtle: #eef0f4;
@@ -1321,7 +1166,7 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 h1, h2, h3 { letter-spacing: -0.022em; }
 :where(button, input, select, textarea) { font: inherit; }
 :where(.rounded-2xl, .rounded-xl) { border-radius: 18px; }
-[data-theme='hermes-os'] :where(.rounded-2xl, .rounded-xl) { box-shadow: var(--theme-shadow-1); }
+[data-theme='nexora-white'] :where(.rounded-2xl, .rounded-xl) { box-shadow: var(--theme-shadow-1); }
 svg { shape-rendering: geometricPrecision; }
 
 /* Nexora premium composer (both themes) */

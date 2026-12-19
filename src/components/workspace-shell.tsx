@@ -418,7 +418,6 @@ export function WorkspaceShell() {
         <SystemMetricsFooter />
       )}
       <CommandPalette pathname={pathname} sessions={sessions} />
-      <HermesOnboarding />
     </>
   )
 }

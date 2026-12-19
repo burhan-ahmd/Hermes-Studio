@@ -323,7 +323,7 @@ export function ProfilesScreen() {
                     )}
                   >
                     <img
-                      src="/hermes-avatar.webp"
+                      src="/logo-icon.png"
                       alt={profile.name}
                       className={cn(
                         'size-20 rounded-full border-2 object-cover',
@@ -833,7 +833,7 @@ export function ProfilesScreen() {
           <div className="shrink-0 border-b border-[var(--theme-border)] px-6 pb-4 pt-5 dark:border-neutral-800">
             <div className="flex items-center gap-3">
               <img
-                src="/hermes-avatar.webp"
+                src="/logo-icon.png"
                 alt={detailsName || ''}
                 className="size-12 rounded-full border-2 border-[var(--theme-border)] object-cover dark:border-neutral-700"
               />
