@@ -228,14 +228,14 @@ export async function composioFullCatalog(){
   const out:Array<any> = [], seen = new Set<string>()
   let cursor:any = null
   for (let page=0; page<30; page++){
-    const params:Record<string,string> = { limit:'100' }
+    const params:Record<string,string> = { limit:'500' }
     if (cursor) params.cursor = String(cursor)
     const data:any = await ccall('GET','/toolkits',undefined,params)
     const batch = items(data)
     if (!batch.length) break
     for (const t of batch){ const it = parseToolkit(t); if (it && !seen.has(it.slug)){ seen.add(it.slug); out.push(it) } }
     cursor = data?.next_cursor || data?.nextCursor || data?.pagination?.next_cursor || data?.pagination?.cursor || null
-    if (!cursor || batch.length < 100) break
+    if (!cursor || batch.length < 500) break
   }
   if (out.length) catalogCache = { ts: Date.now(), items: out }
   return out
@@ -245,8 +245,9 @@ async function composioFullCatalogCached(){ if(_catalogCache && Date.now()-_cata
 export async function composioCatalog(search=''){
   let accounts:Array<any> = [], live:Array<any> = [], liveError:any = null
   if (composioConfigured()){
-    try { accounts = await composioAccounts() } catch(e:any){ liveError = e.message }
-    try { live = await composioFullCatalogCached() } catch(e:any){ liveError = liveError || e.message }
+    const [aRes,lRes] = await Promise.allSettled([composioAccounts(), composioFullCatalogCached()])
+    if (aRes.status==='fulfilled') accounts=aRes.value; else liveError=(aRes.reason as any)?.message
+    if (lRes.status==='fulfilled') live=lRes.value; else liveError=liveError||(lRes.reason as any)?.message
   }
   const rank:Record<string,number> = { ACTIVE:3, INITIATED:2, PENDING:2 }
   const bySlug:Record<string,any> = {}

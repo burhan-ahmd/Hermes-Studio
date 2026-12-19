@@ -2494,10 +2494,10 @@ export function ChatScreen({
               onUndo={undefined}
               onClear={() => {
                 try { localStorage.removeItem('hermes_portable_chat_main') } catch {}
-                void fetch('/api/history', { method: 'DELETE' }).catch(() => {})
                 queryClient.setQueriesData({ queryKey: ['chat', 'history'] }, (old: any) =>
                   old ? { ...old, messages: [] } : old)
-                setTimeout(() => window.location.reload(), 350)
+                void fetch('/api/history', { method: 'DELETE' }).catch(() => {})
+                  .finally(() => window.location.reload())
               }}
             />
           )}

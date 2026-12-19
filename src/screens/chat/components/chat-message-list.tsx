@@ -1546,7 +1546,7 @@ function ChatMessageListComponent({
   const scrollToBottomOverlay = useMemo(() => {
     const isVisible = !isNearBottom && displayEntries.length > 0
     const hasVisibleEntries = visibleEntries.length > 0
-    const overlayGap = isMobileViewport ? 8 : 24
+    const overlayGap = isMobileViewport ? 2 : 10
     const overlayBottom =
       typeof bottomOffset === 'number'
         ? `${bottomOffset + overlayGap}px`
