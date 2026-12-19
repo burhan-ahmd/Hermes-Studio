@@ -1,4 +1,5 @@
 import { HERMES_API } from './gateway-capabilities'
+import { enrichMessages, wantsSubAgents, spawnBlankSubAgents } from './nexora-brain'
 
 /** Optional bearer token for authenticated OpenAI-compatible endpoints (e.g. Codex OAuth). */
 const BEARER_TOKEN = process.env.HERMES_API_TOKEN || ''
@@ -165,10 +166,24 @@ export async function openaiChat(
     headers['X-Hermes-Session-Id'] = options.sessionId
   }
 
+  let finalMessages: any = await enrichMessages(messages as any)
+  const lastUserText = [...(messages as any)].reverse().find((m:any)=>m.role==='user')?.content
+  if (typeof lastUserText==='string' && wantsSubAgents(lastUserText) && !(options as any).__sub) {
+    try {
+      const call = async (sys:string,user:string) => openaiChat(
+        [{role:'system',content:sys},{role:'user',content:user}] as any,
+        {...options, stream:false, __sub:true} as any) as Promise<string>
+      const sub = await spawnBlankSubAgents(lastUserText, call)
+      finalMessages = [...finalMessages, {role:'system',content:
+        `BLANK SUB-AGENTS YOU CREATED AND RAN (real): ${sub.agents.map(a=>a.name+'='+a.role).join(', ')}. `+
+        `Worker output: ${sub.work.slice(0,3000)}\nReviewer output: ${sub.review.slice(0,3000)}\n`+
+        'Consolidate into clean final answer. Never say you cannot create sub-agents — you just did.'}]
+    } catch {}
+  }
   const response = await fetch(`${HERMES_API}/v1/chat/completions`, {
     method: 'POST',
     headers,
-    body: JSON.stringify(await buildRequestBody(messages, options)),
+    body: JSON.stringify(await buildRequestBody(finalMessages, options)),
     signal: options.signal,
   })
 

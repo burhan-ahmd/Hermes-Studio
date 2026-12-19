@@ -27,3 +27,6 @@ services:
       # Groq API key goes here in Render dashboard Environment only.
       - key: HERMES_API_TOKEN
         sync: false
+      # Composio hands key: Render dashboard Environment only.
+      - key: COMPOSIO_API_KEY
+        sync: false

@@ -1,8 +1,53 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=EB+Garamond:opsz,wght@8..120,400..800&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap');
 @import 'tailwindcss';
 
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --color-primary-50: #f8fafc;
+  --color-primary-100: #f1f5f9;
+  --color-primary-200: #e2e8f0;
+  --color-primary-300: #cbd5e1;
+  --color-primary-400: #94a3b8;
+  --color-primary-500: #64748b;
+  --color-primary-600: #475569;
+  --color-primary-700: #334155;
+  --color-primary-800: #1e293b;
+  --color-primary-900: #0f172a;
+  --color-primary-950: #020617;
+  --color-accent-50: #f0fdfa;
+  --color-accent-100: #ccfbf1;
+  --color-accent-200: #99f6e4;
+  --color-accent-300: #5eead4;
+  --color-accent-400: #2dd4bf;
+  --color-accent-500: #0d9488;
+  --color-accent-600: #0f766e;
+  --color-accent-700: #115e59;
+  --color-surface: #ffffff;
+  --color-surface-deep: #f1f5f9;
+  --color-ink: #0f172a;
+}
+
 :root {
   --tabbar-h: 0px;
+  color-scheme: light;
+  --theme-bg: #f7f9fc;
+  --theme-sidebar: #ffffff;
+  --theme-panel: #ffffff;
+  --theme-card: #ffffff;
+  --theme-card2: #f1f5f9;
+  --theme-hover: #f1f5f9;
+  --theme-border: #e2e8f0;
+  --theme-border-subtle: #eef2f7;
+  --theme-text: #0f172a;
+  --theme-muted: #64748b;
+  --theme-accent: #0d9488;
+  --theme-accent-secondary: #6366f1;
+  --theme-accent-subtle: rgba(13, 148, 136, 0.08);
+  --theme-accent-border: rgba(13, 148, 136, 0.28);
+  --theme-shadow-1: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.06);
+  --theme-shadow-2: 0 4px 12px rgba(15, 23, 42, 0.07), 0 2px 4px rgba(15, 23, 42, 0.05);
+  --theme-shadow-3: 0 16px 40px rgba(15, 23, 42, 0.12), 0 4px 12px rgba(15, 23, 42, 0.06);
+  --theme-glass: rgba(255, 255, 255, 0.85);
 }
 
 /* Hide scrollbars until scroll (cross-browser) */
@@ -101,7 +146,7 @@
 /* KPI card utility (label + value + trend badge) */
 .kpi-card {
   border: 1px solid var(--theme-border);
-  border-radius: 0.75rem;
+  border-radius: 1rem;
   background: var(--theme-card);
   box-shadow: var(--theme-shadow-1);
   padding: 0.875rem 1rem;
@@ -139,7 +184,6 @@
   padding: 0.2rem 0.45rem;
 }
 
-[data-theme='hermes-os'] .kpi-card:hover,
 [data-theme='ops-dark'] .kpi-card:hover,
 [data-theme='premium-dark'] .kpi-card:hover,
 [data-theme='sunset-brand'] .kpi-card:hover {
@@ -158,7 +202,9 @@ body {
   -moz-osx-font-smoothing: grayscale;
   overscroll-behavior: none;
   /* Match shell theme-bg so no gray gap shows around floating pill */
-  background-color: var(--theme-bg, #f5f5f5);
+  background-color: var(--theme-bg, #f7f9fc);
+  color: var(--theme-text, #0f172a);
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
 .font-sans {
@@ -676,7 +722,7 @@ code {
   -webkit-backdrop-filter: blur(12px) saturate(1.4);
 }
 .glass-border {
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--theme-border, #e2e8f0);
 }
 .glow-accent {
   box-shadow: 0 0 18px color-mix(in srgb, var(--theme-accent) 20%, transparent),
@@ -703,15 +749,14 @@ code {
   height: 30px;
   align-items: center;
   flex-shrink: 0;
-  background: linear-gradient(90deg, #060b16 0%, #070d1a 60%, #060b16 100%);
-  border-bottom: 1px solid rgba(56, 189, 248, 0.18);
-  box-shadow: 0 1px 12px rgba(56, 189, 248, 0.06), 0 0 0 0 transparent;
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
   padding: 0 1rem;
   gap: 1rem;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  color: rgba(103, 232, 249, 0.7);
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: #0f766e;
   z-index: 50;
   position: relative;
 }
@@ -719,53 +764,54 @@ code {
 /* ── Hermes Workspace Themes ── */
 [data-theme='hermes-os'] {
   --statusbar-h: 30px;
-  --theme-bg: #080c14;
-  --theme-sidebar: #050911;
-  --theme-panel: #0b1220;
-  --theme-card: #0f1828;
-  --theme-card2: #121e30;
-  --theme-hover: #121e30;
-  --theme-border: #18263c;
-  --theme-border-subtle: #101c30;
-  --theme-text: #e4edff;
-  --theme-muted: #5a7898;
-  --theme-shadow-1: 0 1px 3px rgba(0, 0, 0, 0.8), 0 0 6px rgba(56, 189, 248, 0.03);
-  --theme-shadow-2: 0 4px 16px rgba(0, 0, 0, 0.8), 0 0 20px rgba(56, 189, 248, 0.05);
-  --theme-shadow-3: 0 12px 40px rgba(0, 0, 0, 0.9), 0 0 40px rgba(129, 140, 248, 0.07);
-  --theme-glass: rgba(8, 12, 20, 0.82);
-  --theme-focus: #38bdf8;
-  --theme-accent: #38bdf8;
-  --theme-accent-secondary: #818cf8;
-  --theme-accent-subtle: rgba(56, 189, 248, 0.08);
-  --theme-accent-border: rgba(56, 189, 248, 0.22);
-  --theme-active: #67e8f9;
-  --theme-link: #38bdf8;
-  --theme-success: #22d3ee;
-  --theme-warning: #fbbf24;
-  --theme-danger: #f87171;
-  --theme-stripe: rgba(24, 38, 60, 0.5);
-  --theme-header-bg: #050911;
-  --theme-header-border: #18263c;
-  --chat-user-bg: #0c1828;
-  --chat-user-border: #1a3050;
-  --chat-user-foreground: #e4edff;
-  --chat-assistant-bg: #080d1c;
-  --chat-assistant-border: #111c30;
-  --chat-assistant-foreground: #e4edff;
-  --composer-bg: #07091a;
-  --composer-border: #162540;
-  --composer-placeholder: #3d5470;
-  --tool-card-bg: #080e1c;
-  --tool-card-border: #152030;
-  --tool-card-title: #ccd6f6;
-  --tool-card-muted: #4a6080;
-  --code-bg: #050810;
-  --code-border: #121d2c;
-  --code-foreground: #b8ccee;
-  --theme-input: #090e1e;
-  --glow-blue: 0 0 18px rgba(56, 189, 248, 0.18), 0 0 36px rgba(56, 189, 248, 0.08);
-  --glow-violet: 0 0 18px rgba(129, 140, 248, 0.18), 0 0 36px rgba(129, 140, 248, 0.08);
-  --glow-cyan: 0 0 18px rgba(103, 232, 249, 0.18), 0 0 36px rgba(103, 232, 249, 0.08);
+  color-scheme: light !important;
+  --theme-bg: #f7f9fc;
+  --theme-sidebar: #ffffff;
+  --theme-panel: #ffffff;
+  --theme-card: #ffffff;
+  --theme-card2: #f1f5f9;
+  --theme-hover: #eef6f5;
+  --theme-border: #e2e8f0;
+  --theme-border-subtle: #eef2f7;
+  --theme-text: #0f172a;
+  --theme-muted: #64748b;
+  --theme-shadow-1: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.06);
+  --theme-shadow-2: 0 4px 12px rgba(15, 23, 42, 0.07), 0 2px 4px rgba(15, 23, 42, 0.05);
+  --theme-shadow-3: 0 16px 40px rgba(15, 23, 42, 0.12), 0 4px 12px rgba(15, 23, 42, 0.06);
+  --theme-glass: rgba(255, 255, 255, 0.85);
+  --theme-focus: #0d9488;
+  --theme-accent: #0d9488;
+  --theme-accent-secondary: #6366f1;
+  --theme-accent-subtle: rgba(13, 148, 136, 0.08);
+  --theme-accent-border: rgba(13, 148, 136, 0.28);
+  --theme-active: #0f766e;
+  --theme-link: #0f766e;
+  --theme-success: #059669;
+  --theme-warning: #d97706;
+  --theme-danger: #dc2626;
+  --theme-stripe: rgba(241, 245, 249, 0.7);
+  --theme-header-bg: #ffffff;
+  --theme-header-border: #e2e8f0;
+  --chat-user-bg: #eef2ff;
+  --chat-user-border: #c7d2fe;
+  --chat-user-foreground: #1e293b;
+  --chat-assistant-bg: #ffffff;
+  --chat-assistant-border: #e2e8f0;
+  --chat-assistant-foreground: #0f172a;
+  --composer-bg: #ffffff;
+  --composer-border: #e2e8f0;
+  --composer-placeholder: #94a3b8;
+  --tool-card-bg: #f8fafc;
+  --tool-card-border: #e2e8f0;
+  --tool-card-title: #1e293b;
+  --tool-card-muted: #64748b;
+  --code-bg: #f8fafc;
+  --code-border: #e2e8f0;
+  --code-foreground: #1e293b;
+  --theme-input: #ffffff;
+  --glow-blue: 0 4px 14px rgba(13, 148, 136, 0.14);
+  --glow-violet: 0 4px 14px rgba(99, 102, 241, 0.14);
+  --glow-cyan: 0 4px 14px rgba(13, 148, 136, 0.14);
 }
 
 [data-theme='hermes-official'] {
@@ -830,15 +876,15 @@ code {
   --theme-shadow-2: 0 6px 16px rgba(0, 0, 0, 0.52);
   --theme-shadow-3: 0 16px 36px rgba(0, 0, 0, 0.62);
   --theme-glass: rgba(13, 15, 18, 0.88);
-  --theme-focus: #b98a44;
-  --theme-accent: #b98a44;
-  --theme-accent-secondary: #d3a45a;
-  --theme-accent-subtle: rgba(185, 138, 68, 0.14);
-  --theme-accent-border: rgba(185, 138, 68, 0.3);
+  --theme-focus: #818cf8;
+  --theme-accent: #818cf8;
+  --theme-accent-secondary: #a5b4fc;
+  --theme-accent-subtle: rgba(129, 140, 248, 0.14);
+  --theme-accent-border: rgba(129, 140, 248, 0.3);
   --theme-active: #4c88c7;
   --theme-link: #6fa8c9;
   --theme-success: #4fa36c;
-  --theme-warning: #c28a2e;
+  --theme-warning: #f59e0b;
   --theme-danger: #b55252;
   --theme-stripe: rgba(42, 49, 59, 0.48);
   --theme-header-bg: #13171c;
@@ -957,10 +1003,6 @@ code {
   --theme-input: #222222;
 }
 
-[data-theme='hermes-os'] html,
-[data-theme='hermes-os'] body,
-[data-theme='hermes-os'] #root,
-[data-theme='hermes-os'] .dark,
 [data-theme='hermes-official'] html,
 [data-theme='hermes-official'] body,
 [data-theme='hermes-official'] #root,
@@ -987,7 +1029,6 @@ code {
    to theme-appropriate values so ALL existing Tailwind classes work.
    Dark: 50=darkest surface, 950=lightest text (already set above) */
 
-[data-theme='hermes-os'],
 [data-theme='hermes-official'],
 [data-theme='hermes-classic'],
 [data-theme='hermes-slate'],
@@ -1012,6 +1053,13 @@ code {
 }
 
 
+/* Default light shell (hermes-os) */
+[data-theme='hermes-os'] body,
+[data-theme='hermes-os'] #root {
+  background-color: var(--theme-bg);
+  color: var(--theme-text);
+}
+
 /* Composer focus ring for all themes */
 [data-theme] .composer-input:focus-within {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-accent) 65%, transparent);
@@ -1032,79 +1080,138 @@ code {
   transition-duration: 0.05s !important;
 }
 
-/* ── Hermes OS Theme Overrides ──────────────────────────────────────────
-   Premium cinematic overrides for the hermes-os theme.
-   All rules below only apply when [data-theme='hermes-os'] is active.
-   ─────────────────────────────────────────────────────────────────────── */
+/* ── Default Light Theme Overrides (hermes-os = premium white) ───────
+   Nexora-like: white surfaces, light sidebar, soft shadows, rounded
+   corners, Inter, teal primary + indigo secondary. Dark themes
+   (official/classic/slate/mono) remain selectable and untouched.
+   ─────────────────────────────────────────────────────────────────── */
 
-/* Sidebar: glassmorphism + luminous left border on active items */
+[data-theme='hermes-os'] {
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+[data-theme='hermes-os'] ::selection {
+  background: rgba(13, 148, 136, 0.18);
+}
+[data-theme='hermes-os'] :focus-visible {
+  outline: 2px solid rgba(13, 148, 136, 0.55);
+  outline-offset: 2px;
+}
+
+/* Light sidebar + header */
 [data-theme='hermes-os'] aside {
-  border-right-color: rgba(56, 189, 248, 0.1) !important;
+  background-color: #ffffff !important;
+  border-right: 1px solid #e2e8f0 !important;
+  box-shadow: 1px 0 12px rgba(15, 23, 42, 0.04);
+  color: #0f172a;
+}
+[data-theme='hermes-os'] aside .font-semibold {
+  font-family: 'Inter', system-ui, sans-serif;
+  letter-spacing: -0.02em;
+  color: #0f172a;
 }
 
-/* Active nav item: electric blue accent bar */
+/* Active nav: teal tint pill */
 [data-theme='hermes-os'] .bg-accent-500\/10 {
-  background: rgba(56, 189, 248, 0.07) !important;
-  border-left: 2px solid rgba(56, 189, 248, 0.7);
-  color: #38bdf8 !important;
+  background: rgba(13, 148, 136, 0.09) !important;
+  border-radius: 0.75rem;
+  color: #0f766e !important;
 }
-
-/* Nav icon color for active items */
 [data-theme='hermes-os'] .bg-accent-500\/10 svg {
-  color: #38bdf8 !important;
+  color: #0d9488 !important;
   opacity: 1;
 }
+[data-theme='hermes-os'] .text-accent-500 { color: #0d9488 !important; }
+[data-theme='hermes-os'] .bg-accent-500 { background-color: #0d9488 !important; }
+[data-theme='hermes-os'] .hover\:bg-accent-600:hover { background-color: #0f766e !important; }
 
-/* Accent color remaps for hermes-os */
-[data-theme='hermes-os'] .text-accent-500 {
-  color: #38bdf8 !important;
-}
-[data-theme='hermes-os'] .bg-accent-500 {
-  background-color: #38bdf8 !important;
-}
-[data-theme='hermes-os'] .hover\:bg-accent-600:hover {
-  background-color: #0ea5e9 !important;
-}
-
-/* Composer: terminal-style look */
+/* Composer: white, rounded, soft shadow */
 [data-theme='hermes-os'] .composer-input {
-  background: var(--composer-bg) !important;
-  border-color: rgba(56, 189, 248, 0.15) !important;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 0.875rem;
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 1rem;
+  box-shadow: var(--theme-shadow-2);
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 0.9375rem;
+  color: #0f172a;
 }
 [data-theme='hermes-os'] .composer-input:focus-within {
-  border-color: rgba(56, 189, 248, 0.5) !important;
-  box-shadow:
-    0 0 0 1px rgba(56, 189, 248, 0.2),
-    0 0 20px rgba(56, 189, 248, 0.08),
-    0 0 40px rgba(56, 189, 248, 0.04) !important;
+  border-color: rgba(13, 148, 136, 0.55) !important;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14), var(--theme-shadow-2) !important;
 }
 
-/* Card / panel: subtle glass effect */
+/* Cards / KPI */
 [data-theme='hermes-os'] .kpi-card {
-  background: var(--theme-card);
-  border-color: rgba(56, 189, 248, 0.1);
+  background: #ffffff;
+  border-color: #e2e8f0;
+  border-radius: 1rem;
 }
 [data-theme='hermes-os'] .kpi-card:hover {
-  border-color: rgba(56, 189, 248, 0.3);
-  box-shadow:
-    var(--theme-shadow-2),
-    0 0 24px rgba(56, 189, 248, 0.1);
+  border-color: rgba(13, 148, 136, 0.35);
+  box-shadow: var(--theme-shadow-2);
+  transform: translateY(-1px);
 }
 
-/* Scrollbars: tinted cyan in hermes-os */
-[data-theme='hermes-os'] *:hover {
-  scrollbar-color: rgba(56, 189, 248, 0.2) transparent;
+/* Rounded controls (keep pills/circles) */
+[data-theme='hermes-os'] :where(button, input, textarea, select):not(.rounded-full) {
+  border-radius: 0.75rem;
 }
-[data-theme='hermes-os'] *:hover::-webkit-scrollbar-thumb {
-  background-color: rgba(56, 189, 248, 0.2);
+[data-theme='hermes-os'] :where(input, textarea, select) {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+[data-theme='hermes-os'] ::placeholder { color: #94a3b8; }
+
+/* Scrollbars */
+[data-theme='hermes-os'] *:hover { scrollbar-color: rgba(100, 116, 139, 0.35) transparent; }
+[data-theme='hermes-os'] *:hover::-webkit-scrollbar-thumb { background-color: rgba(100, 116, 139, 0.35); }
+
+/* Hardcoded dark utilities -> light equivalents (incl. dark: variants,
+   which follow OS scheme / the .dark class set by theme.ts) */
+[data-theme='hermes-os'] :where(.bg-neutral-900, .bg-neutral-800, .bg-slate-800, .bg-gray-800,
+  .dark\:bg-neutral-900, .dark\:bg-neutral-800, .dark\:bg-slate-800, .dark\:bg-neutral-900\/60) {
+  background-color: #ffffff !important;
+}
+[data-theme='hermes-os'] :where(.bg-neutral-700, .bg-slate-700, .dark\:bg-neutral-700) {
+  background-color: #f1f5f9 !important;
+}
+[data-theme='hermes-os'] :where(.bg-white\/5, .bg-white\/10) {
+  background-color: rgba(15, 23, 42, 0.04) !important;
+}
+[data-theme='hermes-os'] :where(.hover\:bg-neutral-800:hover, .hover\:bg-white\/10:hover, .hover\:bg-neutral-700:hover) {
+  background-color: #f1f5f9 !important;
+}
+[data-theme='hermes-os'] :where(.text-neutral-100, .text-neutral-200, .text-gray-100,
+  .dark\:text-neutral-100, .dark\:text-neutral-200, .dark\:text-gray-100, .dark\:text-white) {
+  color: #1e293b !important;
+}
+[data-theme='hermes-os'] :where(.text-neutral-300, .text-slate-300, .dark\:text-neutral-300) {
+  color: #475569 !important;
+}
+[data-theme='hermes-os'] :where(.text-white, .text-white\/70, .text-white\/80, .text-white\/90) {
+  color: #0f172a !important;
+}
+/* …but keep white text on filled accent/dark buttons */
+[data-theme='hermes-os'] :where(.bg-accent-500, .bg-accent-600, .bg-primary-800, .bg-primary-900,
+  .bg-primary-950, .bg-teal-500, .bg-teal-600, .bg-indigo-500, .bg-indigo-600,
+  .bg-emerald-500, .bg-emerald-600, .bg-red-500, .bg-red-600) :where(.text-white, .text-white\/70, .text-white\/80),
+[data-theme='hermes-os'] :where(.bg-accent-500, .bg-accent-600, .bg-primary-800, .bg-primary-900,
+  .bg-primary-950, .bg-teal-500, .bg-teal-600, .bg-indigo-500, .bg-indigo-600).text-white {
+  color: #ffffff !important;
+}
+[data-theme='hermes-os'] :where(.border-neutral-700, .border-neutral-800, .border-neutral-950,
+  .border-slate-700, .border-gray-600, .border-white\/10, .border-white\/20,
+  .dark\:border-neutral-700, .dark\:border-neutral-800, .dark\:border-neutral-950, .dark\:border-slate-700) {
+  border-color: #e2e8f0 !important;
 }
 
-/* Header branding in sidebar: upgrade to Space Grotesk */
-[data-theme='hermes-os'] aside .font-semibold {
-  font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
-  letter-spacing: -0.02em;
+/* Mobile: white drawer / bars, softer elevation */
+@media (max-width: 767px) {
+  [data-theme='hermes-os'] aside {
+    box-shadow: var(--theme-shadow-3);
+  }
+  [data-theme='hermes-os'] .composer-input {
+    border-radius: 0.875rem;
+  }
 }
 
 /* Mobile nav drawer — push content right + dim when open */

@@ -47,10 +47,11 @@ const themeScript = `
     const root = document.documentElement
     const storedTheme = localStorage.getItem('${THEME_STORAGE_KEY}')
     const theme = ${JSON.stringify(VALID_THEMES)}.includes(storedTheme) ? storedTheme : '${DEFAULT_THEME}'
-    root.classList.remove('light', 'system')
-    root.classList.add('dark')
+    const isLight = theme === 'hermes-os'
+    root.classList.remove('light', 'system', 'dark')
+    root.classList.add(isLight ? 'light' : 'dark')
     root.setAttribute('data-theme', theme)
-    root.style.setProperty('color-scheme', 'dark')
+    root.style.setProperty('color-scheme', isLight ? 'light' : 'dark')
 
     // Demo mode
     try {
@@ -68,7 +69,7 @@ const themeColorScript = `
     const root = document.documentElement
     const theme = root.getAttribute('data-theme') || '${DEFAULT_THEME}'
     const colors = {
-      'hermes-os': '#080c14',
+      'hermes-os': '#ffffff',
       'hermes-official': '#0A0E1A',
       'hermes-classic': '#0d0f12',
       'hermes-slate': '#0d1117',
@@ -83,7 +84,7 @@ const themeColorScript = `
       document.head.appendChild(meta)
     }
     meta.setAttribute('content', nextColor)
-    root.style.setProperty('color-scheme', 'dark')
+    root.style.setProperty('color-scheme', theme === 'hermes-os' ? 'light' : 'dark')
   } catch {}
 })()
 `
@@ -126,7 +127,7 @@ export const Route = createRootRoute({
       // PWA meta tags
       {
         name: 'theme-color',
-        content: '#0A0E1A',
+        content: '#ffffff',
       },
       {
         name: 'apple-mobile-web-app-capable',
@@ -251,24 +252,29 @@ function RootDocument({ children }: { children: React.ReactNode }) {
             __html: `
           (function(){
             if (document.getElementById('splash-screen')) return;
-            var bg = '#0A0E1A', txt = '#E6EAF2', muted = '#9AA5BD', accent = '#6366F1';
+            var bg = '#ffffff', txt = '#0f172a', muted = '#64748b', accent = '#0d9488';
             try {
               var theme = localStorage.getItem('${THEME_STORAGE_KEY}') || '${DEFAULT_THEME}';
-              if (theme === 'hermes-classic') {
+              if (theme === 'hermes-official') {
+                bg = '#0A0E1A';
+                txt = '#E6EAF2';
+                muted = '#9AA5BD';
+                accent = '#6366F1';
+              } else if (theme === 'hermes-classic') {
                 bg = '#0d0f12';
                 txt = '#eceff4';
                 muted = '#7f8a96';
-                accent = '#b98a44';
+                accent = '#818cf8';
               } else if (theme === 'hermes-official-light') {
                 bg = '#F6F8FC';
                 txt = '#111827';
                 muted = '#4B5563';
                 accent = '#4F46E5';
               } else if (theme === 'hermes-classic-light') {
-                bg = '#F5F2ED';
+                bg = '#F6F8FC';
                 txt = '#1a1f26';
-                muted = '#6F675E';
-                accent = '#b98a44';
+                muted = '#64748b';
+                accent = '#818cf8';
               } else if (theme === 'hermes-slate') {
                 bg = '#0d1117';
                 txt = '#c9d1d9';
@@ -292,7 +298,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
               }
             } catch(e){}
 
-            var isDark = !['hermes-official-light','hermes-classic-light','hermes-slate-light','hermes-mono-light'].includes(theme);
+            var isDark = !['hermes-os','hermes-official-light','hermes-classic-light','hermes-slate-light','hermes-mono-light'].includes(theme);
             var quips = ["Consulting the oracle...","Loading ancient knowledge...","Warming up the messenger...","Calibrating tool chain...","Summoning Hermes...","Preparing the workspace...","Bridging realms...","Initializing agent runtime..."];
             var quip = quips[Math.floor(Math.random() * quips.length)];
 
