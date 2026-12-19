@@ -14,14 +14,14 @@
   --color-primary-800: #1e293b;
   --color-primary-900: #0f172a;
   --color-primary-950: #020617;
-  --color-accent-50: #f0fdfa;
-  --color-accent-100: #ccfbf1;
-  --color-accent-200: #99f6e4;
-  --color-accent-300: #5eead4;
-  --color-accent-400: #2dd4bf;
-  --color-accent-500: #0d9488;
-  --color-accent-600: #0f766e;
-  --color-accent-700: #115e59;
+  --color-accent-50: #f5f3ff;
+  --color-accent-100: #ede9fe;
+  --color-accent-200: #ddd6fe;
+  --color-accent-300: #c4b5fd;
+  --color-accent-400: #a78bfa;
+  --color-accent-500: #6d28d9;
+  --color-accent-600: #5b21b6;
+  --color-accent-700: #4c1d95;
   --color-surface: #ffffff;
   --color-surface-deep: #f1f5f9;
   --color-ink: #0f172a;
@@ -30,24 +30,25 @@
 :root {
   --tabbar-h: 0px;
   color-scheme: light;
-  --theme-bg: #f7f9fc;
+  --theme-bg: #f6f7fb;
   --theme-sidebar: #ffffff;
   --theme-panel: #ffffff;
   --theme-card: #ffffff;
   --theme-card2: #f1f5f9;
   --theme-hover: #f1f5f9;
-  --theme-border: #e2e8f0;
+  --theme-border: #e6e8f0;
   --theme-border-subtle: #eef2f7;
-  --theme-text: #0f172a;
-  --theme-muted: #64748b;
-  --theme-accent: #0d9488;
-  --theme-accent-secondary: #6366f1;
-  --theme-accent-subtle: rgba(13, 148, 136, 0.08);
-  --theme-accent-border: rgba(13, 148, 136, 0.28);
+  --theme-text: #141824;
+  --theme-muted: #6b7280;
+  --theme-accent: #6d28d9;
+  --theme-accent-secondary: #2563eb;
+  --theme-accent-subtle: rgba(109, 40, 217, 0.08);
+  --theme-accent-border: rgba(109, 40, 217, 0.28);
   --theme-shadow-1: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.06);
   --theme-shadow-2: 0 4px 12px rgba(15, 23, 42, 0.07), 0 2px 4px rgba(15, 23, 42, 0.05);
   --theme-shadow-3: 0 16px 40px rgba(15, 23, 42, 0.12), 0 4px 12px rgba(15, 23, 42, 0.06);
-  --theme-glass: rgba(255, 255, 255, 0.85);
+  --theme-glass: rgba(255, 255, 255, 0.9);
+  --theme-grad: linear-gradient(135deg, #6d28d9, #2563eb);
 }
 
 /* Hide scrollbars until scroll (cross-browser) */
@@ -756,7 +757,7 @@ code {
   font-family: 'Inter', system-ui, sans-serif;
   font-size: 11px;
   letter-spacing: 0.02em;
-  color: #0f766e;
+  color: #6d28d9;
   z-index: 50;
   position: relative;
 }
@@ -765,27 +766,27 @@ code {
 [data-theme='hermes-os'] {
   --statusbar-h: 30px;
   color-scheme: light !important;
-  --theme-bg: #f7f9fc;
+  --theme-bg: #f6f7fb;
   --theme-sidebar: #ffffff;
   --theme-panel: #ffffff;
   --theme-card: #ffffff;
   --theme-card2: #f1f5f9;
-  --theme-hover: #eef6f5;
-  --theme-border: #e2e8f0;
+  --theme-hover: #f0eefc;
+  --theme-border: #e6e8f0;
   --theme-border-subtle: #eef2f7;
-  --theme-text: #0f172a;
-  --theme-muted: #64748b;
+  --theme-text: #141824;
+  --theme-muted: #6b7280;
   --theme-shadow-1: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.06);
   --theme-shadow-2: 0 4px 12px rgba(15, 23, 42, 0.07), 0 2px 4px rgba(15, 23, 42, 0.05);
   --theme-shadow-3: 0 16px 40px rgba(15, 23, 42, 0.12), 0 4px 12px rgba(15, 23, 42, 0.06);
   --theme-glass: rgba(255, 255, 255, 0.85);
-  --theme-focus: #0d9488;
-  --theme-accent: #0d9488;
-  --theme-accent-secondary: #6366f1;
-  --theme-accent-subtle: rgba(13, 148, 136, 0.08);
-  --theme-accent-border: rgba(13, 148, 136, 0.28);
-  --theme-active: #0f766e;
-  --theme-link: #0f766e;
+  --theme-focus: #6d28d9;
+  --theme-accent: #6d28d9;
+  --theme-accent-secondary: #2563eb;
+  --theme-accent-subtle: rgba(109, 40, 217, 0.08);
+  --theme-accent-border: rgba(109, 40, 217, 0.28);
+  --theme-active: #6d28d9;
+  --theme-link: #6d28d9;
   --theme-success: #059669;
   --theme-warning: #d97706;
   --theme-danger: #dc2626;
@@ -809,9 +810,9 @@ code {
   --code-border: #e2e8f0;
   --code-foreground: #1e293b;
   --theme-input: #ffffff;
-  --glow-blue: 0 4px 14px rgba(13, 148, 136, 0.14);
-  --glow-violet: 0 4px 14px rgba(99, 102, 241, 0.14);
-  --glow-cyan: 0 4px 14px rgba(13, 148, 136, 0.14);
+  --glow-blue: 0 6px 18px rgba(37, 99, 235, 0.20);
+  --glow-violet: 0 6px 18px rgba(109, 40, 217, 0.22);
+  --glow-cyan: 0 6px 18px rgba(37, 99, 235, 0.18);
 }
 
 [data-theme='hermes-official'] {
@@ -829,6 +830,7 @@ code {
   --theme-shadow-2: 0 6px 16px rgba(0, 0, 0, 0.52);
   --theme-shadow-3: 0 16px 36px rgba(0, 0, 0, 0.62);
   --theme-glass: rgba(10, 14, 26, 0.88);
+  --theme-grad: linear-gradient(135deg, #7c3aed, #2563eb);
   --theme-focus: #818cf8;
   --theme-accent: #6366f1;
   --theme-accent-secondary: #818cf8;
@@ -1082,7 +1084,7 @@ code {
 
 /* ── Default Light Theme Overrides (hermes-os = premium white) ───────
    Nexora-like: white surfaces, light sidebar, soft shadows, rounded
-   corners, Inter, teal primary + indigo secondary. Dark themes
+   corners, Inter, violet→blue gradient (Nexora). Dark themes
    (official/classic/slate/mono) remain selectable and untouched.
    ─────────────────────────────────────────────────────────────────── */
 
@@ -1090,10 +1092,10 @@ code {
   font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 [data-theme='hermes-os'] ::selection {
-  background: rgba(13, 148, 136, 0.18);
+  background: rgba(109, 40, 217, 0.18);
 }
 [data-theme='hermes-os'] :focus-visible {
-  outline: 2px solid rgba(13, 148, 136, 0.55);
+  outline: 2px solid rgba(109, 40, 217, 0.55);
   outline-offset: 2px;
 }
 
@@ -1112,31 +1114,31 @@ code {
 
 /* Active nav: teal tint pill */
 [data-theme='hermes-os'] .bg-accent-500\/10 {
-  background: rgba(13, 148, 136, 0.09) !important;
+  background: rgba(109, 40, 217, 0.09) !important;
   border-radius: 0.75rem;
-  color: #0f766e !important;
+  color: #6d28d9 !important;
 }
 [data-theme='hermes-os'] .bg-accent-500\/10 svg {
-  color: #0d9488 !important;
+  color: #6d28d9 !important;
   opacity: 1;
 }
-[data-theme='hermes-os'] .text-accent-500 { color: #0d9488 !important; }
-[data-theme='hermes-os'] .bg-accent-500 { background-color: #0d9488 !important; }
-[data-theme='hermes-os'] .hover\:bg-accent-600:hover { background-color: #0f766e !important; }
+[data-theme='hermes-os'] .text-accent-500 { color: #6d28d9 !important; }
+[data-theme='hermes-os'] .bg-accent-500 { background-color: #6d28d9 !important; }
+[data-theme='hermes-os'] .hover\:bg-accent-600:hover { background-color: #6d28d9 !important; }
 
 /* Composer: white, rounded, soft shadow */
 [data-theme='hermes-os'] .composer-input {
   background: #ffffff !important;
-  border: 1px solid #e2e8f0 !important;
-  border-radius: 1rem;
-  box-shadow: var(--theme-shadow-2);
+  border: 1px solid #e6e8f0 !important;
+  border-radius: 26px !important;
+  box-shadow: 0 10px 34px rgba(20,24,40,.10);
   font-family: 'Inter', system-ui, sans-serif;
   font-size: 0.9375rem;
   color: #0f172a;
 }
 [data-theme='hermes-os'] .composer-input:focus-within {
-  border-color: rgba(13, 148, 136, 0.55) !important;
-  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14), var(--theme-shadow-2) !important;
+  border-color: rgba(109, 40, 217, 0.55) !important;
+  box-shadow: 0 0 0 4px rgba(109,40,217,.12), 0 12px 38px rgba(109,40,217,.16) !important;
 }
 
 /* Cards / KPI */
@@ -1146,7 +1148,7 @@ code {
   border-radius: 1rem;
 }
 [data-theme='hermes-os'] .kpi-card:hover {
-  border-color: rgba(13, 148, 136, 0.35);
+  border-color: rgba(109, 40, 217, 0.35);
   box-shadow: var(--theme-shadow-2);
   transform: translateY(-1px);
 }
@@ -1321,3 +1323,7 @@ h1, h2, h3 { letter-spacing: -0.022em; }
 :where(.rounded-2xl, .rounded-xl) { border-radius: 18px; }
 [data-theme='hermes-os'] :where(.rounded-2xl, .rounded-xl) { box-shadow: var(--theme-shadow-1); }
 svg { shape-rendering: geometricPrecision; }
+
+/* Nexora premium composer (both themes) */
+.composer-input{border-radius:26px !important;box-shadow:0 10px 34px rgba(20,24,40,.10)}
+.composer-input:focus-within{border-color:#c4b5fd !important;box-shadow:0 0 0 4px rgba(109,40,217,.12),0 12px 38px rgba(109,40,217,.16) !important}

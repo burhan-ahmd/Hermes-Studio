@@ -3,16 +3,17 @@ import { createFileRoute } from '@tanstack/react-router'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { MobilePageHeader } from '@/components/mobile-page-header'
 
-// Connectors (Nexora style): koi bhi application one-click attach karo.
-// Full Composio catalog server se aata hai (key lagi ho to 2500+ apps),
-// warna curated popular apps preview + honest setup note.
+// Connectors — Nexora premium design (same as Ustad Ji ki pasandeeda Nexora page):
+// white panel, violet→blue gradient, vertical cards, connected-first sections,
+// green Connected badge, pill Connect button, 2-col mobile grid.
 type App = {
   slug: string; name: string; category: string; description: string
   logo?: string; tools_count?: number | null; managed_auth?: boolean | null
   curated?: boolean; connected?: boolean; connection_status?: string | null
   write_permission?: string
 }
-const PAGE = 48
+const PAGE = 60
+const GRAD = 'var(--theme-grad, linear-gradient(135deg,#6d28d9,#2563eb))'
 
 export const Route = createFileRoute('/connectors')({
   ssr: false,
@@ -21,12 +22,10 @@ export const Route = createFileRoute('/connectors')({
     const [apps, setApps] = useState<Array<App>>([])
     const [cats, setCats] = useState<Array<string>>([])
     const [total, setTotal] = useState(0)
-    const [connectedCount, setConnectedCount] = useState(0)
     const [setup, setSetup] = useState<string | null>(null)
     const [loading, setLoading] = useState(true)
     const [q, setQ] = useState('')
     const [cat, setCat] = useState('All')
-    const [onlyConnected, setOnlyConnected] = useState(false)
     const [shown, setShown] = useState(PAGE)
     const [busy, setBusy] = useState('')
     const [msg, setMsg] = useState('')
@@ -39,13 +38,13 @@ export const Route = createFileRoute('/connectors')({
         const r = await fetch('/api/nexora/catalog')
         const d = await r.json()
         setApps(d.toolkits || []); setCats(d.categories || [])
-        setTotal(d.total || 0); setConnectedCount(d.connected_count || 0)
+        setTotal(d.total || 0)
         setSetup(d.setup_required ? d.setup_message : null)
       } catch { setSetup('Catalog load nahi ho saka — refresh karein.') }
       setLoading(false)
     }
     useEffect(() => { load() }, [])
-    useEffect(() => { setShown(PAGE) }, [q, cat, onlyConnected])
+    useEffect(() => { setShown(PAGE) }, [q, cat])
     useEffect(() => {
       const el = sentinel.current; if (!el) return
       const ob = new IntersectionObserver(e => { if (e[0].isIntersecting) setShown(s => s + PAGE) }, { rootMargin: '600px' })
@@ -55,11 +54,13 @@ export const Route = createFileRoute('/connectors')({
     const filtered = useMemo(() => {
       const needle = q.trim().toLowerCase()
       return apps.filter(a =>
-        (cat === 'All' || a.category === cat) &&
-        (!onlyConnected || a.connected) &&
+        (cat === 'All' || (cat === 'Popular' ? a.curated : a.category === cat)) &&
         (!needle || a.slug.includes(needle) || a.name.toLowerCase().includes(needle) ||
           a.category.toLowerCase().includes(needle) || a.description.toLowerCase().includes(needle)))
-    }, [apps, q, cat, onlyConnected])
+    }, [apps, q, cat])
+    const page = filtered.slice(0, shown)
+    const conn = page.filter(a => a.connected)
+    const rest = page.filter(a => !a.connected)
 
     const connect = async (slug: string) => {
       setBusy(slug); setMsg('')
@@ -87,118 +88,141 @@ export const Route = createFileRoute('/connectors')({
       } catch { setMsg('Tools load nahi hue') }
     }
 
+    const card = (a: App, i: number) => (
+      <div key={a.slug}
+        className="relative flex h-full flex-col items-start gap-[5px] overflow-hidden rounded-2xl border p-[13px] transition duration-200 hover:-translate-y-[3px]"
+        style={{
+          animation: `nxCardIn .5s cubic-bezier(.22,.8,.3,1) ${Math.min(i, 24) * 28}ms both`,
+          borderColor: a.connected ? '#86e3b4' : 'var(--theme-border)',
+          background: 'var(--theme-card)',
+          boxShadow: a.connected ? '0 10px 30px rgba(22,163,74,.14)' : '0 8px 30px rgba(20,24,40,.05)',
+        }}>
+        <span className="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl border text-[19px] font-extrabold text-white"
+          style={{ borderColor: 'var(--theme-border)', background: GRAD }}>
+          <img src={a.logo || `https://logos.composio.dev/api/${a.slug}`} alt={a.name} width="36" height="36" loading="lazy"
+            className="relative z-10 size-11 object-contain p-1" style={{ background: 'var(--theme-card2)' }}
+            onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
+          <span className="absolute inset-0 grid place-items-center">{a.name.slice(0, 1).toUpperCase()}</span>
+        </span>
+        <b className="line-clamp-2 text-[15.5px] leading-tight" style={{ color: 'var(--theme-text)' }}>{a.name}</b>
+        <span className="line-clamp-2 text-[11.5px]" style={{ color: 'var(--theme-muted)' }}>
+          {a.category}{a.tools_count ? ` · ${a.tools_count} tools` : ''}{a.managed_auth === false ? ' · own app needed' : ''}
+        </span>
+        <p className="line-clamp-2 min-h-[2.9em] text-xs leading-relaxed" style={{ color: 'var(--theme-muted)' }}>
+          {a.description || 'One-click connect karein, supervisor is app ke tools use karega.'}
+        </p>
+        {toolsFor === a.slug && (
+          <div className="max-h-40 w-full overflow-y-auto rounded-xl p-2 text-[11px]" style={{ background: 'var(--theme-card2)', color: 'var(--theme-muted)' }}>
+            {tools.length === 0 ? 'Tools load ho rahe hain…' : tools.map((t: any) => (
+              <div key={t.slug} className="py-0.5"><span className="font-medium" style={{ color: 'var(--theme-text)' }}>{t.slug}</span>{t.description ? ` — ${t.description}` : ''}</div>
+            ))}
+          </div>
+        )}
+        <div className="mt-auto flex w-full flex-col items-start gap-[7px] pt-2">
+          <div className="flex min-h-[22px] items-center">
+            {a.connected
+              ? <span className="inline-flex min-h-[24px] items-center whitespace-nowrap rounded-full bg-[#16a34a] px-3 py-1 text-xs font-bold text-white">● Connected</span>
+              : a.connection_status && String(a.connection_status).toUpperCase() === 'EXPIRED'
+                ? <span className="inline-flex min-h-[24px] items-center whitespace-nowrap rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">↻ Reconnect needed</span>
+                : <span className="invisible inline-flex min-h-[24px] items-center rounded-full px-3 py-1 text-xs">·</span>}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button onClick={() => connect(a.slug)} disabled={busy === a.slug}
+              className="min-h-[34px] min-w-[104px] rounded-full px-4 py-[7px] text-[13px] font-bold text-white transition hover:-translate-y-px active:scale-[.97] disabled:opacity-60"
+              style={{ background: GRAD, color: '#fff', boxShadow: '0 6px 18px rgba(109,40,217,.22)' }}>
+              {busy === a.slug ? 'Connect ho raha hai…' : a.connected ? 'Reconnect' : 'Connect'}
+            </button>
+            <button onClick={() => showTools(a.slug)}
+              className="min-h-[34px] rounded-full px-3.5 py-[7px] text-[13px] font-semibold transition active:scale-[.97]"
+              style={{ background: 'var(--theme-card2)', color: 'var(--theme-text)' }}>Tools</button>
+            <select value={a.write_permission || 'ask'} onChange={e => setPerm(a.slug, e.target.value)}
+              className="min-h-[34px] rounded-full border px-2 text-xs"
+              style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-card)', color: 'var(--theme-text)' }} title="Write permission">
+              <option value="allow">Write: Allow</option>
+              <option value="ask">Write: Ask</option>
+              <option value="deny">Write: Deny</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    )
+
     return (
       <div className="flex h-full flex-col" style={{ background: 'var(--theme-bg)' }}>
+        <style>{`@keyframes nxCardIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}`}</style>
         <MobilePageHeader title="Connectors" className="sticky top-0 z-20" />
-        <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-6xl px-4 py-6 md:px-6">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--theme-text)' }}>Connectors</h1>
-              <p className="mt-1 text-sm" style={{ color: 'var(--theme-muted)' }}>
-                Koi bhi application one-click attach karein — supervisor usi app mein kaam karega. Internet access on hai.
+        <div className="min-h-0 flex-1 overflow-y-auto p-2.5 md:p-5">
+          <section className="mx-auto max-w-[1120px] rounded-[20px] border p-3.5 md:p-[22px]"
+            style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-panel)', boxShadow: '0 8px 30px rgba(20,24,40,.05)' }}>
+            <div className="sticky -top-3.5 z-20 -mx-3.5 -mt-3.5 border-b px-3.5 pb-2 pt-3.5 md:-top-[22px] md:-mx-[22px] md:-mt-[22px] md:px-[22px]"
+              style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-panel)' }}>
+              <h2 className="m-0 text-[22px] font-bold tracking-tight md:text-[25px]" style={{ color: 'var(--theme-text)' }}>
+                Connectors — one click, any platform
+              </h2>
+              <p className="mb-2 mt-1 hidden text-sm md:block" style={{ color: 'var(--theme-muted)' }}>
+                Click Connect on a platform → Composio hosted OAuth opens → approve your account → you return here and the agent can work on that account. Tokens stay with Composio, never here.
               </p>
-            </div>
-            <div className="flex gap-2 text-center">
-              <div className="rounded-2xl  px-4 py-2 shadow-sm border" style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-card)' }}>
-                <div className="text-lg font-bold" style={{ color: 'var(--theme-text)' }}>{total || '—'}</div>
-                <div className="text-[11px]" style={{ color: 'var(--theme-muted)' }}>Apps</div>
+              {setup && <div className="mb-2 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">{setup}</div>}
+              <div className="flex items-center gap-2">
+                <input value={q} onChange={e => setQ(e.target.value)}
+                  placeholder={`Search ${total || ''} platforms… (facebook, gmail, shopify)`}
+                  className="min-w-0 flex-1 rounded-[14px] border px-[15px] py-[13px] text-sm outline-none transition"
+                  style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-card)', color: 'var(--theme-text)' }}
+                  onFocus={e => { e.target.style.borderColor = '#6d28d9'; e.target.style.boxShadow = '0 0 0 4px rgba(109,40,217,.12)' }}
+                  onBlur={e => { e.target.style.borderColor = 'var(--theme-border)'; e.target.style.boxShadow = 'none' }} />
+                <button onClick={load}
+                  className="shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold transition active:scale-[.97]"
+                  style={{ background: 'var(--theme-card2)', color: 'var(--theme-text)' }}>Refresh status</button>
               </div>
-              <div className="rounded-2xl  px-4 py-2 shadow-sm border" style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-card)' }}>
-                <div className="text-lg font-bold text-teal-700">{connectedCount}</div>
-                <div className="text-[11px]" style={{ color: 'var(--theme-muted)' }}>Connected</div>
+              <div className="mt-2.5 flex gap-1.5 overflow-x-auto pb-1.5 [scrollbar-width:none]">
+                {['All', 'Popular', ...cats].map(c => (
+                  <button key={c} onClick={() => setCat(c)}
+                    className="shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-semibold transition active:scale-[.97]"
+                    style={cat === c
+                      ? { background: GRAD, color: '#fff', boxShadow: '0 6px 18px rgba(109,40,217,.22)' }
+                      : { background: 'var(--theme-card2)', color: 'var(--theme-text)' }}>{c}</button>
+                ))}
               </div>
+              <p className="m-0 pb-1 text-xs" style={{ color: 'var(--theme-muted)' }}>
+                Showing {page.length} of {filtered.length} platforms{total ? ` · full Composio catalog: ${total}` : ''} · popular first
+              </p>
+              {msg && <p className="m-0 pb-1 text-sm" style={{ color: 'var(--theme-muted)' }}>{msg}</p>}
             </div>
-          </div>
 
-          {setup && <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{setup}</div>}
-          {msg && <div className="mt-4 rounded-2xl border  p-3 text-sm shadow-sm" style={{ borderColor: 'var(--theme-border)', color: 'var(--theme-text)' }}>{msg}</div>}
-
-          <div className="sticky top-0 z-10 -mx-4 px-4 py-3 md:-mx-6 md:px-6" style={{ background: 'color-mix(in srgb, var(--theme-bg) 88%, transparent)', backdropFilter: 'blur(10px)' }}>
-            <input value={q} onChange={e => setQ(e.target.value)} placeholder="App search karein… (Instagram, Gmail, Shopify)"
-              className="w-full rounded-2xl border  px-4 py-3 text-sm shadow-sm outline-none transition focus:ring-2 focus:ring-teal-500/40"
-              style={{ borderColor: 'var(--theme-border)', color: 'var(--theme-text)', background: 'var(--theme-card)' }} />
-            <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1">
-              {['All', ...cats].map(c => (
-                <button key={c} onClick={() => setCat(c)}
-                  className="shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition"
-                  style={cat === c
-                    ? { background: '#0d9488', color: '#fff' }
-                    : { background: 'var(--theme-card)', color: 'var(--theme-muted)', border: '1px solid var(--theme-border)' }}>{c}</button>
-              ))}
-              <button onClick={() => setOnlyConnected(v => !v)}
-                className="shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition"
-                style={onlyConnected
-                  ? { background: '#0f172a', color: '#fff' }
-                  : { background: 'var(--theme-card)', color: 'var(--theme-muted)', border: '1px solid var(--theme-border)' }}>
-                Connected only
+            {loading ? (
+              <div className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-4 xl:grid-cols-5">
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <div key={i} className="flex flex-col gap-2 rounded-2xl border p-[13px]" style={{ borderColor: 'var(--theme-border)' }}>
+                    <span className="size-11 animate-pulse rounded-xl" style={{ background: 'var(--theme-card2)' }} />
+                    <span className="h-3.5 w-3/5 animate-pulse rounded" style={{ background: 'var(--theme-card2)' }} />
+                    <span className="h-3.5 w-full animate-pulse rounded" style={{ background: 'var(--theme-card2)' }} />
+                    <span className="h-3.5 w-2/5 animate-pulse rounded" style={{ background: 'var(--theme-card2)' }} />
+                  </div>
+                ))}
+              </div>
+            ) : filtered.length === 0 ? (
+              <div className="py-10 text-center text-sm" style={{ color: 'var(--theme-muted)' }}>Koi app nahi mili — search badal kar dekhein.</div>
+            ) : (
+              <>
+                {conn.length > 0 && (
+                  <>
+                    <h3 className="mb-0 mt-3.5 text-base font-bold tracking-tight" style={{ color: 'var(--theme-text)' }}>✅ Connected apps ({conn.length})</h3>
+                    <div className="mt-2.5 grid grid-cols-2 items-stretch gap-2.5 lg:grid-cols-4 xl:grid-cols-5">{conn.map(card)}</div>
+                    <h3 className="mb-0 mt-3.5 text-base font-bold tracking-tight" style={{ color: 'var(--theme-text)' }}>All platforms</h3>
+                  </>
+                )}
+                <div className="mt-2.5 grid grid-cols-2 items-stretch gap-2.5 lg:grid-cols-4 xl:grid-cols-5">{rest.map(card)}</div>
+              </>
+            )}
+            <div ref={sentinel} className="h-8" />
+            {!loading && filtered.length > shown && (
+              <button onClick={() => setShown(s => s + PAGE)}
+                className="mt-2 rounded-full px-5 py-2.5 text-sm font-bold text-white transition active:scale-[.97]"
+                style={{ background: GRAD, color: '#fff', boxShadow: '0 6px 18px rgba(109,40,217,.22)' }}>
+                Show more ({filtered.length - shown} remaining)
               </button>
-            </div>
-          </div>
-
-          {loading ? (
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {Array.from({ length: 8 }).map((_, i) => <div key={i} className="h-36 animate-pulse rounded-3xl  shadow-sm" />)}
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="mt-10 text-center text-sm" style={{ color: 'var(--theme-muted)' }}>Koi app nahi mili — search badal kar dekhein.</div>
-          ) : (
-            <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {filtered.slice(0, shown).map(a => (
-                <div key={a.slug} className="flex flex-col rounded-3xl border  p-4 shadow-sm transition hover:shadow-md"
-                  style={{ borderColor: a.connected ? 'rgba(13,148,136,.35)' : 'var(--theme-border)', background: 'var(--theme-card)' }}>
-                  <div className="flex items-center gap-3">
-                    <span className="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-2xl bg-slate-50 text-sm font-bold text-slate-500">
-                      {a.name.slice(0, 1)}
-                      <img src={a.logo || `https://logos.composio.dev/api/${a.slug}`} alt="" loading="lazy"
-                        className="absolute inset-0 size-full object-contain p-1.5"
-                        onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-semibold" style={{ color: 'var(--theme-text)' }}>{a.name}</div>
-                      <div className="text-xs" style={{ color: 'var(--theme-muted)' }}>
-                        {a.category}{a.tools_count ? ` · ${a.tools_count} tools` : ''}
-                      </div>
-                    </div>
-                    {a.connected && <span className="ml-auto shrink-0 rounded-full bg-teal-50 px-2 py-1 text-[11px] font-semibold text-teal-700">Connected</span>}
-                  </div>
-                  <p className="mt-2 line-clamp-2 flex-1 text-xs leading-relaxed" style={{ color: 'var(--theme-muted)' }}>
-                    {a.description || 'One-click connect karein, supervisor is app ke tools use karega.'}
-                    {a.managed_auth === false ? ' (own app chahiye)' : ''}
-                  </p>
-                  {toolsFor === a.slug && (
-                    <div className="mt-2 max-h-40 overflow-y-auto rounded-2xl bg-slate-50 p-2 text-[11px]" style={{ color: 'var(--theme-muted)' }}>
-                      {tools.length === 0 ? 'Tools load ho rahe hain…' : tools.map((t: any) => (
-                        <div key={t.slug} className="py-0.5"><span className="font-medium" style={{ color: 'var(--theme-text)' }}>{t.slug}</span>{t.description ? ` — ${t.description}` : ''}</div>
-                      ))}
-                    </div>
-                  )}
-                  <div className="mt-3 flex items-center gap-2">
-                    <button onClick={() => connect(a.slug)} disabled={busy === a.slug}
-                      className={`flex-1 rounded-2xl px-3 py-2.5 text-xs font-semibold text-white transition active:scale-[.98] disabled:opacity-60 ${a.connected ? 'bg-slate-900' : 'bg-teal-600'}`}>
-                      {busy === a.slug ? 'Connect ho raha hai…' : a.connected ? 'Reconnect' : 'Connect'}
-                    </button>
-                    <button onClick={() => showTools(a.slug)}
-                      className="rounded-2xl border px-3 py-2.5 text-xs font-medium transition hover:bg-slate-50"
-                      style={{ borderColor: 'var(--theme-border)', color: 'var(--theme-muted)' }}>Tools</button>
-                    <select value={a.write_permission || 'ask'} onChange={e => setPerm(a.slug, e.target.value)}
-                      className="rounded-2xl border px-2 py-2.5 text-xs" style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-card)', color: 'var(--theme-text)' }} title="Write permission">
-                      <option value="allow">Write: Allow</option>
-                      <option value="ask">Write: Ask</option>
-                      <option value="deny">Write: Deny</option>
-                    </select>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-          <div ref={sentinel} className="h-8" />
-          {!loading && filtered.length > shown && (
-            <div className="pb-6 text-center text-xs" style={{ color: 'var(--theme-muted)' }}>
-              {shown} / {filtered.length} apps — scroll karein, aur load honge
-            </div>
-          )}
-        </div>
+            )}
+          </section>
         </div>
       </div>
     )

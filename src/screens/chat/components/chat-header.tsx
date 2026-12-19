@@ -302,6 +302,20 @@ function ChatHeaderComponent({
           <div className="flex-1" />
 
           <div className="shrink-0 flex items-center gap-1">
+            {onClear && (
+              <button
+                type="button"
+                aria-label={clearConfirm ? 'Confirm clear chat' : 'Clear chat'}
+                onClick={() => {
+                  if (clearConfirm) { onClear(); setClearConfirm(false) }
+                  else { setClearConfirm(true); setTimeout(() => setClearConfirm(false), 3000) }
+                }}
+                className="flex h-9 items-center gap-1 rounded-full border border-[var(--theme-border)] px-3 text-xs font-semibold active:scale-[.97] transition-transform"
+                style={{ color: clearConfirm ? '#dc2626' : 'var(--theme-muted)', background: 'var(--theme-card)' }}
+              >
+                {clearConfirm ? '⚠️ Confirm?' : '🗑️ Clear'}
+              </button>
+            )}
             <InspectorToggleButton />
           </div>
         </div>

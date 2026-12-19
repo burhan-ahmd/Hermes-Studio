@@ -953,16 +953,18 @@ function ChatSidebarComponent({
                   'w-full pl-1.5 justify-start gap-2',
                 )}
               >
-                <img
-                  src="/hermes-avatar.webp"
-                  alt="Hermes"
-                  className="size-6 rounded-lg"
-                />
                 <span
-                  className="text-sm font-semibold tracking-tight"
-                  style={{ color: 'var(--theme-text)' }}
+                  aria-hidden="true"
+                  className="grid size-7 shrink-0 place-items-center rounded-[9px] text-[15px] font-extrabold text-white"
+                  style={{ background: 'var(--theme-grad, linear-gradient(135deg,#6d28d9,#2563eb))', boxShadow: '0 6px 18px rgba(109,40,217,.28)' }}
                 >
-                  Hermes Studio
+                  ✦
+                </span>
+                <span
+                  className="bg-clip-text text-[15px] font-extrabold tracking-tight text-transparent"
+                  style={{ backgroundImage: 'var(--theme-grad, linear-gradient(135deg,#6d28d9,#2563eb))' }}
+                >
+                  Nexora Studio
                 </span>
               </Link>
             </motion.div>
@@ -1141,6 +1143,8 @@ function ChatSidebarComponent({
           {/* User menu trigger */}
           <MenuRoot>
             <MenuTrigger
+              onClick={() => handleOpenSettings('hermes')}
+              title="Profile / Settings"
               data-tour="settings"
               className={cn(
                 'flex items-center gap-2.5 rounded-lg py-1 transition-colors hover:bg-primary-200 dark:hover:bg-neutral-800 flex-1 min-w-0',

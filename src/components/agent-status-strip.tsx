@@ -80,22 +80,22 @@ export function AgentStatusStrip() {
       {/* Brand */}
       <span
         className="flex items-center gap-1.5 shrink-0 select-none"
-        style={{ color: '#38bdf8', fontWeight: 600, letterSpacing: '0.12em' }}
+        style={{ color: '#0284c7', fontWeight: 600, letterSpacing: '0.12em' }}
       >
         <span style={{ fontSize: 13, lineHeight: 1 }}>◈</span>
-        <span style={{ fontSize: 9.5 }}>HERMES OS</span>
+        <span style={{ fontSize: 10.5 }}>HERMES OS</span>
       </span>
 
       {/* Separator */}
-      <span style={{ color: '#18263c', fontSize: 16, lineHeight: 1, userSelect: 'none' }}>│</span>
+      <span style={{ color: '#cbd5e1', fontSize: 16, lineHeight: 1, userSelect: 'none' }}>│</span>
 
       {/* Session */}
       {sessionLabel ? (
-        <span style={{ color: 'rgba(103,232,249,0.55)', fontSize: 9 }}>
-          SESSION <span style={{ color: 'rgba(103,232,249,0.85)' }}>{sessionLabel}</span>
+        <span style={{ color: '#64748b', fontSize: 10 }}>
+          SESSION <span style={{ color: '#0f766e' }}>{sessionLabel}</span>
         </span>
       ) : (
-        <span style={{ color: 'rgba(103,232,249,0.3)', fontSize: 9 }}>NO ACTIVE SESSION</span>
+        <span style={{ color: '#94a3b8', fontSize: 10 }}>NO ACTIVE SESSION</span>
       )}
 
       {/* Grow */}
@@ -103,18 +103,18 @@ export function AgentStatusStrip() {
 
       {/* Model */}
       {model !== '—' && (
-        <span style={{ color: 'rgba(129,140,248,0.8)', fontSize: 9, maxWidth: 180 }} className="truncate">
+        <span style={{ color: '#4f46e5', fontSize: 10, maxWidth: 180 }} className="truncate">
           {model}
         </span>
       )}
 
       {/* Separator */}
-      <span style={{ color: '#18263c', fontSize: 16, lineHeight: 1, userSelect: 'none' }}>│</span>
+      <span style={{ color: '#cbd5e1', fontSize: 16, lineHeight: 1, userSelect: 'none' }}>│</span>
 
       {/* Status */}
       <span className="flex items-center gap-1.5">
         <StatusPip status={data?.status} />
-        <span style={{ color: data?.status === 'connected' || data?.status === 'enhanced' ? 'rgba(34,211,238,0.75)' : 'rgba(251,191,36,0.75)', fontSize: 9 }}>
+        <span style={{ color: data?.status === 'connected' || data?.status === 'enhanced' ? '#0d9488' : '#d97706', fontSize: 10 }}>
           {statusLabel}
         </span>
       </span>

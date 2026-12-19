@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { homedir } from 'node:os'
+import { existsSync } from 'node:fs'
 import EventEmitter from 'node:events'
 import type { ChildProcess } from 'node:child_process'
 
@@ -31,7 +32,11 @@ const __dirname_resolved =
   typeof __dirname !== 'undefined'
     ? __dirname
     : dirname(fileURLToPath(import.meta.url))
-const PTY_HELPER = resolve(__dirname_resolved, 'pty-helper.py')
+const PTY_HELPER = [
+  resolve(__dirname_resolved, 'pty-helper.py'),
+  resolve(process.cwd(), 'src/server/pty-helper.py'),
+  resolve(__dirname_resolved, '../../src/server/pty-helper.py'),
+].find((p) => existsSync(p)) ?? resolve(__dirname_resolved, 'pty-helper.py')
 
 export function createTerminalSession(params: {
   command?: Array<string>

@@ -41,8 +41,9 @@ export function getTheme(): ThemeId {
 export function setTheme(theme: ThemeId): void {
   const root = document.documentElement
   root.setAttribute('data-theme', theme)
-  root.classList.remove('light', 'system')
-  root.classList.add('dark')
-  root.style.setProperty('color-scheme', 'dark')
+  const dark = theme === 'hermes-official'
+  root.classList.remove('light', 'system', 'dark')
+  root.classList.add(dark ? 'dark' : 'light')
+  root.style.setProperty('color-scheme', dark ? 'dark' : 'light')
   localStorage.setItem(STORAGE_KEY, theme)
 }

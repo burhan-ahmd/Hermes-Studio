@@ -2458,7 +2458,13 @@ export function ChatScreen({
         >
           {!compact && (
             <ChatHeader
-              activeTitle={activeTitle}
+              activeTitle={(() => {
+                if (!isPortableMode) return activeTitle
+                const first = historyMessages.find((m: any) => m.role === 'user')
+                const t = first ? textFromMessage(first).trim().replace(/\s+/g, ' ') : ''
+                if (!t) return isNewChat ? 'New Chat' : 'Main Chat'
+                return t.length > 42 ? t.slice(0, 42) + '…' : t
+              })()}
               onRenameTitle={handleRenameActiveSessionTitle}
               renamingTitle={renamingSessionTitle}
               wrapperRef={headerRef}

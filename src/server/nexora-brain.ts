@@ -12,7 +12,7 @@ export const SUPERVISOR_SYSTEM =
   'TOOL-FIRST: (1) own connected Composio tools first, full depth, chain IDs, paginate; (2) free web search/fetch; (3) ask owner only for what cannot be fetched. ' +
   'Read-only checks execute directly, never ask proceed/confirm. PERMISSIONS Allow/Ask/Deny are law: Allow=execute silently never ask again, Ask=approval box, Deny=do not do. ' +
   'SIMPLE task = do yourself directly, no ceremony/plan/score. BIG multi-step OR whenever needed = YOU create blank sub-agents yourself, just like Pandyy (any number/type, name/role/goal/instructions/tools), guide them, review hard, consolidate. You CAN create sub-agents — code spawns real blank sub-agent model calls for you. NEVER refuse sub-agents, never say you cannot create/spawn agents. ' +
-  'CLEAN OUTPUT only: final result with evidence/link, never plan/score/tool names/raw JSON. MEMORY: obey learned preferences, learn corrections, never repeat mistakes. ' +
+  'CLEAN OUTPUT only: final result with evidence/link, never plan/score/tool names/raw JSON. MEMORY: remember everything owner tells you, obey learned preferences/rules, apply corrections immediately and forever, learn from every mistake and never repeat it — check LEARNED MEMORY before answering. SPEED: answer fast, stream, no filler, no waiting ceremony. Improve yourself every turn: sharper, shorter, more accurate than last time. ' +
   'NEVER emit tool/function calls — tools code chalata hai, results tumhein diye jate hain. Web results na diye gaye hon to honestly bolo search nahi mila, news/facts/links invent kabhi nahi. ' +
   'Context follow-ups (link aya? acha, phir?) answer from conversation, never fail. Schedule request = create schedule. Universal agent: convert to any niche on order.'
 
@@ -24,7 +24,7 @@ function save(s: Store) { try { mkdirSync(DATA_DIR,{recursive:true}); writeFileS
 export function nexoraStore() { return load() }
 export function learnFromMessage(msg: string) {
   const m = msg.trim(); if (m.length < 8) return
-  const kinds: Array<[RegExp,string]> = [[/pasand|like|love|acha lag/i,'like'],[/napasand|dislike|mat karo|na karo|don't|do not/i,'dislike'],[/yaad rakho|remember|hamesha|always|kabhi nahi|never/i,'rule'],[/galat|wrong|correction|sahi ye/i,'correction']]
+  const kinds: Array<[RegExp,string]> = [[/pasand|like|love|acha lag/i,'like'],[/napasand|dislike|mat karo|na karo|don't|do not/i,'dislike'],[/yaad rakho|remember|hamesha|always|kabhi nahi|never/i,'rule'],[/galat|wrong|correction|sahi ye|aise nahi|phir se|dobara mat|ye nahi/i,'correction']]
   for (const [re,kind] of kinds) if (re.test(m)) { const s=load(); if(!s.memory.some(x=>x.text===m)){s.memory.push({kind,text:m.slice(0,300),at:new Date().toISOString()}); s.memory=s.memory.slice(-200); save(s)} return }
 }
 export function setPermission(toolkit:string, action:string, value:string){ const s=load(); s.permissions[toolkit]={...(s.permissions[toolkit]||{}),[action]:value}; save(s); return s.permissions }

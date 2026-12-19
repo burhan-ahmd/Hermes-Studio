@@ -1,12 +1,15 @@
 {
-  "name": "Hermes Studio",
-  "short_name": "Hermes",
+  "name": "Nexora Studio",
+  "short_name": "Nexora",
   "description": "Native web control surface for Hermes Agent",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0A0E1A",
-  "theme_color": "#6366F1",
-  "categories": ["productivity", "utilities"],
+  "background_color": "#f6f7fb",
+  "theme_color": "#6d28d9",
+  "categories": [
+    "productivity",
+    "utilities"
+  ],
   "icons": [
     {
       "src": "/hermes-icon-192.png",

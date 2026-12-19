@@ -145,8 +145,8 @@ export const Route = createRootRoute({
       },
       {
         rel: 'icon',
-        type: 'image/png',
-        href: '/hermes-avatar.png',
+        type: 'image/svg+xml',
+        href: '/favicon.svg',
       },
       // PWA manifest and icons
       {

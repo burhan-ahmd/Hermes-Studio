@@ -14,7 +14,7 @@ export const Route = createFileRoute('/api/terminal-stream')({
       POST: async ({ request }) => {
         if (!requireLocalOrAuth(request)) {
           return new Response(
-            JSON.stringify({ ok: false, error: 'Unauthorized' }),
+            JSON.stringify({ ok: false, error: 'Terminal ke liye pehle HERMES_PASSWORD set karke login karein (security)' }),
             {
               status: 401,
               headers: { 'Content-Type': 'application/json' },

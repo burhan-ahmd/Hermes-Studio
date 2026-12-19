@@ -357,10 +357,13 @@ export function useChatHistory({
   }, [activeFriendlyId, sessionKeyForHistory])
 
   const rawHistoryMessages = useMemo(() => {
+    // New Chat (portable): query cache purani 'main' chat rakhta hai —
+    // fresh khaali chat dikhao, memory server par mehfooz.
+    if (portableMode && isNewChat) return []
     return Array.isArray(historyQuery.data?.messages)
       ? historyQuery.data.messages
       : []
-  }, [historyQuery.data?.messages])
+  }, [historyQuery.data?.messages, portableMode, isNewChat])
 
   useEffect(() => {
     if (!sessionKeyForHistory || sessionKeyForHistory === 'new') return
