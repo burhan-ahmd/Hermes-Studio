@@ -358,7 +358,7 @@ export async function nexoraStats(){
   let accounts:Array<any>=[], catalogTotal=CURATED_APPS.length
   if (composioConfigured()){
     try{ accounts=await composioAccounts() }catch{}
-    catalogTotal = catalogCache.items.length ? catalogCache.items.length + CURATED_APPS.length : 2585; if(!catalogCache.items.length) composioFullCatalog().catch(()=>{})
+    catalogTotal = catalogCache.items.length ? Math.max(catalogCache.items.length, 2585) : 2585; if(!catalogCache.items.length) composioFullCatalog().catch(()=>{})
   }
   const connected=[...new Set(accounts.filter((a:any)=>a.status==='ACTIVE').map((a:any)=>a.toolkit))]
   return { ok:true, composio_configured:composioConfigured(), connected_apps:connected,

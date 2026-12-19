@@ -182,7 +182,7 @@ export async function openaiChat(
         `BLANK SUB-AGENTS YOU CREATED AND RAN (real): ${sub.agents.map(a=>a.name+'='+a.role).join(', ')}. `+
         `Worker output: ${sub.work.slice(0,3000)}\nReviewer output: ${sub.review.slice(0,3000)}\n`+
         'Final answer ki pehli lines mein lazmi dikhao: 🤖 Agent-1 (Research + main work) — done ✅ | 🤖 Agent-2 (Review) — done ✅, phir reviewed final result. Jhoot kabhi nahi: jo kaam worker ne kiya wahi usi ka batao, supervisor ne khud search nahi kiya.'}]
-    } catch {}
+    } catch (e:any) { logError('subagent', e?.message || String(e)); finalMessages = [...finalMessages, {role:'system',content:'Sub-agent fail ho gaya hai. Honestly batao sub-agent fail hua, khud jawab de rahe ho. Jhoot kabhi nahi ke sub-agent ne kaam kiya.'}] }
   }
   const doFetch = async (msgs: any) => fetch(`${HERMES_API}/v1/chat/completions`, {
     method: 'POST',
@@ -194,7 +194,7 @@ export async function openaiChat(
   if (!response.ok) {
     const peek = await response.clone().text().catch(() => '')
     if (peek.includes('rate_limit_exceeded') || peek.includes('429')) {
-      for (const fm of ['llama-3.3-70b-versatile','openai/gpt-oss-120b','qwen/qwen3.8-27b','llama-3.1-8b-instant']) {
+      for (const fm of ['llama-3.3-70b-versatile','openai/gpt-oss-120b','meta-llama/llama-4-scout-17b-16e-instruct']) {
         response = await fetch(`${HERMES_API}/v1/chat/completions`, { method: 'POST', headers,
           body: JSON.stringify({ ...(await buildRequestBody(finalMessages, options)), model: fm, max_tokens: 1500 }), signal: options.signal })
         if (response.ok) break
