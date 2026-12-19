@@ -194,14 +194,14 @@ export async function openaiChat(
   if (!response.ok) {
     const peek = await response.clone().text().catch(() => '')
     if (peek.includes('rate_limit_exceeded') || peek.includes('429')) {
-      for (const fm of ['llama-3.3-70b-versatile','openai/gpt-oss-120b','meta-llama/llama-4-scout-17b-16e-instruct']) {
+      for (const fm of ['openai/gpt-oss-120b','qwen/qwen3.8-27b']) {
         response = await fetch(`${HERMES_API}/v1/chat/completions`, { method: 'POST', headers,
           body: JSON.stringify({ ...(await buildRequestBody(finalMessages, options)), model: fm, max_tokens: 1500 }), signal: options.signal })
         if (response.ok) break
       }
     }
     if (!response.ok && (peek.includes('model_not_found') || peek.includes('model_decommissioned'))) {
-      for (const vm of ['qwen/qwen3.8-27b','meta-llama/llama-4-scout-17b-16e-instruct']) {
+      for (const vm of ['qwen/qwen3.8-27b','openai/gpt-oss-120b']) {
         response = await fetch(`${HERMES_API}/v1/chat/completions`, { method: 'POST', headers,
           body: JSON.stringify({ ...(await buildRequestBody(finalMessages, options)), model: vm }), signal: options.signal })
         if (response.ok) break
