@@ -1,13 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { openaiChat } from '../../../server/openai-compat-api'
+import { verifyApiKey, apiKeyConfigured } from '../../../server/nexora-brain'
 
 // Apni OpenAI-compatible API: kahin bhi sirf base URL + API key se use karo.
 // POST /v1/chat/completions  Authorization: Bearer <NEXORA_API_KEY>
 function authed(request: Request) {
-  const key = process.env.NEXORA_API_KEY
-  if (!key) return { ok: false, status: 503, error: 'NEXORA_API_KEY env not set on server' }
-  const h = request.headers.get('authorization') || ''
-  if (h !== `Bearer ${key}`) return { ok: false, status: 401, error: 'Invalid API key' }
+  if (!apiKeyConfigured()) return { ok: false, status: 503, error: 'No API key yet — Settings > API Keys se generate karein' }
+  if (!verifyApiKey(request.headers.get('authorization'))) return { ok: false, status: 401, error: 'Invalid API key' }
   return { ok: true as const }
 }
 export const Route = createFileRoute('/v1/chat/completions')({

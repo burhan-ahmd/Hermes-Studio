@@ -30,6 +30,46 @@ function formatNumber(n: number): string {
   return String(n)
 }
 
+
+// Nexora/Composio stats: connected apps, tools used, cost, conversations.
+function NexoraStatsCard() {
+  const q = useQuery({
+    queryKey: ['nexora', 'stats'],
+    queryFn: async () => { const r = await fetch('/api/nexora/stats'); return r.json() },
+    staleTime: 15_000, refetchInterval: 30_000,
+  })
+  const d: any = q.data || {}
+  const tiles: Array<[string, string, string]> = [
+    ['Connected Apps', String(d.connected_count ?? '—'), (d.connected_apps || []).join(', ') || (d.composio_configured ? 'koi app connect nahi' : 'Composio key env mein nahi lagi')],
+    ['Catalog Apps', String(d.catalog_total ?? '—'), 'one-click attach'],
+    ['Tool Calls Used', String(d.tool_calls_used ?? '—'), d.free_tool_call_limit ? `${d.tool_calls_remaining} / ${d.free_tool_call_limit} free baqi` : ''],
+    ['Web Searches', String(d.web_searches ?? '—'), 'internet tool'],
+    ['API Calls', String(d.api_calls ?? '—'), 'apni API key se'],
+    ['Chat Messages', String(d.chat_messages ?? '—'), 'conversations'],
+    ['Memory', String(d.memory_count ?? '—'), 'seekhi hui baatein'],
+    ['Cost', '$0', 'free tier (Composio + Groq)'],
+  ]
+  return (
+    <GlassCard title="Connectors & Usage" accentColor="#0d9488">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {tiles.map(([label, value, sub]) => (
+          <div key={label} className="rounded-2xl border p-3" style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-card)' }}>
+            <div className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--theme-muted)' }}>{label}</div>
+            <div className="mt-1 text-xl font-bold" style={{ color: 'var(--theme-text)' }}>{value}</div>
+            <div className="mt-0.5 truncate text-[11px]" title={sub} style={{ color: 'var(--theme-muted)' }}>{sub}</div>
+          </div>
+        ))}
+      </div>
+      {d.tools_by_name && Object.keys(d.tools_by_name).length > 0 && (
+        <div className="mt-3 text-xs" style={{ color: 'var(--theme-muted)' }}>
+          Tools used: {Object.entries(d.tools_by_name).map(([k, v]: any) => `${k} ×${v}`).join(' · ')}
+        </div>
+      )}
+      {d.cost_note && <div className="mt-1 text-[11px]" style={{ color: 'var(--theme-muted)' }}>{d.cost_note}</div>}
+    </GlassCard>
+  )
+}
+
 // ── Glass Card ───────────────────────────────────────────────────
 
 function GlassCard({
@@ -723,6 +763,8 @@ export function DashboardScreen() {
           accentColor="#a855f7"
         />
       </div>
+
+      <NexoraStatsCard />
 
       {/* ── Charts + Model + Skills ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">

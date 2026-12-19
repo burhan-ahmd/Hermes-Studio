@@ -94,7 +94,11 @@ import { Route as ApiProfilesCreateRouteImport } from './routes/api/profiles/cre
 import { Route as ApiProfilesActivateRouteImport } from './routes/api/profiles/activate'
 import { Route as ApiOauthPollTokenRouteImport } from './routes/api/oauth.poll-token'
 import { Route as ApiOauthDeviceCodeRouteImport } from './routes/api/oauth.device-code'
+import { Route as ApiNexoraToolsRouteImport } from './routes/api/nexora/tools'
 import { Route as ApiNexoraStatusRouteImport } from './routes/api/nexora/status'
+import { Route as ApiNexoraStatsRouteImport } from './routes/api/nexora/stats'
+import { Route as ApiNexoraCatalogRouteImport } from './routes/api/nexora/catalog'
+import { Route as ApiNexoraApiKeysRouteImport } from './routes/api/nexora/api-keys'
 import { Route as ApiMemoryWriteRouteImport } from './routes/api/memory/write'
 import { Route as ApiMemorySearchRouteImport } from './routes/api/memory/search'
 import { Route as ApiMemoryReadRouteImport } from './routes/api/memory/read'
@@ -548,9 +552,29 @@ const ApiOauthDeviceCodeRoute = ApiOauthDeviceCodeRouteImport.update({
   path: '/api/oauth/device-code',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiNexoraToolsRoute = ApiNexoraToolsRouteImport.update({
+  id: '/api/nexora/tools',
+  path: '/api/nexora/tools',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiNexoraStatusRoute = ApiNexoraStatusRouteImport.update({
   id: '/api/nexora/status',
   path: '/api/nexora/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNexoraStatsRoute = ApiNexoraStatsRouteImport.update({
+  id: '/api/nexora/stats',
+  path: '/api/nexora/stats',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNexoraCatalogRoute = ApiNexoraCatalogRouteImport.update({
+  id: '/api/nexora/catalog',
+  path: '/api/nexora/catalog',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNexoraApiKeysRoute = ApiNexoraApiKeysRouteImport.update({
+  id: '/api/nexora/api-keys',
+  path: '/api/nexora/api-keys',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMemoryWriteRoute = ApiMemoryWriteRouteImport.update({
@@ -775,7 +799,11 @@ export interface FileRoutesByFullPath {
   '/api/memory/read': typeof ApiMemoryReadRoute
   '/api/memory/search': typeof ApiMemorySearchRoute
   '/api/memory/write': typeof ApiMemoryWriteRoute
+  '/api/nexora/api-keys': typeof ApiNexoraApiKeysRoute
+  '/api/nexora/catalog': typeof ApiNexoraCatalogRoute
+  '/api/nexora/stats': typeof ApiNexoraStatsRoute
   '/api/nexora/status': typeof ApiNexoraStatusRoute
+  '/api/nexora/tools': typeof ApiNexoraToolsRoute
   '/api/oauth/device-code': typeof ApiOauthDeviceCodeRoute
   '/api/oauth/poll-token': typeof ApiOauthPollTokenRoute
   '/api/profiles/activate': typeof ApiProfilesActivateRoute
@@ -889,7 +917,11 @@ export interface FileRoutesByTo {
   '/api/memory/read': typeof ApiMemoryReadRoute
   '/api/memory/search': typeof ApiMemorySearchRoute
   '/api/memory/write': typeof ApiMemoryWriteRoute
+  '/api/nexora/api-keys': typeof ApiNexoraApiKeysRoute
+  '/api/nexora/catalog': typeof ApiNexoraCatalogRoute
+  '/api/nexora/stats': typeof ApiNexoraStatsRoute
   '/api/nexora/status': typeof ApiNexoraStatusRoute
+  '/api/nexora/tools': typeof ApiNexoraToolsRoute
   '/api/oauth/device-code': typeof ApiOauthDeviceCodeRoute
   '/api/oauth/poll-token': typeof ApiOauthPollTokenRoute
   '/api/profiles/activate': typeof ApiProfilesActivateRoute
@@ -1005,7 +1037,11 @@ export interface FileRoutesById {
   '/api/memory/read': typeof ApiMemoryReadRoute
   '/api/memory/search': typeof ApiMemorySearchRoute
   '/api/memory/write': typeof ApiMemoryWriteRoute
+  '/api/nexora/api-keys': typeof ApiNexoraApiKeysRoute
+  '/api/nexora/catalog': typeof ApiNexoraCatalogRoute
+  '/api/nexora/stats': typeof ApiNexoraStatsRoute
   '/api/nexora/status': typeof ApiNexoraStatusRoute
+  '/api/nexora/tools': typeof ApiNexoraToolsRoute
   '/api/oauth/device-code': typeof ApiOauthDeviceCodeRoute
   '/api/oauth/poll-token': typeof ApiOauthPollTokenRoute
   '/api/profiles/activate': typeof ApiProfilesActivateRoute
@@ -1122,7 +1158,11 @@ export interface FileRouteTypes {
     | '/api/memory/read'
     | '/api/memory/search'
     | '/api/memory/write'
+    | '/api/nexora/api-keys'
+    | '/api/nexora/catalog'
+    | '/api/nexora/stats'
     | '/api/nexora/status'
+    | '/api/nexora/tools'
     | '/api/oauth/device-code'
     | '/api/oauth/poll-token'
     | '/api/profiles/activate'
@@ -1236,7 +1276,11 @@ export interface FileRouteTypes {
     | '/api/memory/read'
     | '/api/memory/search'
     | '/api/memory/write'
+    | '/api/nexora/api-keys'
+    | '/api/nexora/catalog'
+    | '/api/nexora/stats'
     | '/api/nexora/status'
+    | '/api/nexora/tools'
     | '/api/oauth/device-code'
     | '/api/oauth/poll-token'
     | '/api/profiles/activate'
@@ -1351,7 +1395,11 @@ export interface FileRouteTypes {
     | '/api/memory/read'
     | '/api/memory/search'
     | '/api/memory/write'
+    | '/api/nexora/api-keys'
+    | '/api/nexora/catalog'
+    | '/api/nexora/stats'
     | '/api/nexora/status'
+    | '/api/nexora/tools'
     | '/api/oauth/device-code'
     | '/api/oauth/poll-token'
     | '/api/profiles/activate'
@@ -1458,7 +1506,11 @@ export interface RootRouteChildren {
   ApiKnowledgeSearchRoute: typeof ApiKnowledgeSearchRoute
   ApiMcpReloadRoute: typeof ApiMcpReloadRoute
   ApiMcpServersRoute: typeof ApiMcpServersRoute
+  ApiNexoraApiKeysRoute: typeof ApiNexoraApiKeysRoute
+  ApiNexoraCatalogRoute: typeof ApiNexoraCatalogRoute
+  ApiNexoraStatsRoute: typeof ApiNexoraStatsRoute
   ApiNexoraStatusRoute: typeof ApiNexoraStatusRoute
+  ApiNexoraToolsRoute: typeof ApiNexoraToolsRoute
   ApiOauthDeviceCodeRoute: typeof ApiOauthDeviceCodeRoute
   ApiOauthPollTokenRoute: typeof ApiOauthPollTokenRoute
   ApiProfilesActivateRoute: typeof ApiProfilesActivateRoute
@@ -2077,11 +2129,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOauthDeviceCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/nexora/tools': {
+      id: '/api/nexora/tools'
+      path: '/api/nexora/tools'
+      fullPath: '/api/nexora/tools'
+      preLoaderRoute: typeof ApiNexoraToolsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/nexora/status': {
       id: '/api/nexora/status'
       path: '/api/nexora/status'
       fullPath: '/api/nexora/status'
       preLoaderRoute: typeof ApiNexoraStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/nexora/stats': {
+      id: '/api/nexora/stats'
+      path: '/api/nexora/stats'
+      fullPath: '/api/nexora/stats'
+      preLoaderRoute: typeof ApiNexoraStatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/nexora/catalog': {
+      id: '/api/nexora/catalog'
+      path: '/api/nexora/catalog'
+      fullPath: '/api/nexora/catalog'
+      preLoaderRoute: typeof ApiNexoraCatalogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/nexora/api-keys': {
+      id: '/api/nexora/api-keys'
+      path: '/api/nexora/api-keys'
+      fullPath: '/api/nexora/api-keys'
+      preLoaderRoute: typeof ApiNexoraApiKeysRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/memory/write': {
@@ -2482,7 +2562,11 @@ const rootRouteChildren: RootRouteChildren = {
   ApiKnowledgeSearchRoute: ApiKnowledgeSearchRoute,
   ApiMcpReloadRoute: ApiMcpReloadRoute,
   ApiMcpServersRoute: ApiMcpServersRoute,
+  ApiNexoraApiKeysRoute: ApiNexoraApiKeysRoute,
+  ApiNexoraCatalogRoute: ApiNexoraCatalogRoute,
+  ApiNexoraStatsRoute: ApiNexoraStatsRoute,
   ApiNexoraStatusRoute: ApiNexoraStatusRoute,
+  ApiNexoraToolsRoute: ApiNexoraToolsRoute,
   ApiOauthDeviceCodeRoute: ApiOauthDeviceCodeRoute,
   ApiOauthPollTokenRoute: ApiOauthPollTokenRoute,
   ApiProfilesActivateRoute: ApiProfilesActivateRoute,

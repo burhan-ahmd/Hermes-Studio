@@ -52,7 +52,7 @@ export async function composioExecute(tool:string, args:any={}) {
   const match = accounts.find((a:any)=>a.toolkit===toolkit && a.status==='ACTIVE')
   const body:any = {user_id: match?.user_id || process.env.NEXORA_CLIENT_ID || 'demo-client', arguments: args}
   if (match?.id) body.connected_account_id = match.id
-  return ccall('POST',`/tools/execute/${tool}`,body)
+  bumpStat('tool',tool); return ccall('POST',`/tools/execute/${tool}`,body)
 }
 export async function composioConnectLink(toolkit:string, callback?:string) {
   const cfgs = items(await ccall('GET','/auth_configs',undefined,{toolkit_slug:toolkit,limit:'50'}))
@@ -64,7 +64,7 @@ export async function composioConnectLink(toolkit:string, callback?:string) {
 
 // ---- Free internet ----
 const strip=(s:string)=>s.replace(/<[^>]+>/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim()
-export async function webSearch(q:string,n=6){
+export async function webSearch(q:string,n=6){ bumpStat('web')
   try{ const r=await fetch(`https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(q)}`,{headers:{'User-Agent':'Mozilla/5.0'},signal:AbortSignal.timeout(12000)}); const html=await r.text()
     const out:any[]=[]; const re=/<a[^>]+href="([^"]+)"[^>]*class='result-link'[^>]*>(.*?)<\/a>/gs; let m
     while((m=re.exec(html))&&out.length<n) out.push({title:strip(m[2]).slice(0,160),url:m[1].replace(/&amp;/g,'&')})
@@ -89,7 +89,7 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
   const lastUser = [...messages].reverse().find(m=>m.role==='user')
   const text = typeof lastUser?.content==='string'?lastUser.content:''
   if (!text) return messages
-  learnFromMessage(text)
+  bumpStat('chat'); learnFromMessage(text)
   let extra = ''
   const s = load()
   if (s.memory.length) extra += `\nLEARNED MEMORY (obey): ${s.memory.slice(-12).map(x=>`[${x.kind}] ${x.text}`).join(' | ')}`
@@ -143,3 +143,183 @@ export async function spawnBlankSubAgents(task:string, call:(sys:string,user:str
     `Task: ${task}\nDraft:\n${work.slice(0,4000)}`)
   return {agents, work, review}
 }
+
+// ---- Full Composio catalog (Nexora approach): curated popular first, then
+// every live toolkit paginated + 30-min cache. No key -> curated preview,
+// honest setup_required, Connect key ke baad chalega. ----
+export const CURATED_APPS: Array<[string,string,string,boolean,string]> = [
+  ['instagram','Instagram','Social',true,'Post, carousel, reel, DM, insights'],
+  ['facebook','Facebook','Social',true,'Page posts, comments, insights'],
+  ['tiktok','TikTok','Social',true,'Video, profile stats'],
+  ['youtube','YouTube','Social',true,'Upload, comments, stats'],
+  ['pinterest','Pinterest','Social',true,'Pins, boards, analytics'],
+  ['threads','Threads','Social',false,'Posts, mentions (own Meta app)'],
+  ['twitter','X / Twitter','Social',false,'Posts, search (own X app)'],
+  ['linkedin','LinkedIn','Social',true,'Posts and profile'],
+  ['reddit','Reddit','Social',true,'Posts, comments'],
+  ['snapchat','Snapchat','Social',true,'Stories, ads'],
+  ['gmail','Gmail','Google',true,'Read, send, reply, drafts'],
+  ['googlecalendar','Google Calendar','Google',true,'Events, scheduling'],
+  ['googledrive','Google Drive','Google',true,'Files, folders, sharing'],
+  ['googlesheets','Google Sheets','Google',true,'Read/write sheets'],
+  ['googledocs','Google Docs','Google',true,'Documents'],
+  ['googlemeet','Google Meet','Google',true,'Meetings'],
+  ['whatsapp','WhatsApp Business','Messaging',true,'Business API messaging'],
+  ['telegram','Telegram','Messaging',true,'Bot messages'],
+  ['slack','Slack','Work',true,'Messages, channels'],
+  ['discord','Discord','Messaging',true,'Server messages'],
+  ['notion','Notion','Work',true,'Pages, databases'],
+  ['github','GitHub','Dev',true,'Repos, issues, PRs'],
+  ['gitlab','GitLab','Dev',true,'Repos, merge requests'],
+  ['jira','Jira','Work',true,'Issues, projects'],
+  ['trello','Trello','Work',true,'Boards, cards'],
+  ['asana','Asana','Work',true,'Tasks, projects'],
+  ['clickup','ClickUp','Work',true,'Tasks, docs'],
+  ['monday','Monday','Work',true,'Boards, items'],
+  ['shopify','Shopify','Commerce',false,'Store products/orders'],
+  ['woocommerce','WooCommerce','Commerce',true,'Store orders/products'],
+  ['stripe','Stripe','Commerce',true,'Payments, customers'],
+  ['paypal','PayPal','Commerce',true,'Payments'],
+  ['wordpress','WordPress','CMS',true,'Posts and pages'],
+  ['webflow','Webflow','CMS',true,'Sites, CMS items'],
+  ['hubspot','HubSpot','CRM',true,'Contacts, deals'],
+  ['salesforce','Salesforce','CRM',true,'Records, leads'],
+  ['pipedrive','Pipedrive','CRM',true,'Deals, contacts'],
+  ['airtable','Airtable','Data',true,'Records, bases'],
+  ['supabase','Supabase','Data',true,'Database, auth'],
+  ['firebase','Firebase','Data',true,'Firestore, auth'],
+  ['mailchimp','Mailchimp','Marketing',true,'Campaigns, lists'],
+  ['sendgrid','SendGrid','Marketing',true,'Email sending'],
+  ['zoom','Zoom','Work',true,'Meetings, recordings'],
+  ['dropbox','Dropbox','Files',true,'Files, sharing'],
+  ['onedrive','OneDrive','Files',true,'Files'],
+  ['outlook','Outlook','Email',true,'Mail, calendar'],
+  ['calendly','Calendly','Work',true,'Scheduling links'],
+  ['typeform','Typeform','Forms',true,'Forms, responses'],
+]
+let catalogCache: { ts:number; items:Array<any> } = { ts:0, items:[] }
+function parseToolkit(t:any){
+  const slug = t?.slug || t?.toolkit?.slug || t?.toolkit_slug
+  if (!slug) return null
+  const meta = t.meta || {}
+  const cats = meta.categories || t.categories || []
+  const c0 = Array.isArray(cats) ? cats[0] : null
+  const category = (c0 && typeof c0==='object' ? c0.name : c0) || meta.category || t.category || 'Catalog'
+  let tools:any = null
+  for (const src of [t,meta]) { for (const k of ['tools_count','tool_count','toolsCount','count']) if (typeof src?.[k]==='number'){tools=src[k];break} if(tools!==null)break }
+  if (tools===null && Array.isArray(t.tools)) tools = t.tools.length
+  return { slug, name: t.name || slug.replace(/_/g,' ').replace(/\b\w/g,(c:string)=>c.toUpperCase()),
+    category, description: String(meta.description || t.description || '').slice(0,200),
+    logo: meta.logo || t.logo || `https://logos.composio.dev/api/${slug}`,
+    tools_count: tools, managed_auth: null, curated: false }
+}
+export async function composioFullCatalog(){
+  if (!composioConfigured()) return []
+  if (catalogCache.items.length && Date.now()-catalogCache.ts < 1800_000) return catalogCache.items
+  const out:Array<any> = [], seen = new Set<string>()
+  let cursor:any = null
+  for (let page=0; page<30; page++){
+    const params:Record<string,string> = { limit:'100' }
+    if (cursor) params.cursor = String(cursor)
+    const data:any = await ccall('GET','/toolkits',undefined,params)
+    const batch = items(data)
+    if (!batch.length) break
+    for (const t of batch){ const it = parseToolkit(t); if (it && !seen.has(it.slug)){ seen.add(it.slug); out.push(it) } }
+    cursor = data?.next_cursor || data?.nextCursor || data?.pagination?.next_cursor || data?.pagination?.cursor || null
+    if (!cursor || batch.length < 100) break
+  }
+  if (out.length) catalogCache = { ts: Date.now(), items: out }
+  return out
+}
+export async function composioCatalog(search=''){
+  let accounts:Array<any> = [], live:Array<any> = [], liveError:any = null
+  if (composioConfigured()){
+    try { accounts = await composioAccounts() } catch(e:any){ liveError = e.message }
+    try { live = await composioFullCatalog() } catch(e:any){ liveError = liveError || e.message }
+  }
+  const rank:Record<string,number> = { ACTIVE:3, INITIATED:2, PENDING:2 }
+  const bySlug:Record<string,any> = {}
+  for (const a of accounts) if (a.toolkit && (rank[a.status]||1) >= (rank[bySlug[a.toolkit]?.status]||0)) bySlug[a.toolkit] = a
+  const liveBy = new Map(live.map((i:any)=>[i.slug,i]))
+  const list:Array<any> = []
+  for (const [slug,name,category,managed,description] of CURATED_APPS){
+    const base = { ...(liveBy.get(slug)||{}) }; liveBy.delete(slug)
+    list.push({ ...base, slug, name, category, description, managed_auth: managed, curated: true,
+      logo: base.logo || `https://logos.composio.dev/api/${slug}`, tools_count: base.tools_count ?? null })
+  }
+  list.push(...[...liveBy.values()].sort((a:any,b:any)=>a.name.localeCompare(b.name)))
+  const perms = load().permissions
+  for (const i of list){
+    const acc = bySlug[i.slug]
+    i.connected = Boolean(acc && acc.status==='ACTIVE')
+    i.connection_status = acc?.status || null
+    i.write_permission = perms[i.slug]?.write || 'ask'
+  }
+  const categories = [...new Set(list.map(i=>i.category).filter(Boolean))].sort()
+  const q = search.trim().toLowerCase()
+  const shown = q ? list.filter(i=> i.slug.includes(q) || i.name.toLowerCase().includes(q) || i.category.toLowerCase().includes(q) || i.description.toLowerCase().includes(q)) : list
+  return { ok:true, setup_required: !composioConfigured(),
+    setup_message: composioConfigured() ? null : 'COMPOSIO_API_KEY server env mein nahi lagi. Catalog preview hai — Connect key lagne ke baad chalega.',
+    toolkits: shown, total: list.length, categories,
+    connected_count: list.filter(i=>i.connected).length, live_error: liveError }
+}
+
+// ---- Usage stats + own API keys (hashed, show-once) ----
+import { createHash, randomBytes } from 'node:crypto'
+type Stats = { tool_calls:number; by_tool:Record<string,number>; web_searches:number; api_calls:number; chat_messages:number }
+function statsOf(s:any): Stats { s.stats = s.stats || {tool_calls:0,by_tool:{},web_searches:0,api_calls:0,chat_messages:0}; return s.stats }
+export function bumpStat(kind:'tool'|'web'|'api'|'chat', tool=''){
+  try{ const s:any=load(); const st=statsOf(s)
+    if(kind==='tool'){ st.tool_calls++; if(tool) st.by_tool[tool]=(st.by_tool[tool]||0)+1 }
+    if(kind==='web') st.web_searches++
+    if(kind==='api') st.api_calls++
+    if(kind==='chat') st.chat_messages++
+    save(s) }catch{}
+}
+export async function nexoraStats(){
+  const s:any=load(); const st=statsOf(s)
+  let accounts:Array<any>=[], catalogTotal=CURATED_APPS.length
+  if (composioConfigured()){
+    try{ accounts=await composioAccounts() }catch{}
+    try{ catalogTotal=(await composioCatalog()).total }catch{}
+  }
+  const connected=[...new Set(accounts.filter((a:any)=>a.status==='ACTIVE').map((a:any)=>a.toolkit))]
+  return { ok:true, composio_configured:composioConfigured(), connected_apps:connected,
+    connected_count:connected.length, catalog_total:catalogTotal,
+    tool_calls_used:st.tool_calls, tools_by_name:st.by_tool,
+    web_searches:st.web_searches, api_calls:st.api_calls, chat_messages:st.chat_messages,
+    memory_count:s.memory.length, schedules:s.schedules.length,
+    cost_note:'Composio free tier: 100,000 tool calls/month tak muft (dashboard par asal usage). Model Groq free tier.',
+    free_tool_call_limit:100000, tool_calls_remaining:Math.max(0,100000-st.tool_calls) }
+}
+export async function composioTools(toolkit:string){
+  if (!composioConfigured()) return { ok:false, setup_required:true, tools:[], error:'COMPOSIO_API_KEY env nahi lagi' }
+  const d:any = await ccall('GET','/tools',undefined,{toolkit_slug:toolkit,limit:'100'})
+  const tools = items(d).map((t:any)=>({ slug:t.slug||t.name, name:t.name||t.slug,
+    description:String(t.description||'').slice(0,160) }))
+  return { ok:true, toolkit, count:tools.length, tools }
+}
+const hashKey=(k:string)=>createHash('sha256').update(k).digest('hex')
+export function listApiKeys(){
+  const s:any=load(); return (s.api_keys||[]).map((k:any)=>({id:k.id,name:k.name,prefix:k.prefix,created:k.created,last_used:k.last_used||null,revoked:Boolean(k.revoked)}))
+}
+export function generateApiKey(name='Client key'){
+  const key='nxr_'+randomBytes(24).toString('hex')
+  const s:any=load(); s.api_keys=s.api_keys||[]
+  const rec={id:Date.now().toString(36),name:String(name).slice(0,60),hash:hashKey(key),prefix:key.slice(0,12)+'…',created:new Date().toISOString(),last_used:null,revoked:false}
+  s.api_keys.push(rec); save(s)
+  return { id:rec.id, name:rec.name, prefix:rec.prefix, created:rec.created, key } // key sirf ek dafa
+}
+export function revokeApiKey(id:string){
+  const s:any=load(); const k=(s.api_keys||[]).find((x:any)=>x.id===id)
+  if(k){ k.revoked=true; save(s) } return Boolean(k)
+}
+export function verifyApiKey(authHeader:string|null){
+  const token=(authHeader||'').replace(/^Bearer\s+/i,'').trim()
+  if(!token) return false
+  if (process.env.NEXORA_API_KEY && token===process.env.NEXORA_API_KEY) return true
+  const s:any=load(); const k=(s.api_keys||[]).find((x:any)=>!x.revoked && x.hash===hashKey(token))
+  if(k){ k.last_used=new Date().toISOString(); save(s); bumpStat('api'); return true }
+  return false
+}
+export function apiKeyConfigured(){ const s:any=load(); return Boolean(process.env.NEXORA_API_KEY) || (s.api_keys||[]).some((k:any)=>!k.revoked) }

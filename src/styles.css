@@ -1293,3 +1293,23 @@ code {
 .office-status-glow-error {
   animation: office-status-glow-red 2.2s ease-in-out infinite;
 }
+
+/* Muse-like premium light polish (Ustad Ji 2026-12-20): smooth, soft, white.
+   Sirf polish hai — koi feature/layout remove nahi, dark themes untouched. */
+:root {
+  --theme-bg: #f6f7f9;
+  --theme-border: #e6e8ee;
+  --theme-border-subtle: #eef0f4;
+  --theme-hover: #f2f4f7;
+  --theme-shadow-1: 0 1px 2px rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.05);
+  --theme-shadow-2: 0 6px 16px rgba(16,24,40,.07), 0 2px 6px rgba(16,24,40,.04);
+}
+html { scroll-behavior: smooth; }
+button, a, input, select, textarea { transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .1s ease; }
+button:active { transform: scale(.985); }
+:focus-visible { outline: 2px solid rgba(13,148,136,.45); outline-offset: 2px; }
+::selection { background: rgba(13,148,136,.18); }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

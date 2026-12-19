@@ -1,88 +1,201 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { usePageTitle } from '@/hooks/use-page-title'
 
-// Nexora-style Connectors: yahan se koi bhi app Composio se connect karo.
-const APPS = [
-  ['instagram','Instagram','Social','Post, carousel, reel, DM, insights'],
-  ['facebook','Facebook','Social','Page posts, comments, insights'],
-  ['tiktok','TikTok','Social','Video, profile stats'],
-  ['youtube','YouTube','Social','Upload, comments, stats'],
-  ['pinterest','Pinterest','Social','Pins, boards, analytics'],
-  ['threads','Threads','Social','Posts, mentions (own Meta app)'],
-  ['twitter','X / Twitter','Social','Posts, search (own X app)'],
-  ['gmail','Gmail','Google','Read, send, reply, drafts'],
-  ['googlecalendar','Google Calendar','Google','Events, scheduling'],
-  ['googledrive','Google Drive','Google','Files, folders, sharing'],
-  ['googlesheets','Google Sheets','Google','Read/write sheets'],
-  ['whatsapp','WhatsApp Business','Messaging','Business API messaging'],
-  ['telegram','Telegram','Messaging','Bot messages'],
-  ['slack','Slack','Work','Messages, channels'],
-  ['notion','Notion','Work','Pages, databases'],
-  ['github','GitHub','Dev','Repos, issues, PRs'],
-  ['shopify','Shopify','Commerce','Store products/orders'],
-  ['wordpress','WordPress','CMS','Posts and pages'],
-  ['linkedin','LinkedIn','Social','Posts and profile'],
-  ['hubspot','HubSpot','CRM','Contacts, deals'],
-  ['airtable','Airtable','Data','Records, bases'],
-  ['discord','Discord','Messaging','Server messages'],
-  ['reddit','Reddit','Social','Posts, comments'],
-] as const
+// Connectors (Nexora style): koi bhi application one-click attach karo.
+// Full Composio catalog server se aata hai (key lagi ho to 2500+ apps),
+// warna curated popular apps preview + honest setup note.
+type App = {
+  slug: string; name: string; category: string; description: string
+  logo?: string; tools_count?: number | null; managed_auth?: boolean | null
+  curated?: boolean; connected?: boolean; connection_status?: string | null
+  write_permission?: string
+}
+const PAGE = 48
 
 export const Route = createFileRoute('/connectors')({
   ssr: false,
   component: function ConnectorsRoute() {
     usePageTitle('Connectors')
+    const [apps, setApps] = useState<Array<App>>([])
+    const [cats, setCats] = useState<Array<string>>([])
+    const [total, setTotal] = useState(0)
+    const [connectedCount, setConnectedCount] = useState(0)
+    const [setup, setSetup] = useState<string | null>(null)
+    const [loading, setLoading] = useState(true)
     const [q, setQ] = useState('')
-    const [connected, setConnected] = useState<Array<string>>([])
-    const [configured, setConfigured] = useState<boolean | null>(null)
+    const [cat, setCat] = useState('All')
+    const [onlyConnected, setOnlyConnected] = useState(false)
+    const [shown, setShown] = useState(PAGE)
+    const [busy, setBusy] = useState('')
     const [msg, setMsg] = useState('')
-    const [perms, setPerms] = useState<Record<string, any>>({})
+    const [toolsFor, setToolsFor] = useState('')
+    const [tools, setTools] = useState<Array<any>>([])
+    const sentinel = useRef<HTMLDivElement>(null)
+
     const load = async () => {
-      try { const r = await fetch('/api/nexora/status'); const d = await r.json()
-        setConnected(d.connected || []); setConfigured(Boolean(d.composio_configured)); setPerms(d.permissions || {})
-      } catch { setConfigured(false) }
+      try {
+        const r = await fetch('/api/nexora/catalog')
+        const d = await r.json()
+        setApps(d.toolkits || []); setCats(d.categories || [])
+        setTotal(d.total || 0); setConnectedCount(d.connected_count || 0)
+        setSetup(d.setup_required ? d.setup_message : null)
+      } catch { setSetup('Catalog load nahi ho saka — refresh karein.') }
+      setLoading(false)
     }
     useEffect(() => { load() }, [])
+    useEffect(() => { setShown(PAGE) }, [q, cat, onlyConnected])
+    useEffect(() => {
+      const el = sentinel.current; if (!el) return
+      const ob = new IntersectionObserver(e => { if (e[0].isIntersecting) setShown(s => s + PAGE) }, { rootMargin: '600px' })
+      ob.observe(el); return () => ob.disconnect()
+    }, [])
+
+    const filtered = useMemo(() => {
+      const needle = q.trim().toLowerCase()
+      return apps.filter(a =>
+        (cat === 'All' || a.category === cat) &&
+        (!onlyConnected || a.connected) &&
+        (!needle || a.slug.includes(needle) || a.name.toLowerCase().includes(needle) ||
+          a.category.toLowerCase().includes(needle) || a.description.toLowerCase().includes(needle)))
+    }, [apps, q, cat, onlyConnected])
+
     const connect = async (slug: string) => {
-      setMsg('Connect link ban raha hai…')
-      try { const r = await fetch('/api/nexora/status', { method: 'POST', headers: {'Content-Type':'application/json'},
+      setBusy(slug); setMsg('')
+      try {
+        const r = await fetch('/api/nexora/status', { method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'connect', toolkit: slug, callback_url: location.origin + '/connectors' }) })
         const d = await r.json()
         if (d.redirect_url) { location.href = d.redirect_url; return }
         setMsg(d.error || 'Connect nahi ho saka')
       } catch { setMsg('Connect nahi ho saka') }
+      setBusy('')
     }
     const setPerm = async (slug: string, value: string) => {
-      setPerms(p => ({ ...p, [slug]: { ...(p[slug]||{}), write: value } }))
-      await fetch('/api/nexora/status', { method: 'POST', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ action: 'permission', toolkit: slug, permission: 'write', value }) }).catch(()=>{})
+      setApps(list => list.map(a => a.slug === slug ? { ...a, write_permission: value } : a))
+      await fetch('/api/nexora/status', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'permission', toolkit: slug, permission: 'write', value }) }).catch(() => {})
     }
-    const shown = APPS.filter(a => (a[1]+a[2]).toLowerCase().includes(q.toLowerCase()))
+    const showTools = async (slug: string) => {
+      if (toolsFor === slug) { setToolsFor(''); return }
+      setToolsFor(slug); setTools([])
+      try {
+        const r = await fetch(`/api/nexora/tools?toolkit=${encodeURIComponent(slug)}`)
+        const d = await r.json(); setTools(d.tools || [])
+        if (!d.ok) setMsg(d.error || 'Tools load nahi hue')
+      } catch { setMsg('Tools load nahi hue') }
+    }
+
     return (
-      <div className="h-full overflow-y-auto p-4 md:p-6" style={{background:'#f7f9fc'}}>
-        <h1 className="text-2xl font-bold" style={{color:'#0f172a'}}>Connectors</h1>
-        <p className="mt-1 text-sm" style={{color:'#64748b'}}>Koi bhi app yahan se connect karo — supervisor usi app mein kaam karega. Internet access on hai.</p>
-        {configured === false && <div className="mt-3 rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800">Composio key abhi server env mein nahi lagi (COMPOSIO_API_KEY Render Environment mein lagani hai). Catalog dikh raha hai, Connect key ke baad chalega.</div>}
-        {msg && <div className="mt-3 rounded-xl bg-white border p-3 text-sm">{msg}</div>}
-        <input value={q} onChange={e=>setQ(e.target.value)} placeholder="App search karo…" className="mt-4 w-full max-w-md rounded-xl border bg-white px-4 py-2.5 text-sm outline-none focus:ring-2" />
-        <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-          {shown.map(([slug,name,cat,desc]) => { const on = connected.includes(slug); return (
-            <div key={slug} className="rounded-2xl bg-white border p-4 shadow-sm">
-              <div className="flex items-center gap-3">
-                <img src={`https://logos.composio.dev/api/${slug}`} alt="" className="size-10 rounded-xl" onError={e=>{(e.target as HTMLImageElement).style.display='none'}} />
-                <div><div className="font-semibold text-sm" style={{color:'#0f172a'}}>{name}</div>
-                <div className="text-xs" style={{color:'#64748b'}}>{cat}</div></div>
-                {on && <span className="ml-auto text-xs font-semibold text-teal-700 bg-teal-50 rounded-full px-2 py-1">Connected</span>}
+      <div className="h-full overflow-y-auto" style={{ background: 'var(--theme-bg)' }}>
+        <div className="mx-auto max-w-6xl px-4 py-6 md:px-6">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--theme-text)' }}>Connectors</h1>
+              <p className="mt-1 text-sm" style={{ color: 'var(--theme-muted)' }}>
+                Koi bhi application one-click attach karein — supervisor usi app mein kaam karega. Internet access on hai.
+              </p>
+            </div>
+            <div className="flex gap-2 text-center">
+              <div className="rounded-2xl bg-white px-4 py-2 shadow-sm border" style={{ borderColor: 'var(--theme-border)' }}>
+                <div className="text-lg font-bold" style={{ color: 'var(--theme-text)' }}>{total || '—'}</div>
+                <div className="text-[11px]" style={{ color: 'var(--theme-muted)' }}>Apps</div>
               </div>
-              <p className="mt-2 text-xs" style={{color:'#64748b'}}>{desc}</p>
-              <div className="mt-3 flex items-center gap-2">
-                <button onClick={()=>connect(slug)} className="rounded-xl px-3 py-2 text-xs font-semibold text-white" style={{background:'#0d9488'}}>{on?'Reconnect':'Connect'}</button>
-                <select value={perms[slug]?.write || 'ask'} onChange={e=>setPerm(slug,e.target.value)} className="rounded-xl border px-2 py-2 text-xs" title="Write permission">
-                  <option value="allow">Write: Allow</option><option value="ask">Write: Ask</option><option value="deny">Write: Deny</option>
-                </select>
+              <div className="rounded-2xl bg-white px-4 py-2 shadow-sm border" style={{ borderColor: 'var(--theme-border)' }}>
+                <div className="text-lg font-bold text-teal-700">{connectedCount}</div>
+                <div className="text-[11px]" style={{ color: 'var(--theme-muted)' }}>Connected</div>
               </div>
-            </div>) })}
+            </div>
+          </div>
+
+          {setup && <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{setup}</div>}
+          {msg && <div className="mt-4 rounded-2xl border bg-white p-3 text-sm shadow-sm" style={{ borderColor: 'var(--theme-border)', color: 'var(--theme-text)' }}>{msg}</div>}
+
+          <div className="sticky top-0 z-10 -mx-4 px-4 py-3 md:-mx-6 md:px-6" style={{ background: 'color-mix(in srgb, var(--theme-bg) 88%, transparent)', backdropFilter: 'blur(10px)' }}>
+            <input value={q} onChange={e => setQ(e.target.value)} placeholder="App search karein… (Instagram, Gmail, Shopify)"
+              className="w-full rounded-2xl border bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:ring-2 focus:ring-teal-500/40"
+              style={{ borderColor: 'var(--theme-border)', color: 'var(--theme-text)' }} />
+            <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1">
+              {['All', ...cats].map(c => (
+                <button key={c} onClick={() => setCat(c)}
+                  className="shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition"
+                  style={cat === c
+                    ? { background: '#0d9488', color: '#fff' }
+                    : { background: '#fff', color: 'var(--theme-muted)', border: '1px solid var(--theme-border)' }}>{c}</button>
+              ))}
+              <button onClick={() => setOnlyConnected(v => !v)}
+                className="shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition"
+                style={onlyConnected
+                  ? { background: '#0f172a', color: '#fff' }
+                  : { background: '#fff', color: 'var(--theme-muted)', border: '1px solid var(--theme-border)' }}>
+                Connected only
+              </button>
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {Array.from({ length: 8 }).map((_, i) => <div key={i} className="h-36 animate-pulse rounded-3xl bg-white shadow-sm" />)}
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="mt-10 text-center text-sm" style={{ color: 'var(--theme-muted)' }}>Koi app nahi mili — search badal kar dekhein.</div>
+          ) : (
+            <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {filtered.slice(0, shown).map(a => (
+                <div key={a.slug} className="flex flex-col rounded-3xl border bg-white p-4 shadow-sm transition hover:shadow-md"
+                  style={{ borderColor: a.connected ? 'rgba(13,148,136,.35)' : 'var(--theme-border)' }}>
+                  <div className="flex items-center gap-3">
+                    <span className="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-2xl bg-slate-50 text-sm font-bold text-slate-500">
+                      {a.name.slice(0, 1)}
+                      <img src={a.logo || `https://logos.composio.dev/api/${a.slug}`} alt="" loading="lazy"
+                        className="absolute inset-0 size-full object-contain p-1.5"
+                        onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-semibold" style={{ color: 'var(--theme-text)' }}>{a.name}</div>
+                      <div className="text-xs" style={{ color: 'var(--theme-muted)' }}>
+                        {a.category}{a.tools_count ? ` · ${a.tools_count} tools` : ''}
+                      </div>
+                    </div>
+                    {a.connected && <span className="ml-auto shrink-0 rounded-full bg-teal-50 px-2 py-1 text-[11px] font-semibold text-teal-700">Connected</span>}
+                  </div>
+                  <p className="mt-2 line-clamp-2 flex-1 text-xs leading-relaxed" style={{ color: 'var(--theme-muted)' }}>
+                    {a.description || 'One-click connect karein, supervisor is app ke tools use karega.'}
+                    {a.managed_auth === false ? ' (own app chahiye)' : ''}
+                  </p>
+                  {toolsFor === a.slug && (
+                    <div className="mt-2 max-h-40 overflow-y-auto rounded-2xl bg-slate-50 p-2 text-[11px]" style={{ color: 'var(--theme-muted)' }}>
+                      {tools.length === 0 ? 'Tools load ho rahe hain…' : tools.map((t: any) => (
+                        <div key={t.slug} className="py-0.5"><span className="font-medium" style={{ color: 'var(--theme-text)' }}>{t.slug}</span>{t.description ? ` — ${t.description}` : ''}</div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="mt-3 flex items-center gap-2">
+                    <button onClick={() => connect(a.slug)} disabled={busy === a.slug}
+                      className="flex-1 rounded-2xl px-3 py-2.5 text-xs font-semibold text-white transition active:scale-[.98] disabled:opacity-60"
+                      style={{ background: a.connected ? '#0f172a' : '#0d9488' }}>
+                      {busy === a.slug ? 'Connect ho raha hai…' : a.connected ? 'Reconnect' : 'Connect'}
+                    </button>
+                    <button onClick={() => showTools(a.slug)}
+                      className="rounded-2xl border px-3 py-2.5 text-xs font-medium transition hover:bg-slate-50"
+                      style={{ borderColor: 'var(--theme-border)', color: 'var(--theme-muted)' }}>Tools</button>
+                    <select value={a.write_permission || 'ask'} onChange={e => setPerm(a.slug, e.target.value)}
+                      className="rounded-2xl border bg-white px-2 py-2.5 text-xs" style={{ borderColor: 'var(--theme-border)' }} title="Write permission">
+                      <option value="allow">Write: Allow</option>
+                      <option value="ask">Write: Ask</option>
+                      <option value="deny">Write: Deny</option>
+                    </select>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div ref={sentinel} className="h-8" />
+          {!loading && filtered.length > shown && (
+            <div className="pb-6 text-center text-xs" style={{ color: 'var(--theme-muted)' }}>
+              {shown} / {filtered.length} apps — scroll karein, aur load honge
+            </div>
+          )}
         </div>
       </div>
     )

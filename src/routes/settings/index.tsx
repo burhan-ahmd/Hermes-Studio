@@ -235,6 +235,7 @@ type SettingsSectionId =
   | 'display'
   | 'notifications'
   | 'integrations'
+  | 'apikeys'
   | 'identity'
   | 'autostart'
   | 'advanced'
@@ -256,10 +257,74 @@ const SETTINGS_NAV_ITEMS: Array<SettingsNavItem> = [
   { id: 'chat', label: 'Chat' },
   { id: 'notifications', label: 'Notifications' },
   { id: 'integrations', label: 'Integrations' },
+  { id: 'apikeys', label: 'API Keys' },
   { id: 'identity', label: 'Identity' },
   { id: 'autostart', label: 'Auto-start' },
   { id: 'mcp', label: 'MCP Servers', to: '/settings/mcp' },
 ]
+
+
+// Apni API keys: one-click generate/revoke. Key hashed store hoti hai,
+// sirf generate ke waqt ek dafa dikhti hai. Env paste ki zaroorat nahi.
+function ApiKeysSection() {
+  const [keys, setKeys] = useState<Array<any>>([])
+  const [fresh, setFresh] = useState('')
+  const [busy, setBusy] = useState(false)
+  const load = async () => {
+    try { const r = await fetch('/api/nexora/api-keys'); const d = await r.json(); setKeys(d.keys || []) } catch {}
+  }
+  useEffect(() => { load() }, [])
+  const generate = async () => {
+    setBusy(true)
+    try {
+      const r = await fetch('/api/nexora/api-keys', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Client key' }) })
+      const d = await r.json(); if (d.key) setFresh(d.key); await load()
+    } catch {}
+    setBusy(false)
+  }
+  const revoke = async (id: string) => {
+    await fetch('/api/nexora/api-keys', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'revoke', id }) }).catch(() => {})
+    load()
+  }
+  const base = typeof location !== 'undefined' ? location.origin + '/v1' : '/v1'
+  return (
+    <div className="rounded-3xl border bg-white p-5 shadow-sm" style={{ borderColor: 'var(--theme-border)' }}>
+      <h2 className="text-base font-semibold" style={{ color: 'var(--theme-text)' }}>API Keys</h2>
+      <p className="mt-1 text-sm" style={{ color: 'var(--theme-muted)' }}>
+        Apni API: base URL <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">{base}</code> + ek API key.
+        Client ki website/app mein sirf ye key lagayein, model naam <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">nexora</code>.
+      </p>
+      <button onClick={generate} disabled={busy}
+        className="mt-4 rounded-2xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white transition active:scale-[.98] disabled:opacity-60">
+        {busy ? 'Ban rahi hai…' : 'Generate API Key'}
+      </button>
+      {fresh && (
+        <div className="mt-4 rounded-2xl border border-teal-200 bg-teal-50 p-3">
+          <div className="text-xs font-semibold text-teal-800">Ye key sirf ek dafa dikh rahi hai — abhi copy kar lein:</div>
+          <div className="mt-1 flex items-center gap-2">
+            <code className="min-w-0 flex-1 truncate rounded-xl bg-white px-3 py-2 text-xs">{fresh}</code>
+            <button onClick={() => navigator.clipboard?.writeText(fresh)} className="shrink-0 rounded-xl bg-teal-600 px-3 py-2 text-xs font-semibold text-white">Copy</button>
+          </div>
+        </div>
+      )}
+      <div className="mt-4 space-y-2">
+        {keys.length === 0 && <div className="text-sm" style={{ color: 'var(--theme-muted)' }}>Abhi koi key nahi bani.</div>}
+        {keys.map((k: any) => (
+          <div key={k.id} className="flex items-center gap-3 rounded-2xl border px-3 py-2.5" style={{ borderColor: 'var(--theme-border)' }}>
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm font-medium" style={{ color: 'var(--theme-text)' }}>{k.name} <span className="text-xs" style={{ color: 'var(--theme-muted)' }}>{k.prefix}</span></div>
+              <div className="text-xs" style={{ color: 'var(--theme-muted)' }}>
+                {k.revoked ? 'Revoked' : 'Active'} · bani {new Date(k.created).toLocaleDateString()}
+                {k.last_used ? ` · last use ${new Date(k.last_used).toLocaleString()}` : ''}
+              </div>
+            </div>
+            {!k.revoked && <button onClick={() => revoke(k.id)} className="shrink-0 rounded-xl border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50">Revoke</button>}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 function SettingsRoute() {
   usePageTitle('Settings')
@@ -609,6 +674,7 @@ function SettingsRoute() {
 
           {/* ── Integrations ────────────────────────────────────── */}
           {activeSection === 'integrations' && <IntegrationsSection />}
+          {activeSection === 'apikeys' && <ApiKeysSection />}
 
           {/* ── Identity ────────────────────────────────────────── */}
           {activeSection === 'identity' && <IdentityFileEditor />}
