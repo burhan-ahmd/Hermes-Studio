@@ -30,3 +30,6 @@ services:
       # Composio hands key: Render dashboard Environment only.
       - key: COMPOSIO_API_KEY
         sync: false
+      # Apni API key (khud choose karo): Render Environment only.
+      - key: NEXORA_API_KEY
+        sync: false

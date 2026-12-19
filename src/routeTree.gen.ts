@@ -34,6 +34,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as CrewsIndexRouteImport } from './routes/crews/index'
 import { Route as ChatIndexRouteImport } from './routes/chat/index'
+import { Route as V1ModelsRouteImport } from './routes/v1/models'
 import { Route as SettingsProvidersRouteImport } from './routes/settings/providers'
 import { Route as SettingsMcpRouteImport } from './routes/settings/mcp'
 import { Route as CrewsCrewIdRouteImport } from './routes/crews/$crewId'
@@ -78,6 +79,7 @@ import { Route as ApiOperationsIndexRouteImport } from './routes/api/operations/
 import { Route as ApiCrewsIndexRouteImport } from './routes/api/crews/index'
 import { Route as ApiAuditIndexRouteImport } from './routes/api/audit/index'
 import { Route as ApiAgentsIndexRouteImport } from './routes/api/agents/index'
+import { Route as V1ChatCompletionsRouteImport } from './routes/v1/chat/completions'
 import { Route as ApiTasksTaskIdRouteImport } from './routes/api/tasks/$taskId'
 import { Route as ApiSkillsUninstallRouteImport } from './routes/api/skills/uninstall'
 import { Route as ApiSkillsSettingsRouteImport } from './routes/api/skills/settings'
@@ -244,6 +246,11 @@ const CrewsIndexRoute = CrewsIndexRouteImport.update({
 const ChatIndexRoute = ChatIndexRouteImport.update({
   id: '/chat/',
   path: '/chat/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const V1ModelsRoute = V1ModelsRouteImport.update({
+  id: '/v1/models',
+  path: '/v1/models',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsProvidersRoute = SettingsProvidersRouteImport.update({
@@ -464,6 +471,11 @@ const ApiAuditIndexRoute = ApiAuditIndexRouteImport.update({
 const ApiAgentsIndexRoute = ApiAgentsIndexRouteImport.update({
   id: '/api/agents/',
   path: '/api/agents/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const V1ChatCompletionsRoute = V1ChatCompletionsRouteImport.update({
+  id: '/v1/chat/completions',
+  path: '/v1/chat/completions',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiTasksTaskIdRoute = ApiTasksTaskIdRouteImport.update({
@@ -744,6 +756,7 @@ export interface FileRoutesByFullPath {
   '/crews/$crewId': typeof CrewsCrewIdRoute
   '/settings/mcp': typeof SettingsMcpRoute
   '/settings/providers': typeof SettingsProvidersRoute
+  '/v1/models': typeof V1ModelsRoute
   '/chat/': typeof ChatIndexRoute
   '/crews/': typeof CrewsIndexRoute
   '/settings/': typeof SettingsIndexRoute
@@ -777,6 +790,7 @@ export interface FileRoutesByFullPath {
   '/api/skills/settings': typeof ApiSkillsSettingsRoute
   '/api/skills/uninstall': typeof ApiSkillsUninstallRoute
   '/api/tasks/$taskId': typeof ApiTasksTaskIdRouteWithChildren
+  '/v1/chat/completions': typeof V1ChatCompletionsRoute
   '/api/agents/': typeof ApiAgentsIndexRoute
   '/api/audit/': typeof ApiAuditIndexRoute
   '/api/crews/': typeof ApiCrewsIndexRoute
@@ -856,6 +870,7 @@ export interface FileRoutesByTo {
   '/crews/$crewId': typeof CrewsCrewIdRoute
   '/settings/mcp': typeof SettingsMcpRoute
   '/settings/providers': typeof SettingsProvidersRoute
+  '/v1/models': typeof V1ModelsRoute
   '/chat': typeof ChatIndexRoute
   '/crews': typeof CrewsIndexRoute
   '/settings': typeof SettingsIndexRoute
@@ -889,6 +904,7 @@ export interface FileRoutesByTo {
   '/api/skills/settings': typeof ApiSkillsSettingsRoute
   '/api/skills/uninstall': typeof ApiSkillsUninstallRoute
   '/api/tasks/$taskId': typeof ApiTasksTaskIdRouteWithChildren
+  '/v1/chat/completions': typeof V1ChatCompletionsRoute
   '/api/agents': typeof ApiAgentsIndexRoute
   '/api/audit': typeof ApiAuditIndexRoute
   '/api/crews': typeof ApiCrewsIndexRoute
@@ -970,6 +986,7 @@ export interface FileRoutesById {
   '/crews/$crewId': typeof CrewsCrewIdRoute
   '/settings/mcp': typeof SettingsMcpRoute
   '/settings/providers': typeof SettingsProvidersRoute
+  '/v1/models': typeof V1ModelsRoute
   '/chat/': typeof ChatIndexRoute
   '/crews/': typeof CrewsIndexRoute
   '/settings/': typeof SettingsIndexRoute
@@ -1003,6 +1020,7 @@ export interface FileRoutesById {
   '/api/skills/settings': typeof ApiSkillsSettingsRoute
   '/api/skills/uninstall': typeof ApiSkillsUninstallRoute
   '/api/tasks/$taskId': typeof ApiTasksTaskIdRouteWithChildren
+  '/v1/chat/completions': typeof V1ChatCompletionsRoute
   '/api/agents/': typeof ApiAgentsIndexRoute
   '/api/audit/': typeof ApiAuditIndexRoute
   '/api/crews/': typeof ApiCrewsIndexRoute
@@ -1085,6 +1103,7 @@ export interface FileRouteTypes {
     | '/crews/$crewId'
     | '/settings/mcp'
     | '/settings/providers'
+    | '/v1/models'
     | '/chat/'
     | '/crews/'
     | '/settings/'
@@ -1118,6 +1137,7 @@ export interface FileRouteTypes {
     | '/api/skills/settings'
     | '/api/skills/uninstall'
     | '/api/tasks/$taskId'
+    | '/v1/chat/completions'
     | '/api/agents/'
     | '/api/audit/'
     | '/api/crews/'
@@ -1197,6 +1217,7 @@ export interface FileRouteTypes {
     | '/crews/$crewId'
     | '/settings/mcp'
     | '/settings/providers'
+    | '/v1/models'
     | '/chat'
     | '/crews'
     | '/settings'
@@ -1230,6 +1251,7 @@ export interface FileRouteTypes {
     | '/api/skills/settings'
     | '/api/skills/uninstall'
     | '/api/tasks/$taskId'
+    | '/v1/chat/completions'
     | '/api/agents'
     | '/api/audit'
     | '/api/crews'
@@ -1310,6 +1332,7 @@ export interface FileRouteTypes {
     | '/crews/$crewId'
     | '/settings/mcp'
     | '/settings/providers'
+    | '/v1/models'
     | '/chat/'
     | '/crews/'
     | '/settings/'
@@ -1343,6 +1366,7 @@ export interface FileRouteTypes {
     | '/api/skills/settings'
     | '/api/skills/uninstall'
     | '/api/tasks/$taskId'
+    | '/v1/chat/completions'
     | '/api/agents/'
     | '/api/audit/'
     | '/api/crews/'
@@ -1422,6 +1446,7 @@ export interface RootRouteChildren {
   ApiWorkspaceRoute: typeof ApiWorkspaceRoute
   ChatSessionKeyRoute: typeof ChatSessionKeyRoute
   CrewsCrewIdRoute: typeof CrewsCrewIdRoute
+  V1ModelsRoute: typeof V1ModelsRoute
   ChatIndexRoute: typeof ChatIndexRoute
   CrewsIndexRoute: typeof CrewsIndexRoute
   ApiAgentsAgentIdRoute: typeof ApiAgentsAgentIdRoute
@@ -1443,6 +1468,7 @@ export interface RootRouteChildren {
   ApiProfilesReadRoute: typeof ApiProfilesReadRoute
   ApiProfilesRenameRoute: typeof ApiProfilesRenameRoute
   ApiTasksTaskIdRoute: typeof ApiTasksTaskIdRouteWithChildren
+  V1ChatCompletionsRoute: typeof V1ChatCompletionsRoute
   ApiAgentsIndexRoute: typeof ApiAgentsIndexRoute
   ApiAuditIndexRoute: typeof ApiAuditIndexRoute
   ApiCrewsIndexRoute: typeof ApiCrewsIndexRoute
@@ -1629,6 +1655,13 @@ declare module '@tanstack/react-router' {
       path: '/chat'
       fullPath: '/chat/'
       preLoaderRoute: typeof ChatIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v1/models': {
+      id: '/v1/models'
+      path: '/v1/models'
+      fullPath: '/v1/models'
+      preLoaderRoute: typeof V1ModelsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings/providers': {
@@ -1937,6 +1970,13 @@ declare module '@tanstack/react-router' {
       path: '/api/agents'
       fullPath: '/api/agents/'
       preLoaderRoute: typeof ApiAgentsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v1/chat/completions': {
+      id: '/v1/chat/completions'
+      path: '/v1/chat/completions'
+      fullPath: '/v1/chat/completions'
+      preLoaderRoute: typeof V1ChatCompletionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/tasks/$taskId': {
@@ -2430,6 +2470,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiWorkspaceRoute: ApiWorkspaceRoute,
   ChatSessionKeyRoute: ChatSessionKeyRoute,
   CrewsCrewIdRoute: CrewsCrewIdRoute,
+  V1ModelsRoute: V1ModelsRoute,
   ChatIndexRoute: ChatIndexRoute,
   CrewsIndexRoute: CrewsIndexRoute,
   ApiAgentsAgentIdRoute: ApiAgentsAgentIdRoute,
@@ -2451,6 +2492,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiProfilesReadRoute: ApiProfilesReadRoute,
   ApiProfilesRenameRoute: ApiProfilesRenameRoute,
   ApiTasksTaskIdRoute: ApiTasksTaskIdRouteWithChildren,
+  V1ChatCompletionsRoute: V1ChatCompletionsRoute,
   ApiAgentsIndexRoute: ApiAgentsIndexRoute,
   ApiAuditIndexRoute: ApiAuditIndexRoute,
   ApiCrewsIndexRoute: ApiCrewsIndexRoute,
