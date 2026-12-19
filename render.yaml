@@ -18,7 +18,7 @@ services:
       - key: HERMES_API_URL
         value: https://api.groq.com/openai
       - key: HERMES_DEFAULT_MODEL
-        value: openai/gpt-oss-120b
+        value: openai/gpt-oss-20b
       # Set in Render dashboard Environment only. Never commit values.
       - key: HERMES_PASSWORD
         sync: false
