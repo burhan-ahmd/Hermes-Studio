@@ -10,6 +10,7 @@ import {
   readPendingMessage,
 } from '../pending-send'
 import { useChatSettingsStore } from '../../../hooks/use-chat-settings'
+import { CHAT_CLEARED_EVENT, filterAfterClear, getClearedAt } from '../clear-chat'
 import type { PendingSendPayload } from '../pending-send'
 import type { QueryClient } from '@tanstack/react-query'
 import type { ChatMessage, HistoryResponse } from '../types'
@@ -51,7 +52,7 @@ function readPortableHistory(): HistoryResponse {
     const messages = Array.isArray(parsed?.messages) ? parsed.messages : []
     return {
       sessionKey: 'main',
-      messages: messages.slice(-PORTABLE_HISTORY_LIMIT),
+      messages: filterAfterClear(messages).slice(-PORTABLE_HISTORY_LIMIT),
     }
   } catch {
     return { sessionKey: 'main', messages: [] }
@@ -278,12 +279,6 @@ export function useChatHistory({
     : sessionKeyForHistory
   const portableHistory = useMemo(() => {
     if (!portableMode) return undefined
-    if (isNewChat) {
-      // New Chat: purani visible chat saaf, fresh khaali chat khule.
-      // Supervisor memory server par mehfooz rehti hai.
-      try { window.localStorage.removeItem(PORTABLE_HISTORY_STORAGE_KEY) } catch {}
-      return { sessionKey: 'main', messages: [] }
-    }
     return readPortableHistory()
   }, [portableMode, isNewChat])
   const historyKey = chatQueryKeys.history(
@@ -295,7 +290,7 @@ export function useChatHistory({
     queryKey: historyKey,
     queryFn: async function fetchHistoryForSession() {
       if (portableMode) {
-        return isNewChat ? { sessionKey: 'main', messages: [] } : readPortableHistory()
+        return readPortableHistory()
       }
 
       const cached = queryClient.getQueryData(historyKey)
@@ -356,14 +351,21 @@ export function useChatHistory({
     )
   }, [activeFriendlyId, sessionKeyForHistory])
 
+  const [clearedAt, setClearedAt] = useState(() => getClearedAt())
+  useEffect(() => {
+    const onCleared = () => setClearedAt(getClearedAt())
+    window.addEventListener(CHAT_CLEARED_EVENT, onCleared)
+    return () => window.removeEventListener(CHAT_CLEARED_EVENT, onCleared)
+  }, [])
   const rawHistoryMessages = useMemo(() => {
-    // New Chat (portable): query cache purani 'main' chat rakhta hai —
-    // fresh khaali chat dikhao, memory server par mehfooz.
-    if (portableMode && isNewChat) return []
-    return Array.isArray(historyQuery.data?.messages)
+    if (portableMode && isNewChat && !clearedAt) return []
+    const msgs = Array.isArray(historyQuery.data?.messages)
       ? historyQuery.data.messages
       : []
-  }, [historyQuery.data?.messages, portableMode, isNewChat])
+    // Clear/New Chat ke baad purani (first user samet) kabhi wapas nahi.
+    return portableMode ? filterAfterClear(msgs) : msgs
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [historyQuery.data?.messages, portableMode, isNewChat, clearedAt])
 
   useEffect(() => {
     if (!sessionKeyForHistory || sessionKeyForHistory === 'new') return
@@ -403,7 +405,10 @@ export function useChatHistory({
   const stableHistorySignatureRef = useRef('')
   const stableHistoryMessagesRef = useRef<Array<ChatMessage>>([])
   const historyMessages = useMemo(() => {
-    const messages = persistedPending
+    const pendingAlive =
+      persistedPending &&
+      getMessageTimestamp(persistedPending.optimisticMessage) > getClearedAt()
+    const messages = pendingAlive
       ? mergeOptimisticHistoryMessages(rawHistoryMessages, [
           persistedPending.optimisticMessage,
         ])

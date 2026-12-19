@@ -307,13 +307,12 @@ function ChatHeaderComponent({
                 type="button"
                 aria-label={clearConfirm ? 'Confirm clear chat' : 'Clear chat'}
                 onClick={() => {
-                  if (clearConfirm) { onClear(); setClearConfirm(false) }
-                  else { setClearConfirm(true); setTimeout(() => setClearConfirm(false), 3000) }
+                  onClear(); setClearConfirm(false)
                 }}
                 className="flex h-9 items-center gap-1 rounded-full border border-[var(--theme-border)] px-3 text-xs font-semibold active:scale-[.97] transition-transform"
                 style={{ color: clearConfirm ? '#dc2626' : 'var(--theme-muted)', background: 'var(--theme-card)' }}
               >
-                {clearConfirm ? '⚠️ Confirm?' : '🗑️ Clear'}
+                '🗑️ Clear'
               </button>
             )}
             <InspectorToggleButton />
@@ -569,13 +568,7 @@ function ChatHeaderComponent({
             <TooltipRoot>
               <TooltipTrigger
                 onClick={() => {
-                  if (clearConfirm) {
-                    onClear()
-                    setClearConfirm(false)
-                  } else {
-                    setClearConfirm(true)
-                    setTimeout(() => setClearConfirm(false), 3000)
-                  }
+                  onClear(); setClearConfirm(false)
                 }}
                 render={
                   <Button
@@ -586,17 +579,17 @@ function ChatHeaderComponent({
                       clearConfirm ? 'text-red-500' : 'text-[var(--theme-muted)]',
                     )}
                     aria-label={
-                      clearConfirm ? 'Confirm clear' : 'Clear session'
+                      'Clear session'
                     }
                   >
                     <span className="flex items-center gap-1 text-xs font-semibold">
-                      {clearConfirm ? '⚠️ Confirm?' : '🗑️ Clear'}
+                      '🗑️ Clear'
                     </span>
                   </Button>
                 }
               />
               <TooltipContent side="bottom">
-                {clearConfirm ? 'Click again to confirm' : 'Clear session'}
+                {'Clear session'}
               </TooltipContent>
             </TooltipRoot>
           </TooltipProvider>

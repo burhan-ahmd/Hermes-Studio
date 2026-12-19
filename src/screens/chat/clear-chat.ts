@@ -1,0 +1,49 @@
+// Single source of truth for Clear / New Chat (portable mode).
+// Ek click = user + agent + first message sab saaf, koi refresh nahi.
+// clearedAt epoch har source (localStorage, query cache, realtime buffer,
+// persisted pending, server history) par filter lagata hai taake purani
+// message kahin se wapas na aaye. Supervisor memory server par mehfooz.
+import { getMessageTimestamp } from './utils'
+import type { ChatMessage } from './types'
+
+export const CLEARED_AT_KEY = 'nexora_chat_cleared_at'
+export const CHAT_CLEARED_EVENT = 'nexora:chat-cleared'
+
+export function getClearedAt(): number {
+  try {
+    return Number(window.localStorage.getItem(CLEARED_AT_KEY) || 0) || 0
+  } catch {
+    return 0
+  }
+}
+
+export function markChatCleared(): number {
+  const now = Date.now()
+  try {
+    window.localStorage.setItem(CLEARED_AT_KEY, String(now))
+    window.localStorage.removeItem('hermes_portable_chat_main')
+    const doomed: Array<string> = []
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i)
+      if (key?.startsWith('hermes_pending_msg_')) doomed.push(key)
+    }
+    doomed.forEach((key) => window.localStorage.removeItem(key))
+    window.dispatchEvent(new CustomEvent(CHAT_CLEARED_EVENT, { detail: now }))
+  } catch {}
+  return now
+}
+
+export function isAfterClear(message: ChatMessage, clearedAt = getClearedAt()): boolean {
+  if (!clearedAt) return true
+  if ((message as any).__streamingStatus === 'streaming') return true
+  const ts = getMessageTimestamp(message)
+  // Timestamp na ho to purani message samjho — clear ke baad ki har asal
+  // message (optimistic/server) timestamp rakhti hai.
+  return ts > clearedAt
+}
+
+export function filterAfterClear(messages: Array<ChatMessage>): Array<ChatMessage> {
+  const clearedAt = getClearedAt()
+  if (!clearedAt) return messages
+  return messages.filter((m) => isAfterClear(m, clearedAt))
+}

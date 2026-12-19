@@ -25,6 +25,7 @@ import {
   updateHistoryMessageByClientIdEverywhere,
   updateSessionLastMessage,
 } from './chat-queries'
+import { markChatCleared } from './clear-chat'
 import { ChatHeader } from './components/chat-header'
 import { ChatMessageList } from './components/chat-message-list'
 import { ChatEmptyState } from './components/chat-empty-state'
@@ -631,6 +632,31 @@ export function ChatScreen({
       setIsCompacting(false)
     }, []),
   })
+
+  // EK click Clear/New Chat: user + agent + first message sab saaf,
+  // koi refresh/reload nahi, memory server par mehfooz.
+  const handleClearChat = useCallback(() => {
+    markChatCleared()
+    queryClient.setQueriesData({ queryKey: ['chat', 'history'] }, (old: any) =>
+      old ? { ...old, messages: [] } : { sessionKey: 'main', messages: [] })
+    const store = useChatStore.getState()
+    store.clearSession('main')
+    store.clearRealtimeBuffer('main')
+    if (activeFriendlyId) store.clearSession(activeFriendlyId)
+    clearCompletedStreaming()
+    setWaitingForResponse(false)
+    setPendingGeneration(false)
+    setSending(false)
+    setError(null)
+    void fetch('/api/history', { method: 'DELETE' }).catch(() => {})
+  }, [activeFriendlyId, clearCompletedStreaming, queryClient])
+  // Dashboard/sidebar se /chat/new par aao to bhi fresh khaali chat.
+  const newChatClearedRef = useRef(false)
+  useEffect(() => {
+    if (!isNewChat || !isPortableMode || newChatClearedRef.current) return
+    newChatClearedRef.current = true
+    handleClearChat()
+  }, [isNewChat, isPortableMode, handleClearChat])
 
   // Keep activity stream open persistently — opens on mount so it's ready
   // before the first tool call fires (avoids connection latency gap).
@@ -2068,7 +2094,8 @@ export function ChatScreen({
       if (!trimmedCommand.startsWith('/')) return false
 
       if (trimmedCommand === '/new') {
-        navigate({ to: '/chat' })
+        handleClearChat()
+        navigate({ to: '/chat/$sessionKey', params: { sessionKey: 'new' } })
         return true
       }
 
@@ -2078,7 +2105,8 @@ export function ChatScreen({
           resolvedSessionKey ||
           activeSessionKey ||
           activeFriendlyId
-        clearHistoryMessages(queryClient, activeFriendlyId, sessionKey)
+        void sessionKey
+        handleClearChat()
         toast('Chat cleared', { type: 'success' })
         return true
       }
@@ -2481,13 +2509,7 @@ export function ChatScreen({
               isFocusMode={isFocusMode}
               onToggleFocusMode={handleToggleFocusMode}
               onUndo={undefined}
-              onClear={() => {
-                try { localStorage.removeItem('hermes_portable_chat_main') } catch {}
-                queryClient.setQueriesData({ queryKey: ['chat', 'history'] }, (old: any) =>
-                  old ? { ...old, messages: [] } : old)
-                void fetch('/api/history', { method: 'DELETE' }).catch(() => {})
-                  .finally(() => window.location.reload())
-              }}
+              onClear={handleClearChat}
             />
           )}
 
@@ -2611,6 +2633,7 @@ export function ChatScreen({
           }}
           onNewChat={() => {
             setSessionsOpen(false)
+            handleClearChat()
             void navigate({
               to: '/chat/$sessionKey',
               params: { sessionKey: 'new' },

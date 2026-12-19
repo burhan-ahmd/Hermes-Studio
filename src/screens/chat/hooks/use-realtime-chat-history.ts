@@ -5,6 +5,7 @@ import { useChatStore } from '../../../stores/chat-store'
 import { appendHistoryMessage, chatQueryKeys } from '../chat-queries'
 import { toast } from '../../../components/ui/toast'
 import { textFromMessage } from '../utils'
+import { filterAfterClear, getClearedAt } from '../clear-chat'
 import type { ChatMessage } from '../types'
 import type { StreamingState } from '../../../stores/chat-store'
 
@@ -71,7 +72,7 @@ function attachmentSignature(message: ChatMessage): string {
 function persistPortableHistory(messages: Array<ChatMessage>) {
   if (typeof window === 'undefined') return
 
-  const persistedMessages = messages
+  const persistedMessages = filterAfterClear(messages)
     .filter((message) => message.__streamingStatus !== 'streaming')
     .slice(-PORTABLE_HISTORY_LIMIT)
 
@@ -426,14 +427,18 @@ export function useRealtimeChatHistory({
   // Merge history with real-time messages
   // Re-merge when realtime events arrive (lastEventAt changes)
   const mergedMessages = useMemo(() => {
-    if (effectiveSessionKey === 'new') return historyMessages
-    return mergeHistoryMessages(effectiveSessionKey, historyMessages)
+    if (effectiveSessionKey === 'new') return filterAfterClear(historyMessages)
+    const merged = mergeHistoryMessages(effectiveSessionKey, historyMessages)
+    return portableMode ? filterAfterClear(merged) : merged
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [effectiveSessionKey, historyMessages, mergeHistoryMessages, lastEventAt])
 
   useEffect(() => {
     if (!portableMode) return
-    if (mergedMessages.length === 0) return
+    if (mergedMessages.length === 0) {
+      if (getClearedAt()) { try { window.localStorage.removeItem(PORTABLE_HISTORY_STORAGE_KEY) } catch {} }
+      return
+    }
     persistPortableHistory(mergedMessages)
   }, [mergedMessages, portableMode])
 
