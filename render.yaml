@@ -17,6 +17,8 @@ services:
       # Groq OpenAI-compatible portable backend. Code appends /v1/...
       - key: HERMES_API_URL
         value: https://api.groq.com/openai
+      - key: HERMES_EXTERNAL_PROVIDER
+        value: "1"
       - key: HERMES_DEFAULT_MODEL
         value: openai/gpt-oss-20b
       # Set in Render dashboard Environment only. Never commit values.

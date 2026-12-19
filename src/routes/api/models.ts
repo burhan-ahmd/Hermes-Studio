@@ -110,7 +110,11 @@ function normalizeHermesModel(entry: unknown): ModelEntry | null {
 }
 
 async function fetchHermesModels(): Promise<Array<ModelEntry>> {
-  const response = await fetch(`${HERMES_API_URL}/v1/models`)
+  const response = await fetch(`${HERMES_API_URL.replace(/\/+$/, '').replace(/\/v1$/, '')}/v1/models`, {
+    headers: process.env.HERMES_API_TOKEN
+      ? { Authorization: `Bearer ${process.env.HERMES_API_TOKEN}` }
+      : {},
+  })
   if (!response.ok)
     throw new Error(`Hermes models request failed (${response.status})`)
   const payload = asRecord(await response.json())

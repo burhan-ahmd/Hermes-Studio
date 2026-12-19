@@ -8,7 +8,21 @@
  *   - Enhanced: Hermes-native extras (sessions, skills, memory, config, jobs)
  */
 
-export let HERMES_API = process.env.HERMES_API_URL || 'http://127.0.0.1:8642'
+function normalizeApiUrl(raw: string): string {
+  // Accept base URLs with or without trailing /v1 (e.g. Groq .../openai/v1);
+  // all call sites append /v1/... themselves.
+  return raw.trim().replace(/\/+$/, '').replace(/\/v1$/, '')
+}
+export let HERMES_API = normalizeApiUrl(
+  process.env.HERMES_API_URL || 'http://127.0.0.1:8642',
+)
+/** True when backend is a hosted OpenAI-compatible provider (Groq etc.),
+ *  not a local Hermes gateway: no /health, no sessions API, and
+ *  GET /v1/chat/completions may 404 even though POST works. */
+export const IS_EXTERNAL_PROVIDER =
+  process.env.HERMES_EXTERNAL_PROVIDER === '1' ||
+  (Boolean(process.env.HERMES_API_URL) &&
+    !/127\.0\.0\.1|localhost/.test(HERMES_API))
 
 export const HERMES_UPGRADE_INSTRUCTIONS =
   'Update Hermes: cd hermes-agent && git pull && pip install -e . && hermes --gateway'
@@ -220,12 +234,16 @@ export async function probeGateway(options?: {
       probe('/api/jobs'),
     ])
 
+    // Hosted OpenAI-compatible providers (Groq): /health does not exist and
+    // GET /v1/chat/completions 404s, but an authenticated /v1/models success
+    // proves the provider + token work and POST chat is available.
+    const providerReady = IS_EXTERNAL_PROVIDER && models
     capabilities = {
       // Core
-      health,
-      chatCompletions,
+      health: health || providerReady,
+      chatCompletions: chatCompletions || providerReady,
       models,
-      streaming: chatCompletions, // If chat completions exists, streaming is supported
+      streaming: chatCompletions || providerReady,
       probed: true,
       // Enhanced
       sessions,
