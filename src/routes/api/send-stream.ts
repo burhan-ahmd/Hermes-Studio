@@ -148,13 +148,21 @@ function buildMultimodalContent(
     }
   }
 
+  const textFiles: Array<string> = []
+  if (attachments) for (const att of attachments) {
+    const mime = String(att.contentType || att.mimeType || '')
+    if (mime.startsWith('image/')) continue
+    const b64 = String(att.base64 || att.content || '')
+    if (!b64) continue
+    try { const txt = Buffer.from(b64, 'base64').toString('utf8'); if (txt && !txt.includes('\u0000')) textFiles.push(`\n\n[Attached file: ${att.name || 'file'}]\n${txt.slice(0, 12000)}`) } catch {}
+  }
   if (imageParts.length === 0) {
-    return getChatMessage(message, attachments)
+    return getChatMessage(message, attachments) + textFiles.join('')
   }
 
   const parts: Array<OpenAICompatContentPart> = []
   const text = message.trim() || 'Please review the attached content.'
-  parts.push({ type: 'text', text })
+  parts.push({ type: 'text', text: text + textFiles.join('') })
   parts.push(...imageParts)
   return parts
 }

@@ -289,11 +289,10 @@ export function ProfilesScreen() {
             <h1 className="text-lg font-semibold text-primary-900">Profiles</h1>
           </div>
           <p className="mt-1 text-sm text-[var(--theme-muted)]">
-            Browse and manage Nexora profiles stored under{' '}
-            <span className="font-mono">~/.hermes/profiles</span>.
+            Apna profile banao — naam sidebar mein foran nazar aayega, refresh par bhi mehfooz.
           </p>
         </div>
-        <Button onClick={() => setCreateOpen(true)} className="gap-2">
+        <Button onClick={() => setCreateOpen(true)} className="gap-2 rounded-full text-white" style={{ background: 'linear-gradient(135deg,#6d28d9,#2563eb)', color: '#fff' }}>
           <HugeiconsIcon icon={Add01Icon} size={16} strokeWidth={1.8} />
           Create profile
         </Button>

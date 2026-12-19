@@ -10,6 +10,8 @@ import {
   getCapabilities,
 } from '../../server/gateway-capabilities'
 import { createCapabilityUnavailablePayload } from '@/lib/feature-gates'
+import { nexoraStore, addSchedule } from '../../server/nexora-brain'
+const portableJobs=()=>nexoraStore().schedules.map((x:any)=>({id:x.id,name:x.text.slice(0,60),prompt:x.text,schedule:{},schedule_display:x.text,enabled:x.active!==false,state:x.active===false?'paused':'scheduled',created_at:x.created,run_count:0}))
 
 export const Route = createFileRoute('/api/hermes-jobs')({
   server: {
@@ -23,11 +25,7 @@ export const Route = createFileRoute('/api/hermes-jobs')({
         await ensureGatewayProbed()
         if (!getCapabilities().jobs) {
           return new Response(
-            JSON.stringify({
-              ...createCapabilityUnavailablePayload('jobs'),
-              items: [],
-              jobs: [],
-            }),
+            JSON.stringify({ ok: true, portable: true, items: portableJobs(), jobs: portableJobs() }),
             { status: 200, headers: { 'Content-Type': 'application/json' } },
           )
         }
@@ -48,14 +46,9 @@ export const Route = createFileRoute('/api/hermes-jobs')({
         }
         await ensureGatewayProbed()
         if (!getCapabilities().jobs) {
-          return new Response(
-            JSON.stringify({
-              ...createCapabilityUnavailablePayload('jobs', {
-                error: `Gateway does not support /api/jobs. ${HERMES_UPGRADE_INSTRUCTIONS}`,
-              }),
-            }),
-            { status: 503, headers: { 'Content-Type': 'application/json' } },
-          )
+          const b:any = await request.json().catch(() => ({}))
+          const sch = addSchedule(String(b.prompt || b.name || 'Schedule'))
+          return new Response(JSON.stringify({ ok: true, portable: true, job: portableJobs().find((j:any)=>j.id===sch.id) }), { status: 200, headers: { 'Content-Type': 'application/json' } })
         }
         const body = await request.text()
         const res = await fetch(`${HERMES_API}/api/jobs`, {

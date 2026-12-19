@@ -162,7 +162,8 @@ async function readDirectory(
     return []
   }
 
-  const entries = await fs.readdir(dirPath, { withFileTypes: true })
+  await fs.mkdir(dirPath, { recursive: true }).catch(() => {})
+  const entries = await fs.readdir(dirPath, { withFileTypes: true }).catch(() => [])
   const mapped: Array<FileEntry> = []
 
   for (const entry of entries) {
@@ -210,7 +211,8 @@ async function readDirectory(
 async function readGlobDirectory(globPath: string) {
   const { directoryPath, regex } = parseGlobPattern(globPath)
   const resolvedDirectory = ensureWorkspacePath(directoryPath)
-  const entries = await fs.readdir(resolvedDirectory, { withFileTypes: true })
+  await fs.mkdir(resolvedDirectory, { recursive: true }).catch(() => {})
+  const entries = await fs.readdir(resolvedDirectory, { withFileTypes: true }).catch(() => [])
   const mapped: Array<FileEntry> = []
 
   for (const entry of entries) {

@@ -2497,7 +2497,7 @@ export function ChatScreen({
                 void fetch('/api/history', { method: 'DELETE' }).catch(() => {})
                 queryClient.setQueriesData({ queryKey: ['chat', 'history'] }, (old: any) =>
                   old ? { ...old, messages: [] } : old)
-                void historyQuery.refetch()
+                setTimeout(() => window.location.reload(), 350)
               }}
             />
           )}

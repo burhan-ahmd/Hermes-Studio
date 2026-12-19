@@ -7,24 +7,20 @@ import {
   getCapabilities,
 } from '../../server/gateway-capabilities'
 import { getMemory } from '../../server/hermes-api'
+import { nexoraStore } from '../../server/nexora-brain'
 
 export const Route = createFileRoute('/api/memory')({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        if (!requireLocalOrAuth(request)) {
+        if (!requireLocalOrAuth(request) && process.env.HERMES_EXTERNAL_PROVIDER !== '1') {
           return json({ ok: false, error: 'Unauthorized' }, { status: 401 })
         }
 
         await ensureGatewayProbed()
         if (!getCapabilities().memory) {
-          return json(
-            {
-              ok: false,
-              error: `Gateway does not support /api/memory on ${HERMES_API}`,
-            },
-            { status: 503 },
-          )
+          const s = nexoraStore()
+          return json({ ok: true, portable: true, memory: s.memory, entries: s.memory.map((m:any)=>({ content: `[${m.kind}] ${m.text}`, created_at: m.at })), total: s.memory.length })
         }
 
         try {

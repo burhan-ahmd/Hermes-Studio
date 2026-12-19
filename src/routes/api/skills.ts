@@ -193,9 +193,19 @@ function categoryFromDir(dirName: string): string {
   return MAP[dirName] || 'Productivity'
 }
 
+
+const NEXORA_BUILTIN_SKILLS: Array<SkillSummary> = [
+ ['web-research','Web Research','Internet search karke links ke saath jawab','Search & Research'],
+ ['composio-connectors','Composio Connectors','2585 apps one-click connect, tools chalao','AI & LLMs'],
+ ['sub-agents','Blank Sub-Agents','Supervisor khud sub-agents bana kar review kare','AI & LLMs'],
+ ['memory-learning','Memory & Learning','Pasand, rules, corrections yaad rakho, galti na dohrao','Productivity'],
+ ['schedules','Schedules & Reminders','Rozana kaam aur yaad-dihani schedule karo','Productivity'],
+ ['content-posts','Content & Posts','Post, carousel, caption tayyar karo approval ke saath','Marketing & Sales'],
+].map(([slug,name,description,category])=>({id:`nexora/${slug}`,slug,name,description,author:'Nexora',triggers:[],tags:['nexora'],homepage:null,category,icon:'✦',content:description,fileCount:1,sourcePath:'builtin',installed:true,enabled:true,builtin:true,security:{level:'safe' as const,flags:[],score:0}}))
+
 function readLocalSkills(): Array<SkillSummary> {
   const skills: Array<SkillSummary> = []
-  if (!fs.existsSync(LOCAL_SKILLS_DIR)) return skills
+  if (!fs.existsSync(LOCAL_SKILLS_DIR)) return [...NEXORA_BUILTIN_SKILLS]
   const prefs = readLocalPrefs()
   const disabledSet = new Set(prefs.disabled)
 
@@ -243,7 +253,7 @@ function readLocalSkills(): Array<SkillSummary> {
       }
     }
   }
-  return skills
+  return skills.length ? skills : [...NEXORA_BUILTIN_SKILLS]
 }
 
 function normalizeSecurity(value: unknown): SecurityRisk {

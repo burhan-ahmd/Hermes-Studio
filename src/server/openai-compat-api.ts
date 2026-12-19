@@ -76,8 +76,10 @@ export async function buildRequestBody(
   messages: Array<OpenAICompatMessage>,
   options: OpenAIChatOptions,
 ): Promise<OpenAIChatRequest> {
-  const model =
-    options.model && options.model !== 'default'
+  const hasImage = messages.some((m) => Array.isArray(m.content) && m.content.some((c: any) => c?.type === 'image_url'))
+  const model = hasImage
+    ? (process.env.NEXORA_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct')
+    : options.model && options.model !== 'default'
       ? options.model
       : await getDefaultModel()
   return {

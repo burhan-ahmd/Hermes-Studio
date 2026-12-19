@@ -232,11 +232,13 @@ export async function composioFullCatalog(){
   if (out.length) catalogCache = { ts: Date.now(), items: out }
   return out
 }
+let _catalogCache:{at:number,data:any}|null=null
+async function composioFullCatalogCached(){ if(_catalogCache && Date.now()-_catalogCache.at<600000) return _catalogCache.data; const d=await composioFullCatalog(); _catalogCache={at:Date.now(),data:d}; return d }
 export async function composioCatalog(search=''){
   let accounts:Array<any> = [], live:Array<any> = [], liveError:any = null
   if (composioConfigured()){
     try { accounts = await composioAccounts() } catch(e:any){ liveError = e.message }
-    try { live = await composioFullCatalog() } catch(e:any){ liveError = liveError || e.message }
+    try { live = await composioFullCatalogCached() } catch(e:any){ liveError = liveError || e.message }
   }
   const rank:Record<string,number> = { ACTIVE:3, INITIATED:2, PENDING:2 }
   const bySlug:Record<string,any> = {}

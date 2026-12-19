@@ -84,13 +84,10 @@ async function detectWorkspace(savedPath?: string): Promise<{
     }
   }
 
-  // Nothing found
-  return {
-    path: '',
-    folderName: '',
-    source: 'none',
-    isValid: false,
-  }
+  // Auto-create Nexora workspace (portable/Render)
+  const autoPath = path.join(process.cwd(), '.runtime', 'workspace')
+  try { await fs.mkdir(autoPath, { recursive: true }); return { path: autoPath, folderName: 'workspace', source: 'nexora', isValid: true } } catch {}
+  return { path: '', folderName: '', source: 'none', isValid: false }
 }
 
 export const Route = createFileRoute('/api/workspace')({
