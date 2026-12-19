@@ -37,7 +37,6 @@ import { useMobileKeyboard } from '@/hooks/use-mobile-keyboard'
 import { ErrorBoundary } from '@/components/error-boundary'
 import { SystemMetricsFooter } from '@/components/system-metrics-footer'
 import { CommandPalette } from '@/components/command-palette'
-import { AgentStatusStrip } from '@/components/agent-status-strip'
 import { useSettings } from '@/hooks/use-settings'
 // ActivityTicker moved to dashboard-only (too noisy for global header)
 
@@ -272,7 +271,6 @@ export function WorkspaceShell() {
         className="relative overflow-hidden theme-bg theme-text flex flex-col"
         style={shellStyle}
       >
-        <AgentStatusStrip />
         <HermesReconnectBanner enabled={authState.checked} />
         {/* Electron: native-style title bar (absolute over the padding) */}
         {isElectron && (

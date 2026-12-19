@@ -276,10 +276,16 @@ export function useChatHistory({
   const effectiveSessionKeyForHistory = portableMode
     ? 'main'
     : sessionKeyForHistory
-  const portableHistory = useMemo(
-    () => (portableMode ? readPortableHistory() : undefined),
-    [portableMode],
-  )
+  const portableHistory = useMemo(() => {
+    if (!portableMode) return undefined
+    if (isNewChat) {
+      // New Chat: purani visible chat saaf, fresh khaali chat khule.
+      // Supervisor memory server par mehfooz rehti hai.
+      try { window.localStorage.removeItem(PORTABLE_HISTORY_STORAGE_KEY) } catch {}
+      return { sessionKey: 'main', messages: [] }
+    }
+    return readPortableHistory()
+  }, [portableMode, isNewChat])
   const historyKey = chatQueryKeys.history(
     effectiveFriendlyId,
     effectiveSessionKeyForHistory,
@@ -289,7 +295,7 @@ export function useChatHistory({
     queryKey: historyKey,
     queryFn: async function fetchHistoryForSession() {
       if (portableMode) {
-        return readPortableHistory()
+        return isNewChat ? { sessionKey: 'main', messages: [] } : readPortableHistory()
       }
 
       const cached = queryClient.getQueryData(historyKey)

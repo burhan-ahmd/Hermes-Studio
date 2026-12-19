@@ -8,6 +8,7 @@ import {
   toChatMessage,
 } from '../../server/hermes-api'
 import {
+  clearLocalMessages,
   getLocalMessages,
   listLocalSessions,
   toLocalChatMessage,
@@ -18,6 +19,14 @@ import { isAuthenticated } from '@/server/auth-middleware'
 export const Route = createFileRoute('/api/history')({
   server: {
     handlers: {
+      DELETE: async ({ request }) => {
+        if (!isAuthenticated(request)) {
+          return json({ ok: false, error: 'Unauthorized' }, { status: 401 })
+        }
+        // Visible chat saaf karo; supervisor memory (nexora store) mehfooz.
+        for (const sess of listLocalSessions()) clearLocalMessages(sess.id)
+        return json({ ok: true, cleared: true })
+      },
       GET: async ({ request }) => {
         if (!isAuthenticated(request)) {
           return json({ ok: false, error: 'Unauthorized' }, { status: 401 })

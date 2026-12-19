@@ -1193,7 +1193,7 @@ code {
 /* …but keep white text on filled accent/dark buttons */
 [data-theme='hermes-os'] :where(.bg-accent-500, .bg-accent-600, .bg-primary-800, .bg-primary-900,
   .bg-primary-950, .bg-teal-500, .bg-teal-600, .bg-indigo-500, .bg-indigo-600,
-  .bg-emerald-500, .bg-emerald-600, .bg-red-500, .bg-red-600) :where(.text-white, .text-white\/70, .text-white\/80),
+  .bg-emerald-500, .bg-emerald-600, .bg-red-500, .bg-red-600, .bg-slate-900, .bg-slate-800) :where(.text-white, .text-white\/70, .text-white\/80),
 [data-theme='hermes-os'] :where(.bg-accent-500, .bg-accent-600, .bg-primary-800, .bg-primary-900,
   .bg-primary-950, .bg-teal-500, .bg-teal-600, .bg-indigo-500, .bg-indigo-600).text-white {
   color: #ffffff !important;

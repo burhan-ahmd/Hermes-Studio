@@ -565,18 +565,18 @@ function ChatHeaderComponent({
                 }}
                 render={
                   <Button
-                    size="icon-sm"
+                    size="sm"
                     variant="ghost"
                     className={cn(
-                      'hover:bg-[var(--theme-hover)] dark:hover:bg-primary-800',
+                      'rounded-full border border-[var(--theme-border)] px-2.5 hover:bg-[var(--theme-hover)] dark:hover:bg-primary-800',
                       clearConfirm ? 'text-red-500' : 'text-[var(--theme-muted)]',
                     )}
                     aria-label={
                       clearConfirm ? 'Confirm clear' : 'Clear session'
                     }
                   >
-                    <span className="text-sm">
-                      {clearConfirm ? '⚠️' : '🗑️'}
+                    <span className="flex items-center gap-1 text-xs font-semibold">
+                      {clearConfirm ? '⚠️ Confirm?' : '🗑️ Clear'}
                     </span>
                   </Button>
                 }

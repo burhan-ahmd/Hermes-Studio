@@ -2486,7 +2486,13 @@ export function ChatScreen({
               isFocusMode={isFocusMode}
               onToggleFocusMode={handleToggleFocusMode}
               onUndo={undefined}
-              onClear={undefined}
+              onClear={() => {
+                try { localStorage.removeItem('hermes_portable_chat_main') } catch {}
+                void fetch('/api/history', { method: 'DELETE' }).catch(() => {})
+                queryClient.setQueriesData({ queryKey: ['chat', 'history'] }, (old: any) =>
+                  old ? { ...old, messages: [] } : old)
+                void historyQuery.refetch()
+              }}
             />
           )}
 

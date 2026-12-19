@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { MobilePageHeader } from '@/components/mobile-page-header'
 
 // Connectors (Nexora style): koi bhi application one-click attach karo.
 // Full Composio catalog server se aata hai (key lagi ho to 2500+ apps),
@@ -87,7 +88,9 @@ export const Route = createFileRoute('/connectors')({
     }
 
     return (
-      <div className="h-full overflow-y-auto" style={{ background: 'var(--theme-bg)' }}>
+      <div className="flex h-full flex-col" style={{ background: 'var(--theme-bg)' }}>
+        <MobilePageHeader title="Connectors" className="sticky top-0 z-20 bg-white" />
+        <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-6xl px-4 py-6 md:px-6">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -172,8 +175,7 @@ export const Route = createFileRoute('/connectors')({
                   )}
                   <div className="mt-3 flex items-center gap-2">
                     <button onClick={() => connect(a.slug)} disabled={busy === a.slug}
-                      className="flex-1 rounded-2xl px-3 py-2.5 text-xs font-semibold text-white transition active:scale-[.98] disabled:opacity-60"
-                      style={{ background: a.connected ? '#0f172a' : '#0d9488' }}>
+                      className={`flex-1 rounded-2xl px-3 py-2.5 text-xs font-semibold text-white transition active:scale-[.98] disabled:opacity-60 ${a.connected ? 'bg-slate-900' : 'bg-teal-600'}`}>
                       {busy === a.slug ? 'Connect ho raha hai…' : a.connected ? 'Reconnect' : 'Connect'}
                     </button>
                     <button onClick={() => showTools(a.slug)}
@@ -196,6 +198,7 @@ export const Route = createFileRoute('/connectors')({
               {shown} / {filtered.length} apps — scroll karein, aur load honge
             </div>
           )}
+        </div>
         </div>
       </div>
     )

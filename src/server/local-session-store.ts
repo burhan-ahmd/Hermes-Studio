@@ -235,6 +235,13 @@ export function deleteLocalSession(sessionId: string): void {
   if (getRedisClientSync()) void deleteSessionFromRedis(getRedisClientSync()!, sessionId)
 }
 
+export function clearLocalMessages(sessionId: string): void {
+  store.messages[sessionId] = []
+  const session = store.sessions[sessionId]
+  if (session) { session.messageCount = 0; session.updatedAt = Date.now() }
+  saveToDisk()
+}
+
 export function getLocalMessages(sessionId: string): Array<LocalMessage> {
   return store.messages[sessionId] ?? []
 }
