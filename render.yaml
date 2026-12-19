@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: hermes-studio-watchgearx
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --no-audit --no-fund && npm run build
+    startCommand: node server-entry.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD
+        value: "1"
+      # Groq OpenAI-compatible portable backend. Code appends /v1/...
+      - key: HERMES_API_URL
+        value: https://api.groq.com/openai
+      - key: HERMES_DEFAULT_MODEL
+        value: openai/gpt-oss-120b
+      # Set in Render dashboard Environment only. Never commit values.
+      - key: HERMES_PASSWORD
+        sync: false
+      # Groq API key goes here in Render dashboard Environment only.
+      - key: HERMES_API_TOKEN
+        sync: false
