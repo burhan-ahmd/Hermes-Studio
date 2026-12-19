@@ -66,7 +66,8 @@ function NexoraStatsCard() {
         </div>
       )}
       {d.cost_note && <div className="mt-1 text-[11px]" style={{ color: 'var(--theme-muted)' }}>{d.cost_note}</div>}
-          {d.free_tool_call_limit ? (<div className="mt-4"><div className="mb-1 flex justify-between text-[11px] font-semibold" style={{ color: 'var(--theme-muted)' }}><span>Composio free usage</span><span>{d.tool_calls_used} / {d.free_tool_call_limit}</span></div><div className="h-2.5 overflow-hidden rounded-full" style={{ background: 'var(--theme-border)' }}><div className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, ((d.tool_calls_used||0)/d.free_tool_call_limit)*100)}%`, background: 'linear-gradient(90deg,#6d28d9,#2563eb)' }} /></div></div>) : null}
+          {(d.recent_errors||[]).length ? (<div className="mt-4"><div className="mb-1 text-[11px] font-semibold uppercase tracking-wide" style={{ color: '#dc2626' }}>⚠ Recent Errors (Activity)</div>{d.recent_errors.slice(0,5).map((e:any,i:number)=>(<div key={i} className="truncate rounded-lg px-2 py-1 text-[11px]" title={e.message} style={{ background: 'rgba(220,38,38,.07)', color: 'var(--theme-text)' }}>{new Date(e.at).toLocaleTimeString()} · {e.source}: {e.message}</div>))}</div>) : null}
+      {d.free_tool_call_limit ? (<div className="mt-4"><div className="mb-1 flex justify-between text-[11px] font-semibold" style={{ color: 'var(--theme-muted)' }}><span>Composio free usage</span><span>{d.tool_calls_used} / {d.free_tool_call_limit}</span></div><div className="h-2.5 overflow-hidden rounded-full" style={{ background: 'var(--theme-border)' }}><div className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, ((d.tool_calls_used||0)/d.free_tool_call_limit)*100)}%`, background: 'linear-gradient(90deg,#6d28d9,#2563eb)' }} /></div></div>) : null}
 </GlassCard>
   )
 }

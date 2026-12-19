@@ -1,5 +1,5 @@
 import { HERMES_API } from './gateway-capabilities'
-import { enrichMessages, wantsSubAgents, spawnBlankSubAgents } from './nexora-brain'
+import { enrichMessages, wantsSubAgents, spawnBlankSubAgents, logError } from './nexora-brain'
 
 /** Optional bearer token for authenticated OpenAI-compatible endpoints (e.g. Codex OAuth). */
 const BEARER_TOKEN = process.env.HERMES_API_TOKEN || ''
@@ -209,10 +209,10 @@ export async function openaiChat(
         'IMPORTANT: Do NOT call any tool or function. No tools exist in this chat. Answer in plain text only, using only the COMPOSIO/WEB results already provided above. If no web results were provided, honestly say search results nahi mile — never invent news, facts or links.' }])
       if (!response.ok) {
         const t2 = await response.text().catch(() => '')
-        throw new Error(`OpenAI-compatible chat: ${response.status} ${t2}`)
+        logError('chat', `${response.status} ${t2}`); throw new Error(`OpenAI-compatible chat: ${response.status} ${t2}`)
       }
     } else {
-      throw new Error(`OpenAI-compatible chat: ${response.status} ${text}`)
+      logError('chat', `${response.status} ${text}`); throw new Error(`OpenAI-compatible chat: ${response.status} ${text}`)
     }
   }
 

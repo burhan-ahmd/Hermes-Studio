@@ -279,6 +279,7 @@ export function bumpStat(kind:'tool'|'web'|'api'|'chat', tool=''){
     if(kind==='chat') st.chat_messages++
     save(s) }catch{}
 }
+export function logError(source:string, message:string){ try{ const s:any=load(); s.errors=s.errors||[]; s.errors.push({source,message:String(message).slice(0,400),at:new Date().toISOString()}); s.errors=s.errors.slice(-50); save(s) }catch{} }
 export async function nexoraStats(){
   const s:any=load(); const st=statsOf(s)
   let accounts:Array<any>=[], catalogTotal=CURATED_APPS.length
@@ -293,7 +294,7 @@ export async function nexoraStats(){
     web_searches:st.web_searches, api_calls:st.api_calls, chat_messages:st.chat_messages,
     memory_count:s.memory.length, schedules:s.schedules.length,
     cost_note:'Composio free tier: 100,000 tool calls/month tak muft (dashboard par asal usage). Model Groq free tier.',
-    free_tool_call_limit:100000, tool_calls_remaining:Math.max(0,100000-st.tool_calls) }
+    free_tool_call_limit:100000, tool_calls_remaining:Math.max(0,100000-st.tool_calls), recent_errors:(s.errors||[]).slice(-10).reverse() }
 }
 export async function composioTools(toolkit:string){
   if (!composioConfigured()) return { ok:false, setup_required:true, tools:[], error:'COMPOSIO_API_KEY env nahi lagi' }
