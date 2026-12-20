@@ -85,10 +85,18 @@ const PKT_MS = 5 * 3600_000
 export function parseSchedule(text: string, from = Date.now()) {
   const t = ' ' + String(text || '').toLowerCase() + ' '
   const recurring = /\b(roz|daily|har roz|every day)\b/.test(t)
-  const interval = t.match(/har\s+(\d+)\s*(minute|min|ghante|ghanta|hour)/)
+  const interval = t.match(/(?:har|every)\s+(\d+)\s*(minute|min|m\b|ghante|ghanta|hour|h\b)/)
   if (interval) {
-    const mins = Number(interval[1]) * (/ghant|hour/.test(interval[2]) ? 60 : 1)
+    const mins = Number(interval[1]) * (/ghant|hour|^h/.test(interval[2]) ? 60 : 1)
     return { next_run: new Date(from + mins * 60_000).toISOString(), recurring: true, interval_min: mins }
+  }
+  const cron = String(text||'').trim().match(/^(\d{1,2})\s+(\d{1,2})\s+\*\s+\*\s+(\*|\d)$/)
+  if (cron) {
+    const pkt0 = new Date(from + PKT_MS)
+    let day0 = Date.UTC(pkt0.getUTCFullYear(), pkt0.getUTCMonth(), pkt0.getUTCDate(), Number(cron[2]), Number(cron[1])) - PKT_MS
+    if (cron[3] !== '*') { const dow = Number(cron[3]); let add = (dow - pkt0.getUTCDay() + 7) % 7; if (add === 0 && day0 <= from) add = 7; day0 += add * 86400_000 }
+    else if (day0 <= from) day0 += 86400_000
+    return { next_run: new Date(day0).toISOString(), recurring: true, interval_min: 0 }
   }
   const rel = t.match(/(\d+)\s*(second|minute|min|ghante|ghanta|hour)\s*(baad|bad|later)/)
   if (rel) {
@@ -153,6 +161,13 @@ export async function runDueSchedules(now = Date.now()) {
   }
   if (ran.length || s.schedules.some((x: any) => x.next_run)) save(s)
   return ran
+}
+export async function runScheduleNow(id: string) {
+  const s = load(); const sch = s.schedules.find((x: any) => x.id === id)
+  if (!sch) return null
+  sch.active = true; sch.next_run = new Date(Date.now() - 1000).toISOString(); save(s)
+  const ran = await runDueSchedules()
+  return ran.find((r: any) => r.id === id) || null
 }
 if (!(globalThis as any).__nexoraScheduleTicker) {
   ;(globalThis as any).__nexoraScheduleTicker = setInterval(() => { runDueSchedules().catch(() => {}) }, 20_000)

@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createFileRoute } from '@tanstack/react-router'
+import { isAuthenticated } from '../../server/auth-middleware'
 import { json } from '@tanstack/react-start'
 import { z } from 'zod'
 
@@ -42,6 +43,7 @@ export const Route = createFileRoute('/api/oauth/poll-token')({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        if (!isAuthenticated(request)) return json({ error: 'Unauthorized' }, { status: 401 })
         let body: unknown
         try {
           body = await request.json()

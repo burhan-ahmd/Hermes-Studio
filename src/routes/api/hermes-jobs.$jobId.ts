@@ -2,8 +2,8 @@
  * Jobs API proxy — forwards individual job operations to Hermes FastAPI
  */
 import { createFileRoute } from '@tanstack/react-router'
-import { nexoraStore, deleteSchedule, updateSchedule } from '../../server/nexora-brain'
-const pJob=(x:any)=>x?{id:x.id,name:x.name||x.text.slice(0,60),prompt:x.text,schedule:x.schedule_display?{display:x.schedule_display}:{},schedule_display:x.schedule_display||x.text,enabled:x.active!==false,state:x.active===false?'paused':'scheduled',created_at:x.created,run_count:0}:null
+import { nexoraStore, deleteSchedule, updateSchedule, runScheduleNow } from '../../server/nexora-brain'
+const pJob=(x:any)=>x?{id:x.id,name:x.name||x.text.slice(0,60),prompt:x.text,schedule:x.schedule_display?{display:x.schedule_display}:{},schedule_display:x.schedule_display||x.text,enabled:x.active!==false,state:x.active===false?'paused':'scheduled',created_at:x.created,run_count:x.runs||0,next_run_at:x.next_run||null,last_run_at:x.last_run||null}:null
 const pFind=(id:string)=>nexoraStore().schedules.find((x:any)=>x.id===id)
 const pJson=(o:any,st=200)=>new Response(JSON.stringify(o),{status:st,headers:{'Content-Type':'application/json'}})
 import { isAuthenticated } from '../../server/auth-middleware'
@@ -26,7 +26,7 @@ export const Route = createFileRoute('/api/hermes-jobs/$jobId')({
         await ensureGatewayProbed()
         if (!getCapabilities().jobs) {
           const job=pJob(pFind(params.jobId))
-          if(new URL(request.url).searchParams.get('action')==='output') return pJson({ok:true,portable:true,outputs:[]})
+          if(new URL(request.url).searchParams.get('action')==='output'){ const x=pFind(params.jobId); return pJson({ok:true,portable:true,outputs:x?.last_run?[{ran_at:x.last_run,runs:x.runs||0}]:[]}) }
           return job?pJson({ok:true,portable:true,job}):pJson({error:'job not found'},404)
         }
         const url = new URL(request.url)
@@ -51,7 +51,7 @@ export const Route = createFileRoute('/api/hermes-jobs/$jobId')({
         if (!getCapabilities().jobs) {
           const action=new URL(request.url).searchParams.get('action')||''
           if(action==='pause'||action==='resume'){ const job=pJob(updateSchedule(params.jobId,{action})); return job?pJson({ok:true,portable:true,job}):pJson({error:'job not found'},404) }
-          if(action==='run') return pJson({ok:false,portable:true,error:'Portable mode mein schedule run abhi execute nahi hota — schedule save hai, fake run nahi dikhaya jayega.'},501)
+          if(action==='run'){ const ran=await runScheduleNow(params.jobId); return ran?pJson({ok:true,portable:true,ran,job:pJob(pFind(params.jobId))}):pJson({error:'job not found'},404) }
           return pJson({error:'unknown action'},400)
         }
         const url = new URL(request.url)
