@@ -25,7 +25,7 @@ export const Route = createFileRoute('/api/nexora/status')({
           const models = [String(b.model || 'Qwen/Qwen2.5-Coder-32B-Instruct'), 'Qwen/Qwen3.5-35B-A3B', 'Qwen/Qwen3.5-27B', 'deepseek-ai/DeepSeek-V4-Pro-0813', 'ZhipuAI/GLM-5.2', 'Qwen/Qwen3.8-27B']
           let r: any, j: any = {}, model = models[0]
           for (model of models) {
-            r = await fetch('https://api-inference.modelscope.ai/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Say hello in one word.' }], max_tokens: 16 }) })
+            r = await fetch('https://api-inference.modelscope.ai/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Say hello in one word.' }], max_tokens: 256 }) })
             j = await r.json().catch(() => ({}))
             if (r.ok) break
           }
