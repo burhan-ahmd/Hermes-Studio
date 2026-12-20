@@ -175,7 +175,9 @@ export async function openaiChat(
     headers['X-Hermes-Session-Id'] = options.sessionId
   }
 
-  let finalMessages: any = await enrichMessages(messages as any)
+  // Sub-agent calls par enrich skip: worker prompt mein task+search results
+  // pehle se hain, dobara tools/search chalana slow + ghalat routing tha.
+  let finalMessages: any = (options as any).__sub ? messages : await enrichMessages(messages as any)
   const lastUserText = [...(messages as any)].reverse().find((m:any)=>m.role==='user')?.content
   if (typeof lastUserText==='string' && wantsSubAgents(lastUserText) && !(options as any).__sub) {
     try {

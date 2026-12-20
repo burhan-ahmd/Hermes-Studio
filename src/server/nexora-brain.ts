@@ -165,30 +165,31 @@ async function ddgSearch(q:string,n:number){
   return out
 }
 export async function webSearch(q:string,n=6){ bumpStat('web')
-  const query=q.replace(/internet par|web par|web search karo|search karo|research karo|chhoti report do|report do|har point ke saath|source link lazmi do|links ke saath|link batao|sirf link do/gi,' ').replace(/\s+/g,' ').trim().slice(0,160) || q.slice(0,160)
-  const UA={'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36','Accept-Language':'en-US,en;q=0.9'}
-  // Brave primary: DDG datacenter IP par 202 bot-challenge deta hai (asal test 2026-12-20)
-  try{ const r=await fetch(`https://search.brave.com/search?q=${encodeURIComponent(query)}&source=web`,{headers:UA,signal:AbortSignal.timeout(15000)}); const html=await r.text()
+  const query=cleanQuery(q)
+  // Brave primary (DDG 202 bot-challenge, Bing datacenter par kamzor — asal test)
+  try{ const html=await fetchText(`https://search.brave.com/search?q=${encodeURIComponent(query)}&source=web`,15000)
     const out:any[]=[]; const re=/<a[^>]+href="(https?:\/\/[^"]+)"[^>]*class="[^"]*\bl1\b[^"]*"[^>]*>[\s\S]*?<div class="title search-snippet-title[^"]*" title="([^"]*)"[\s\S]*?(?:<div class="generic-snippet[^>]*>[\s\S]*?<span[^>]*>([\s\S]*?)<\/span>)?/g; let m
     while((m=re.exec(html))&&out.length<n){ const url=m[1].replace(/&amp;/g,'&'); if(/search\.brave\.com/.test(url)) continue
-      out.push({title:strip(m[2]).slice(0,160),url,snippet:strip(m[3]||'').slice(0,300)}) }
+      out.push({title:strip(m[2]).slice(0,180),url,snippet:strip(m[3]||'').slice(0,300)}) }
     if(out.length) return out
   }catch{}
-  try{ const r=await fetch(`https://www.bing.com/search?q=${encodeURIComponent(query)}&count=8`,{headers:UA,signal:AbortSignal.timeout(12000)}); const html=await r.text()
-    const out:any[]=[]; const re=/<li class="b_algo"[\s\S]*?<h2[^>]*>\s*<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?(?:<p[^>]*>([\s\S]*?)<\/p>)?[\s\S]*?<\/li>/g; let m
-    while((m=re.exec(html))&&out.length<n){ let u=m[1].replace(/&amp;/g,'&'); const um=u.match(/[?&]u=a1([^&]+)/)
-      if(um){ try{ u=Buffer.from(um[1],'base64url').toString('utf8') }catch{} }
-      out.push({title:strip(m[2]).slice(0,160),url:u,snippet:strip(m[3]||'').slice(0,300)}) }
-    if(out.length) return out
-  }catch{}
-  try{ const r=await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`,{headers:UA,signal:AbortSignal.timeout(12000)}); const html=await r.text()
-    const out:any[]=[]; const re=/class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)<\/a>[\s\S]{0,600}?class="result__snippet"[^>]*>(.*?)<\/a>/gs; let m
-    while((m=re.exec(html))&&out.length<n){ let u=m[1].replace(/&amp;/g,'&'); const ud=u.match(/uddg=([^&]+)/); if(ud)u=decodeURIComponent(ud[1]); out.push({title:strip(m[2]).slice(0,160),url:u,snippet:strip(m[3]||'').slice(0,300)}) }
-    return out
-  }catch{ return [] }
+  const isNews=/news|khabar|akhbar|today|latest/i.test(q)
+  const jobs=isNews?[gnewsSearch(query,n),bingSearch(query,n),ddgSearch(query,n)]:[bingSearch(query,n),ddgSearch(query,n),gnewsSearch(query,n)]
+  const settled=await Promise.allSettled(jobs)
+  const out:any[]=[]; const seen=new Set<string>()
+  for(const r of settled){ if(r.status!=='fulfilled') continue
+    for(const it of r.value){ if(it?.url&&!seen.has(it.url)){ seen.add(it.url); out.push(it) } } }
+  return out.slice(0,n)
 }
 
 // ---- Tool routing (read-only direct, write gated by permissions) ----
+const ROUTES: Array<[RegExp,string,any]> = [
+  [/instagram|insta|\big\b/i,'INSTAGRAM_GET_USER_INFO',{}],
+  [/facebook|\bfb\b|page/i,'FACEBOOK_GET_USER_PAGES',{}],
+  [/gmail|email|mail/i,'GMAIL_FETCH_EMAILS',{max_results:5}],
+  [/tiktok/i,'TIKTOK_GET_USER_PROFILE',{}],
+  [/github|repo/i,'GITHUB_GET_THE_AUTHENTICATED_USER',{}],
+]
 export async function enrichMessages(messages:Array<{role:string;content:any}>) {
   const lastUser = [...messages].reverse().find(m=>m.role==='user')
   const text = typeof lastUser?.content==='string'?lastUser.content:Array.isArray(lastUser?.content)?lastUser.content.filter((c:any)=>c?.type==='text').map((c:any)=>c.text).join(' '):''
@@ -283,14 +284,56 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
       }
     }
     const effText = effRaw
+    // Read sawal write nahi hai: "latest post dikhao / posts kitni hain"
+    // par Ask-approval block ghalat tha. Explicit action verb ho to write.
+    if (writeIntent && !approvedFollowUp && /kitne|kitni|kitny|dikhao|batao|check|latest|recent|status|connected|kya hai/i.test(text)
+        && !/lagao|laga do|bhej do|bhejo|publish karo|post karo|upload karo|reply karo|comment karo|dm karo|message karo|email karo|create karo|bana do/i.test(text))
+      writeIntent = false
     let routed = false
-    if (!writeIntent) for (const [re,tool,args] of ROUTES) if (re.test(text)) {
-      try { const res:any = await composioExecute(tool,args); extra += `\nCOMPOSIO TOOL RESULT ${tool} (real data, answer from this only): ${JSON.stringify(res).slice(0,3500)}`; routed = true }
-      catch(e:any){ extra += `\nCOMPOSIO ${tool} failed honestly: ${e.message}. Say exact limit, offer alternative.`; routed = true }
-      break
-    }
-    if (!writeIntent && /dm|conversation/i.test(text) && /instagram|insta/i.test(text)) {
-      try { const res:any = await composioExecute('INSTAGRAM_LIST_ALL_CONVERSATIONS',{}); extra += `\nCOMPOSIO DM RESULT: ${JSON.stringify(res).slice(0,3500)}` } catch {}
+    if (!writeIntent) {
+      // Multi-tool read routing: ek sawal = jitne tools chahiyein, chain
+      // IDs ke saath (FB page_id, GitHub repos list, Gmail unread query).
+      const jobs: Array<[string,any,string?]> = []
+      if (/instagram|insta|\big\b/i.test(text)) {
+        jobs.push(['INSTAGRAM_GET_USER_INFO',{}])
+        if (/post|media|reel|photo|caption|recent|latest/i.test(text)) jobs.push(['INSTAGRAM_GET_USER_MEDIA',{limit:5}])
+        if (/dm|conversation|message/i.test(text)) jobs.push(['INSTAGRAM_LIST_ALL_CONVERSATIONS',{}])
+      } else if (/facebook|\bfb\b|\bpage\b/i.test(text)) {
+        jobs.push(['FACEBOOK_GET_USER_PAGES',{}])
+      } else if (/gmail|email|mail/i.test(text)) {
+        const unread=/unread|nahi parhi|na parhi/i.test(text)
+        jobs.push(['GMAIL_FETCH_EMAILS', unread?{max_results:25,query:'is:unread in:inbox'}:{max_results:10,query:'in:inbox'}])
+        if (/kul|total|kitni emails|kitne emails|profile/i.test(text)) jobs.push(['GMAIL_GET_PROFILE',{}])
+      } else if (/tiktok/i.test(text)) {
+        jobs.push(['TIKTOK_GET_USER_STATS',{}])
+        if (/username|bio|profile|naam/i.test(text)) jobs.push(['TIKTOK_GET_USER_BASIC_INFO',{}])
+      } else if (/github|repo/i.test(text)) {
+        jobs.push(['GITHUB_GET_THE_AUTHENTICATED_USER',{}])
+        if (/repo|naam|list/i.test(text)) jobs.push(['GITHUB_LIST_REPOSITORIES_FOR_THE_AUTHENTICATED_USER',{per_page:100}])
+      }
+      if (jobs.length) {
+        routed = true
+        const results = await Promise.allSettled(jobs.map(([tool,args])=>composioExecute(tool,args)))
+        let fbPageId = ''
+        results.forEach((r,i)=>{
+          const tool=jobs[i][0]
+          if (r.status==='fulfilled') {
+            extra += `\nCOMPOSIO ${tool} (real data, answer from this only): ${summarizeTool(tool,r.value)}`
+            if (tool==='FACEBOOK_GET_USER_PAGES') fbPageId = String(((r.value as any)?.data?.response_data?.data||[])[0]?.id||'')
+            if (tool==='GMAIL_FETCH_EMAILS' && /unread/i.test(text)) {
+              const n=((r.value as any)?.data?.messages||[]).length
+              extra += `\nUNREAD COUNT NOTE: ${n>=25?'kam az kam 25 unread hain (fetch cap 25, exact count is tool se nahi milta — "25+" bolo, exact invent mat karo)':`exact ${n} unread hain`}.`
+            }
+          } else extra += `\nCOMPOSIO ${tool} failed honestly: ${(r.reason as any)?.message||r.reason}. Say exact limit, offer alternative.`
+        })
+        // FB chain: page_id mil gaya to detail/posts bhi asal fetch karo
+        if (fbPageId && /detail|follower|fan|category|about|insight|post/i.test(text)) {
+          const chain: Array<[string,any]> = [['FACEBOOK_GET_PAGE_DETAILS',{page_id:fbPageId}]]
+          if (/post/i.test(text)) chain.push(['FACEBOOK_GET_PAGE_POSTS',{page_id:fbPageId,limit:5}])
+          const cr = await Promise.allSettled(chain.map(([tool,args])=>composioExecute(tool,args,'facebook')))
+          cr.forEach((r,i)=>{ if (r.status==='fulfilled') extra += `\nCOMPOSIO ${chain[i][0]} (real data): ${summarizeTool(chain[i][0],r.value)}` })
+        }
+      }
     }
     // Generic loop: koi bhi connected app, tool keyword-score se chuno.
     const PLATFORMS: Array<[RegExp,string]> = [[/instagram|insta|\big\b/i,'instagram'],[/facebook|\bfb\b/i,'facebook'],[/gmail|email|mail/i,'gmail'],[/tiktok/i,'tiktok'],[/github|repo/i,'github'],[/youtube/i,'youtube'],[/pinterest/i,'pinterest'],[/linkedin/i,'linkedin'],[/reddit/i,'reddit'],[/slack/i,'slack'],[/notion/i,'notion'],[/shopify/i,'shopify'],[/wordpress/i,'wordpress'],[/telegram/i,'telegram'],[/discord/i,'discord'],[/drive/i,'googledrive'],[/calendar/i,'googlecalendar'],[/sheets?/i,'googlesheets']]
@@ -329,11 +372,11 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
                   else if (/recipient|to|email|username|user_id|channel|page_id/.test(k)) { const m=effText.match(/@[\w.]+|[\w.+-]+@[\w-]+\.[\w.]+/); if(m) args[k]=m[0] }
                   else if (/max_results|limit|count/.test(k)) args[k]=5
                 }
-                try { const res:any = await composioExecute(pick.slug, args, slug); extra += `\nWRITE EXECUTED ${pick.slug} (permission Allow): ${JSON.stringify(res).slice(0,2500)}. Result confirm karo link/id ke saath agar hai.` }
+                try { const res:any = await composioExecute(pick.slug, args, slug); extra += `\nWRITE EXECUTED ${pick.slug} (permission Allow): ${summarizeTool(pick.slug,res)}. Result confirm karo link/id ke saath agar hai.` }
                 catch(e:any){ extra += `\nWRITE FAILED ${pick.slug}: ${e.message}. Honestly exact wajah batao, fake success kabhi nahi.` }
               }
             } else {
-              try { const res:any = await composioExecute(pick.slug, {}, slug); extra += `\nCOMPOSIO TOOL RESULT ${pick.slug} (real data, answer from this only): ${JSON.stringify(res).slice(0,3500)}` }
+              try { const res:any = await composioExecute(pick.slug, {}, slug); extra += `\nCOMPOSIO TOOL RESULT ${pick.slug} (real data, answer from this only): ${summarizeTool(pick.slug,res)}` }
               catch(e:any){ extra += `\nCOMPOSIO ${pick.slug} failed honestly: ${e.message}.` }
             }
           }
@@ -346,7 +389,7 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
   // internet (sub-agent task mein worker khud search karega, supervisor nahi)
   const affirmAfterOffer = text.trim().length<=20 && /^(acha|hn|haan|yes|ok|kar do|theek hai)[.!]?$/i.test(text.trim())
     && /search|link|dhoond/i.test(messages.slice(-3).map((m:any)=>typeof m.content==='string'?m.content:'').join(' '))
-  if (!wantsSubAgents(text) && (/search|internet|web|latest|news|trend|research|maloom|pata karo|price|rate|link|website|official site|url/i.test(text) || affirmAfterOffer)) {
+  if (!wantsSubAgents(text) && (/search|internet|web|latest|news|khabar|akhbar|headline|trend|research|maloom|pata karo|price|rate|link|website|official site|url/i.test(text) || affirmAfterOffer)) {
     const prevUserQ = [...messages].slice(0,-1).reverse().find((m:any)=>m.role==='user' && typeof m.content==='string')?.content || text
     const q = affirmAfterOffer ? String(prevUserQ) : text
     const results = await webSearch(q.replace(/search karo|internet par|web par|link batao|sirf link do/gi,'').slice(0,160))
@@ -378,6 +421,7 @@ export async function spawnBlankSubAgents(task:string, call:(sys:string,user:str
   if (/search|research|latest|news|trend|maloom|pata|web|fetch|browse|find|best|top \d|restaurant|price|rate|list/i.test(task)) {
     const r=await webSearch(task.slice(0,160)).catch(()=>[])
     if (r.length) web=`\nWEB SEARCH RESULTS (worker ne khud search kiya, links cite karo): ${r.map((x:any)=>`${x.title}${x.snippet?': '+x.snippet:''} — ${x.url}`).join(' | ')}`
+    else web='\nWEB SEARCH FAIL: worker ki search par result nahi aya. Well-known maloomat par jawab do, saaf note karo ke live search nahi mila, links/facts invent mat karo.'
   }
   const work=await call('You are a blank sub-agent created by the supervisor. Roman Urdu/English only, never Hindi. Do the work fully, mukhtasar aur mukammal, no fake data.',
     `Role: ${agents[0].role}. Goal: ${task}${web}`)
