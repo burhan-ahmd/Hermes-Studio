@@ -455,10 +455,17 @@ export function apiKeyConfigured(){ const s:any=load(); return Boolean(process.e
 export async function writeAllowSelfTest(){
   const perm = load().permissions['gmail']?.write || 'ask'
   if (perm !== 'allow') return { ok:false, blocked:true, permission:perm, note:'Gmail write Allow nahi hai, execute nahi kiya.' }
+  const subject='Nexora write-allow selftest (delete me)'
+  const findIds=(o:any,acc:string[]=[]):string[]=>{ if(!o||typeof o!=='object')return acc
+    for(const [k,v] of Object.entries(o)){ if((k==='draft_id'||k==='id')&&typeof v==='string'&&v)acc.push(v); else findIds(v,acc) } return acc }
   const created:any = await composioExecute('GMAIL_CREATE_EMAIL_DRAFT',
-    { subject:'Nexora write-allow selftest (delete me)', body:'Nexora round4 safe write test draft. Ye draft foran delete hoga.' }, 'gmail')
-  const draftId = created?.data?.id || created?.data?.draft_id || created?.id || created?.draft_id || created?.data?.message?.id || null
-  let deleted = false, deleteError = null
-  if (draftId) { try { await composioExecute('GMAIL_DELETE_DRAFT', { draft_id: String(draftId) }, 'gmail'); deleted = true } catch(e:any){ deleteError = e.message } }
-  return { ok:true, permission:perm, created:true, draft_id:draftId, deleted, delete_error:deleteError }
+    { subject, body:'Nexora round4 safe write test draft. Ye draft foran delete hoga.' }, 'gmail')
+  let ids=findIds(created)
+  // List drafts se subject match karke puranay selftest drafts bhi saaf karo
+  try{ const list:any=await composioExecute('GMAIL_LIST_DRAFTS',{max_results:20},'gmail')
+    const drafts=list?.data?.drafts||list?.drafts||list?.data||[]
+    for(const d of (Array.isArray(drafts)?drafts:[])){ const str=JSON.stringify(d); if(str.includes('Nexora write-allow selftest')) ids.push(...findIds(d)) } }catch{}
+  ids=[...new Set(ids)]; let deleted=0; const errors:string[]=[]
+  for(const id of ids){ try{ await composioExecute('GMAIL_DELETE_DRAFT',{draft_id:id},'gmail'); deleted++ }catch(e:any){ errors.push(e.message) } }
+  return { ok:true, permission:perm, created:true, draft_ids:ids, deleted_count:deleted, delete_errors:errors }
 }

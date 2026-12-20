@@ -21,6 +21,7 @@ import {
   selectChatProfileDisplayName,
   useChatSettingsStore,
 } from '@/hooks/use-chat-settings'
+import { useResolvedProfileName } from '@/hooks/use-active-profile'
 
 const NAV_ITEMS = [
   {
@@ -124,7 +125,7 @@ export function MobileHamburgerMenu() {
 
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
-  const profileDisplayName = useChatSettingsStore(selectChatProfileDisplayName)
+  const profileDisplayName = useResolvedProfileName()
   const isChatRoute =
     pathname.startsWith('/chat') || pathname === '/new' || pathname === '/'
 

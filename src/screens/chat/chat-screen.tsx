@@ -648,15 +648,21 @@ export function ChatScreen({
     setPendingGeneration(false)
     setSending(false)
     setError(null)
-    void fetch('/api/history', { method: 'DELETE' }).catch(() => {})
+    void fetch('/api/history?sessionKey=main', { method: 'DELETE' }).catch(() => {})
   }, [activeFriendlyId, clearCompletedStreaming, queryClient])
+  // New Chat: purani chat archive (sessions mein mehfooz), delete kabhi nahi.
+  const handleNewChatArchive = useCallback(() => {
+    void fetch('/api/history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'archive-main' }) })
+      .then(() => queryClient.invalidateQueries({ queryKey: ['chat', 'sessions'] })).catch(() => {})
+    handleClearChat()
+  }, [handleClearChat, queryClient])
   // Dashboard/sidebar se /chat/new par aao to bhi fresh khaali chat.
   const newChatClearedRef = useRef(false)
   useEffect(() => {
     if (!isNewChat || !isPortableMode || newChatClearedRef.current) return
     newChatClearedRef.current = true
-    handleClearChat()
-  }, [isNewChat, isPortableMode, handleClearChat])
+    handleNewChatArchive()
+  }, [isNewChat, isPortableMode, handleNewChatArchive])
 
   // Keep activity stream open persistently — opens on mount so it's ready
   // before the first tool call fires (avoids connection latency gap).
@@ -2094,7 +2100,7 @@ export function ChatScreen({
       if (!trimmedCommand.startsWith('/')) return false
 
       if (trimmedCommand === '/new') {
-        handleClearChat()
+        handleNewChatArchive()
         navigate({ to: '/chat/$sessionKey', params: { sessionKey: 'new' } })
         return true
       }

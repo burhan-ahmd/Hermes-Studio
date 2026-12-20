@@ -273,9 +273,10 @@ export function useChatHistory({
       (!isRedirecting &&
         (hasDirectSessionKey || !sessionsReady || activeExists)))
 
-  const effectiveFriendlyId = portableMode ? 'main' : activeFriendlyId
+  const isArchived = portableMode && activeFriendlyId.startsWith('archived-')
+  const effectiveFriendlyId = portableMode ? (isArchived ? activeFriendlyId : 'main') : activeFriendlyId
   const effectiveSessionKeyForHistory = portableMode
-    ? 'main'
+    ? (isArchived ? activeFriendlyId : 'main')
     : sessionKeyForHistory
   const portableHistory = useMemo(() => {
     if (!portableMode) return undefined
@@ -289,6 +290,9 @@ export function useChatHistory({
   const historyQuery = useQuery({
     queryKey: historyKey,
     queryFn: async function fetchHistoryForSession() {
+      if (portableMode && isArchived) {
+        return fetchHistory({ sessionKey: activeFriendlyId, friendlyId: activeFriendlyId })
+      }
       if (portableMode) {
         return readPortableHistory()
       }
@@ -363,7 +367,7 @@ export function useChatHistory({
       ? historyQuery.data.messages
       : []
     // Clear/New Chat ke baad purani (first user samet) kabhi wapas nahi.
-    return portableMode ? filterAfterClear(msgs) : msgs
+    return portableMode && !activeFriendlyId.startsWith('archived-') ? filterAfterClear(msgs) : msgs
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [historyQuery.data?.messages, portableMode, isNewChat, clearedAt])
 

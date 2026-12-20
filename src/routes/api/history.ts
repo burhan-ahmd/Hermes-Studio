@@ -8,6 +8,7 @@ import {
   toChatMessage,
 } from '../../server/hermes-api'
 import {
+  archiveMainSession,
   clearLocalMessages,
   getLocalMessages,
   listLocalSessions,
@@ -23,9 +24,16 @@ export const Route = createFileRoute('/api/history')({
         if (!isAuthenticated(request)) {
           return json({ ok: false, error: 'Unauthorized' }, { status: 401 })
         }
-        // Visible chat saaf karo; supervisor memory (nexora store) mehfooz.
-        for (const sess of listLocalSessions()) clearLocalMessages(sess.id)
-        return json({ ok: true, cleared: true })
+        // Sirf current session saaf — archived/previous sessions mehfooz.
+        const key = new URL(request.url).searchParams.get('sessionKey') || 'main'
+        clearLocalMessages(key)
+        return json({ ok: true, cleared: true, sessionKey: key })
+      },
+      POST: async ({ request }) => {
+        if (!isAuthenticated(request)) return json({ ok: false, error: 'Unauthorized' }, { status: 401 })
+        const b: any = await request.json().catch(() => ({}))
+        if (b.action === 'archive-main') return json({ ok: true, archivedId: archiveMainSession() })
+        return json({ ok: false, error: 'unknown action' }, { status: 400 })
       },
       GET: async ({ request }) => {
         if (!isAuthenticated(request)) {
@@ -38,10 +46,8 @@ export const Route = createFileRoute('/api/history')({
           const fid = url2.searchParams.get('friendlyId')?.trim()
           // Resolve: prefer explicit key; fallback to most recent local session
           let localKey = rawKey || fid || ''
-          if (!localKey || localKey === 'main' || localKey === 'new') {
-            const sessions = listLocalSessions()
-            localKey = sessions[0]?.id ?? 'new'
-          }
+          if (!localKey) localKey = 'main'
+          if (localKey === 'new') localKey = 'new'
           if (localKey === 'new') {
             return json({ sessionKey: 'new', sessionId: 'new', messages: [], source: 'local' })
           }

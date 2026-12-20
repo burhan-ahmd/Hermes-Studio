@@ -36,3 +36,13 @@ export function useActiveProfile(): string {
   })
   return data ?? 'default'
 }
+
+import { useChatSettingsStore, selectChatProfileDisplayName } from './use-chat-settings'
+/** Sidebar naam: settings displayName, warna active profile (default par 'User' dummy nahi — profile naam). */
+export function useResolvedProfileName(): string {
+  const display = useChatSettingsStore(selectChatProfileDisplayName)
+  const active = useActiveProfile()
+  if (display && display !== 'User') return display
+  if (active && active !== 'default') return active.charAt(0).toUpperCase() + active.slice(1)
+  return display || 'User'
+}

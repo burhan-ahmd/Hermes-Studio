@@ -235,6 +235,17 @@ export function deleteLocalSession(sessionId: string): void {
   if (getRedisClientSync()) void deleteSessionFromRedis(getRedisClientSync()!, sessionId)
 }
 
+export function archiveMainSession(): string | null {
+  const main = store.sessions['main']; const msgs = store.messages['main'] || []
+  if (!main || !msgs.length) return null
+  const id = `archived-${Date.now().toString(36)}`
+  const firstUser = msgs.find((m) => m.role === 'user')
+  store.sessions[id] = { ...main, id, title: (firstUser?.content || 'Previous chat').slice(0, 60), updatedAt: Date.now() }
+  store.messages[id] = msgs
+  store.sessions['main'] = { id: 'main', title: null, model: main.model, createdAt: Date.now(), updatedAt: Date.now(), messageCount: 0 }
+  store.messages['main'] = []
+  saveToDisk(); return id
+}
 export function clearLocalMessages(sessionId: string): void {
   store.messages[sessionId] = []
   const session = store.sessions[sessionId]
