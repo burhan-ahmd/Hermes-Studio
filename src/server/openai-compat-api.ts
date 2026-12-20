@@ -190,6 +190,35 @@ export async function openaiChat(
     body: JSON.stringify(await buildRequestBody(msgs, options)),
     signal: options.signal,
   })
+  // Primary brain: ModelScope lighter model (0.5 Magicube/call, ~700 calls/day
+  // on 350 Magicube) — deepseek-ai/DeepSeek-V4.1-Flash-1017, benchmark 130.7 tok/s.
+  // Groq (HERMES_API) stays as fallback on any ModelScope failure/quota end.
+  const hasImage = (finalMessages as any[]).some((m: any) => Array.isArray(m.content) && m.content.some((c: any) => c?.type === 'image_url'))
+  if (process.env.MODELSCOPE_API_KEY && !hasImage && process.env.NEXORA_PRIMARY_PROVIDER !== 'groq') {
+    try {
+      const msModel = process.env.MODELSCOPE_MODEL || 'deepseek-ai/DeepSeek-V4.1-Flash-1017'
+      const msRes = await fetch('https://api-inference.modelscope.ai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.MODELSCOPE_API_KEY}` },
+        body: JSON.stringify({ model: msModel, messages: finalMessages, stream: options.stream === true, temperature: options.temperature, max_tokens: 4000 }),
+        signal: options.signal,
+      })
+      if (msRes.ok) {
+        if (options.stream) return parseOpenAIStream(msRes)
+        const data = (await msRes.json()) as any
+        const msg = data.choices?.[0]?.message
+        const text = msg?.content || ''
+        if (text) return text
+        logError('modelscope', 'empty content, Groq fallback')
+      } else {
+        const t = await msRes.text().catch(() => '')
+        logError('modelscope', `${msRes.status} ${t.slice(0, 200)} — Groq fallback`)
+      }
+    } catch (e: any) {
+      if (e?.name === 'AbortError') throw e
+      logError('modelscope', `${e?.message || e} — Groq fallback`)
+    }
+  }
   let response = await doFetch(finalMessages)
   if (!response.ok) {
     const peek = await response.clone().text().catch(() => '')

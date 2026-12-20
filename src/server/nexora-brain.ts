@@ -218,7 +218,7 @@ export async function nexoraStatus(){
   return {ok:true, brain:'nexora-supervisor', composio_configured:composioConfigured(),
     connected: accounts.filter((a:any)=>a.status==='ACTIVE').map((a:any)=>a.toolkit),
     accounts, memory_count:s.memory.length, permissions:s.permissions, schedules:s.schedules,
-    internet:'free web search on', sub_agents:'blank, supervisor-created', persistence:persistenceMode(), providers:{modelscope:{configured:!!process.env.MODELSCOPE_API_KEY, base_url:'https://api-inference.modelscope.ai/v1', model:'Qwen/Qwen2.5-Coder-32B-Instruct'}}}
+    internet:'free web search on', sub_agents:'blank, supervisor-created', persistence:persistenceMode(), providers:{primary:'modelscope', fallback:'groq', modelscope:{configured:!!process.env.MODELSCOPE_API_KEY, base_url:'https://api-inference.modelscope.ai/v1', model:process.env.MODELSCOPE_MODEL||'deepseek-ai/DeepSeek-V4.1-Flash-1017', magicube_per_call:0.5, benchmark_tok_s:130.7}}}
 }
 
 // Real blank sub-agents: supervisor spawns worker + reviewer model calls.
