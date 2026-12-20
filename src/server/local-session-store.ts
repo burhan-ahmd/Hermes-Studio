@@ -258,7 +258,7 @@ export function archiveMainSession(): string | null {
 export function clearLocalMessages(sessionId: string): void {
   store.messages[sessionId] = []
   const session = store.sessions[sessionId]
-  if (session) { session.messageCount = 0; session.updatedAt = Date.now() }
+  if (session) { session.messageCount = 0; session.title = null; session.updatedAt = Date.now() }
   saveToDisk()
 }
 

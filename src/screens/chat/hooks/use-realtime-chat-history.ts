@@ -426,21 +426,25 @@ export function useRealtimeChatHistory({
 
   // Merge history with real-time messages
   // Re-merge when realtime events arrive (lastEventAt changes)
+  const isMainLike = friendlyId === 'main' || friendlyId === 'new'
   const mergedMessages = useMemo(() => {
+    // Previous/archived session: history jaisi hai waisi, main buffer ya
+    // clearedAt filter nahi — warna session click par khaali khulta tha.
+    if (portableMode && !isMainLike) return historyMessages
     if (effectiveSessionKey === 'new') return filterAfterClear(historyMessages)
     const merged = mergeHistoryMessages(effectiveSessionKey, historyMessages)
     return portableMode ? filterAfterClear(merged) : merged
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [effectiveSessionKey, historyMessages, mergeHistoryMessages, lastEventAt])
+  }, [effectiveSessionKey, historyMessages, mergeHistoryMessages, lastEventAt, portableMode, isMainLike])
 
   useEffect(() => {
-    if (!portableMode) return
+    if (!portableMode || !isMainLike) return
     if (mergedMessages.length === 0) {
       if (getClearedAt()) { try { window.localStorage.removeItem(PORTABLE_HISTORY_STORAGE_KEY) } catch {} }
       return
     }
     persistPortableHistory(mergedMessages)
-  }, [mergedMessages, portableMode])
+  }, [mergedMessages, portableMode, isMainLike])
 
   // History has caught up — cleanup realtime buffer outside render
   // DISABLED: This was aggressively clearing realtime messages before history

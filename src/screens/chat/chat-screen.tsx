@@ -548,7 +548,8 @@ export function ChatScreen({
     activeCanonicalKey,
     sessionKeyForHistory,
   } = useChatHistory({
-    activeFriendlyId: portableChatFriendlyId,
+    // Asal session id: previous/archived ki history server se aaye.
+    activeFriendlyId,
     activeSessionKey,
     forcedSessionKey,
     isNewChat,
@@ -608,7 +609,7 @@ export function ChatScreen({
         sessionKeyForHistory ||
         activeCanonicalKey ||
         'main',
-    friendlyId: portableChatFriendlyId,
+    friendlyId: activeFriendlyId,
     historyMessages,
     portableMode: isPortableMode,
     enabled:
@@ -2650,11 +2651,13 @@ export function ChatScreen({
           }}
           onNewChat={() => {
             setSessionsOpen(false)
-            handleClearChat()
-            void navigate({
-              to: '/chat/$sessionKey',
-              params: { sessionKey: 'new' },
-            })
+            // New Chat = purani chat archive, DELETE kabhi nahi.
+            void handleNewChatArchive().then(() =>
+              navigate({
+                to: '/chat/$sessionKey',
+                params: { sessionKey: 'main' },
+              }),
+            )
           }}
         />
       )}

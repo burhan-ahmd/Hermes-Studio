@@ -601,6 +601,9 @@ function SessionRow({
           {session.started_at ? timeAgo(session.started_at) : ''}
         </span>
       </div>
+      {(session as any).preview ? (
+        <div className="truncate text-[11px] text-neutral-500 mb-1">{(session as any).preview}</div>
+      ) : null}
       <div className="flex items-center gap-2 text-[10px] text-neutral-500 mb-1.5">
         {session.model && (
           <span className="font-mono px-1.5 py-0.5 rounded text-[9px] bg-indigo-500/10 text-indigo-400 font-medium">
@@ -608,6 +611,7 @@ function SessionRow({
           </span>
         )}
         <span>{msgs} msgs</span>
+        {session.started_at ? <span>{new Date(session.started_at * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span> : null}
         {tools > 0 && <span>{tools} tools</span>}
         {tokens > 0 && <span>{formatNumber(tokens)} tok</span>}
       </div>
@@ -642,14 +646,20 @@ export function DashboardScreen() {
       const data = (await res.json()) as {
         sessions?: Array<Record<string, unknown>>
       }
-      return (data.sessions ?? []).map((s) => ({
-        id: (s.key ?? s.id) as string,
-        started_at: s.startedAt ? (s.startedAt as number) / 1000 : undefined,
-        message_count: (s.message_count as number | undefined) ?? 0,
-        tool_call_count: (s.tool_call_count as number | undefined) ?? 0,
-        input_tokens: (s.tokenCount as number | undefined) ?? 0,
-        output_tokens: 0,
-      })) as Array<HermesSession>
+      return (data.sessions ?? []).map((s) => {
+        const ts = (v: unknown) =>
+          typeof v === 'number' ? v / 1000 : typeof v === 'string' ? Date.parse(v) / 1000 : undefined
+        return {
+          id: (s.key ?? s.id) as string,
+          title: (s.label ?? s.title ?? s.derivedTitle ?? null) as string | null,
+          preview: (s.preview ?? '') as string,
+          started_at: ts(s.updatedAt) ?? ts(s.createdAt) ?? ts(s.startedAt),
+          message_count: ((s.message_count ?? s.messageCount) as number | undefined) ?? 0,
+          tool_call_count: (s.tool_call_count as number | undefined) ?? 0,
+          input_tokens: (s.tokenCount as number | undefined) ?? 0,
+          output_tokens: 0,
+        }
+      }) as Array<HermesSession & { preview?: string }>
     },
     staleTime: 10_000,
     refetchInterval: 30_000,

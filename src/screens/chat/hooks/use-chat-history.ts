@@ -273,10 +273,12 @@ export function useChatHistory({
       (!isRedirecting &&
         (hasDirectSessionKey || !sessionsReady || activeExists)))
 
-  const isArchived = portableMode && activeFriendlyId.startsWith('archived-')
-  const effectiveFriendlyId = portableMode ? (isArchived ? activeFriendlyId : 'main') : activeFriendlyId
+  // Previous session (archived ya koi bhi purani) ki history server se aati
+  // hai; sirf main/new local portable history use karta hai.
+  const isPrevious = portableMode && activeFriendlyId !== 'main' && activeFriendlyId !== 'new'
+  const effectiveFriendlyId = portableMode ? (isPrevious ? activeFriendlyId : 'main') : activeFriendlyId
   const effectiveSessionKeyForHistory = portableMode
-    ? (isArchived ? activeFriendlyId : 'main')
+    ? (isPrevious ? activeFriendlyId : 'main')
     : sessionKeyForHistory
   const portableHistory = useMemo(() => {
     if (!portableMode) return undefined
@@ -290,11 +292,21 @@ export function useChatHistory({
   const historyQuery = useQuery({
     queryKey: historyKey,
     queryFn: async function fetchHistoryForSession() {
-      if (portableMode && isArchived) {
+      if (portableMode && isPrevious) {
         return fetchHistory({ sessionKey: activeFriendlyId, friendlyId: activeFriendlyId })
       }
       if (portableMode) {
-        return readPortableHistory()
+        // Server (Postgres) asal history hai — naya browser/phone bhi wahi
+        // chat dekhe. localStorage sirf offline/optimistic backup.
+        try {
+          const server = await fetchHistory({ sessionKey: 'main', friendlyId: 'main' })
+          const local = readPortableHistory().messages
+          const seen = new Set(server.messages.map((m: any) => m.id))
+          const extra = local.filter((m: any) => !seen.has(m.id))
+          return { ...server, messages: [...server.messages, ...extra] }
+        } catch {
+          return readPortableHistory()
+        }
       }
 
       const cached = queryClient.getQueryData(historyKey)
@@ -322,8 +334,9 @@ export function useChatHistory({
         messages: merged,
       }
     },
-    enabled: shouldFetchHistory,
+    enabled: portableMode ? !isNewChat : shouldFetchHistory,
     initialData: function useInitialHistory(): HistoryResponse | undefined {
+      if (portableMode && isPrevious) return undefined
       if (portableMode) {
         return (
           portableHistory ?? {
@@ -367,9 +380,9 @@ export function useChatHistory({
       ? historyQuery.data.messages
       : []
     // Clear/New Chat ke baad purani (first user samet) kabhi wapas nahi.
-    return portableMode && !activeFriendlyId.startsWith('archived-') ? filterAfterClear(msgs) : msgs
+    return portableMode && (activeFriendlyId === 'main' || activeFriendlyId === 'new') ? filterAfterClear(msgs) : msgs
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [historyQuery.data?.messages, portableMode, isNewChat, clearedAt])
+  }, [historyQuery.data?.messages, portableMode, isNewChat, clearedAt, activeFriendlyId])
 
   useEffect(() => {
     if (!sessionKeyForHistory || sessionKeyForHistory === 'new') return
