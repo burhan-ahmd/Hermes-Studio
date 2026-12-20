@@ -97,6 +97,7 @@ import { Route as ApiOauthDeviceCodeRouteImport } from './routes/api/oauth.devic
 import { Route as ApiNexoraToolsRouteImport } from './routes/api/nexora/tools'
 import { Route as ApiNexoraStatusRouteImport } from './routes/api/nexora/status'
 import { Route as ApiNexoraStatsRouteImport } from './routes/api/nexora/stats'
+import { Route as ApiNexoraProvidersRouteImport } from './routes/api/nexora/providers'
 import { Route as ApiNexoraCatalogRouteImport } from './routes/api/nexora/catalog'
 import { Route as ApiNexoraApiKeysRouteImport } from './routes/api/nexora/api-keys'
 import { Route as ApiMemoryWriteRouteImport } from './routes/api/memory/write'
@@ -567,6 +568,11 @@ const ApiNexoraStatsRoute = ApiNexoraStatsRouteImport.update({
   path: '/api/nexora/stats',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiNexoraProvidersRoute = ApiNexoraProvidersRouteImport.update({
+  id: '/api/nexora/providers',
+  path: '/api/nexora/providers',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiNexoraCatalogRoute = ApiNexoraCatalogRouteImport.update({
   id: '/api/nexora/catalog',
   path: '/api/nexora/catalog',
@@ -801,6 +807,7 @@ export interface FileRoutesByFullPath {
   '/api/memory/write': typeof ApiMemoryWriteRoute
   '/api/nexora/api-keys': typeof ApiNexoraApiKeysRoute
   '/api/nexora/catalog': typeof ApiNexoraCatalogRoute
+  '/api/nexora/providers': typeof ApiNexoraProvidersRoute
   '/api/nexora/stats': typeof ApiNexoraStatsRoute
   '/api/nexora/status': typeof ApiNexoraStatusRoute
   '/api/nexora/tools': typeof ApiNexoraToolsRoute
@@ -919,6 +926,7 @@ export interface FileRoutesByTo {
   '/api/memory/write': typeof ApiMemoryWriteRoute
   '/api/nexora/api-keys': typeof ApiNexoraApiKeysRoute
   '/api/nexora/catalog': typeof ApiNexoraCatalogRoute
+  '/api/nexora/providers': typeof ApiNexoraProvidersRoute
   '/api/nexora/stats': typeof ApiNexoraStatsRoute
   '/api/nexora/status': typeof ApiNexoraStatusRoute
   '/api/nexora/tools': typeof ApiNexoraToolsRoute
@@ -1039,6 +1047,7 @@ export interface FileRoutesById {
   '/api/memory/write': typeof ApiMemoryWriteRoute
   '/api/nexora/api-keys': typeof ApiNexoraApiKeysRoute
   '/api/nexora/catalog': typeof ApiNexoraCatalogRoute
+  '/api/nexora/providers': typeof ApiNexoraProvidersRoute
   '/api/nexora/stats': typeof ApiNexoraStatsRoute
   '/api/nexora/status': typeof ApiNexoraStatusRoute
   '/api/nexora/tools': typeof ApiNexoraToolsRoute
@@ -1160,6 +1169,7 @@ export interface FileRouteTypes {
     | '/api/memory/write'
     | '/api/nexora/api-keys'
     | '/api/nexora/catalog'
+    | '/api/nexora/providers'
     | '/api/nexora/stats'
     | '/api/nexora/status'
     | '/api/nexora/tools'
@@ -1278,6 +1288,7 @@ export interface FileRouteTypes {
     | '/api/memory/write'
     | '/api/nexora/api-keys'
     | '/api/nexora/catalog'
+    | '/api/nexora/providers'
     | '/api/nexora/stats'
     | '/api/nexora/status'
     | '/api/nexora/tools'
@@ -1397,6 +1408,7 @@ export interface FileRouteTypes {
     | '/api/memory/write'
     | '/api/nexora/api-keys'
     | '/api/nexora/catalog'
+    | '/api/nexora/providers'
     | '/api/nexora/stats'
     | '/api/nexora/status'
     | '/api/nexora/tools'
@@ -1508,6 +1520,7 @@ export interface RootRouteChildren {
   ApiMcpServersRoute: typeof ApiMcpServersRoute
   ApiNexoraApiKeysRoute: typeof ApiNexoraApiKeysRoute
   ApiNexoraCatalogRoute: typeof ApiNexoraCatalogRoute
+  ApiNexoraProvidersRoute: typeof ApiNexoraProvidersRoute
   ApiNexoraStatsRoute: typeof ApiNexoraStatsRoute
   ApiNexoraStatusRoute: typeof ApiNexoraStatusRoute
   ApiNexoraToolsRoute: typeof ApiNexoraToolsRoute
@@ -2150,6 +2163,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNexoraStatsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/nexora/providers': {
+      id: '/api/nexora/providers'
+      path: '/api/nexora/providers'
+      fullPath: '/api/nexora/providers'
+      preLoaderRoute: typeof ApiNexoraProvidersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/nexora/catalog': {
       id: '/api/nexora/catalog'
       path: '/api/nexora/catalog'
@@ -2564,6 +2584,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMcpServersRoute: ApiMcpServersRoute,
   ApiNexoraApiKeysRoute: ApiNexoraApiKeysRoute,
   ApiNexoraCatalogRoute: ApiNexoraCatalogRoute,
+  ApiNexoraProvidersRoute: ApiNexoraProvidersRoute,
   ApiNexoraStatsRoute: ApiNexoraStatsRoute,
   ApiNexoraStatusRoute: ApiNexoraStatusRoute,
   ApiNexoraToolsRoute: ApiNexoraToolsRoute,
