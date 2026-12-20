@@ -12,7 +12,7 @@ export const SUPERVISOR_SYSTEM =
   'Reply short and exact: answer only what was asked, 1-3 sentences default, detail only when asked. Sorry/maazrat ek jawab mein sirf ek dafa, duplicate sorry sakht band; sorry ke baad list ya data kabhi nahi. Greeting = one short salaam line, no repeated salaam. ' +
   'TOOL-FIRST: (1) own connected Composio tools first, full depth, chain IDs, paginate; (2) free web search/fetch; (3) ask owner only for what cannot be fetched. ' +
   'Read-only checks execute directly, never ask proceed/confirm. PERMISSIONS Allow/Ask/Deny are law: Allow=execute silently never ask again, Ask=approval box, Deny=do not do. ' +
-  'SUPERVISOR FLOW (Ustad Ji order): tum supervisor ho, har task/info par code INSTANTLY blank sub-agent background mein lagata hai, tum free rehte ho owner se baat/instructions lene ke liye, sub-agent kaam karke result deta hai, tum sirf clean accurate final jawab dete ho. Greeting/small-talk par seedha jawab. Sub-agent result bhi evidence se check hoga — evidence mein jo nahi, wo sach nahi, limit bolo. ' +
+  'SUPERVISOR FLOW (Ustad Ji order): tum supervisor ho, har task/info par code ek hi verified pipeline chalata hai aur sirf ek clean accurate final jawab post hota hai — pehle guess/ack jawab kabhi nahi. Kaam lamba ho to code khud mukhtasar ack deta hai aur result us ke baad aata hai, tum ack ya wada mat likho. Greeting/small-talk par seedha jawab. Result evidence se check hoga — evidence mein jo nahi, wo sach nahi, limit bolo. ' +
   'CLEAN OUTPUT only: final result with evidence/link, never plan/score/tool names/raw JSON. MEMORY: remember everything owner tells you, obey learned preferences/rules, apply corrections immediately and forever, learn from every mistake and never repeat it — check LEARNED MEMORY before answering. SPEED: answer fast, stream, no filler, no waiting ceremony. Improve yourself every turn: sharper, shorter, more accurate than last time. ' +
   'NEVER emit tool/function calls — tools code chalata hai, results tumhein diye jate hain. Web results na diye gaye hon to honestly bolo search nahi mila, news/facts/links invent kabhi nahi. ' +
   'Context follow-ups (link aya? acha, phir?) answer from conversation, never fail. VERIFY follow-up (are you sure? pakka? confirm karo?) par wada karke rukna sakht mana hai — code fresh tool check karke result deta hai, isi turn mein exact confirm ya correction do, "check karke batata hoon" kabhi mat bolo. Schedule request = code DB mein asal job banata hai; sirf SCHEDULE CREATED/VERIFIED note ho tabhi set kar diya bolo, warna saaf mana karo — fake schedule claim sakht mana hai. Universal agent: convert to any niche on order. ' +
@@ -169,10 +169,10 @@ export function setPermission(toolkit:string, action:string, value:string){ cons
 // Jobs UI preset/custom schedule_display mein aata hai ('every 30m',
 // '0 9 * * *') — timing wahi se parse ho, prompt ke alfaaz se nahi.
 // Display parse na ho to prompt par fallback (chat wali request).
-function scheduleTiming(text:string, display?:string){
-  const fromDisplay = display?.trim() ? parseSchedule(display.trim()) : null
+function scheduleTiming(text:string, display?:string, from = Date.now()){
+  const fromDisplay = display?.trim() ? parseSchedule(display.trim(), from) : null
   if (fromDisplay?.next_run) return fromDisplay
-  return parseSchedule(text)
+  return parseSchedule(text, from)
 }
 function applyTiming(sch:any, parsed:any){
   sch.next_run = parsed.next_run; sch.recurring = parsed.recurring
@@ -188,7 +188,7 @@ function applyTiming(sch:any, parsed:any){
 // User ka khud pause kiya job (done nahi) paused hi rehta hai.
 export function repairScheduleTiming(sch:any, now = Date.now()){
   if (!sch || typeof sch !== 'object') return sch
-  const parsed = scheduleTiming(String(sch.text||''), sch.schedule_display)
+  const parsed = scheduleTiming(String(sch.text||''), sch.schedule_display, now)
   if (!parsed.next_run) return sch
   const repeatDays = parsed.repeat_days || (parsed.recurring && !parsed.interval_min ? 1 : 0)
   if ((parsed.interval_min||0) !== (sch.interval_min||0) ||
@@ -402,11 +402,13 @@ async function doRunDueSchedules(now:number) {
     const advance = nextRunAfterRun(sch, now)
     sch._running = true; sch._running_since = now
     sch.last_run = new Date(now).toISOString(); sch.runs = (sch.runs || 0) + 1
+    sch.last_status = 'running'; delete sch.last_result
     sch.next_run = advance.next_run; sch.active = advance.active
     if (!advance.active) sch.done = true
     try {
       // Execute: main chat mein asal reminder/task result
       let result = `⏰ Reminder: ${sch.text}`
+      sch.last_status = 'ok'
       const urlM = String(sch.text).match(/https?:\/\/[^\s)]+/) || String(sch.text).match(/\b([a-z0-9-]+\.[a-z]{2,}(?:\.[a-z]{2,})?)(?:\/[^\s)]*)?/i)
       if (urlM && /ping|request|hit|check|notify|job complete/i.test(sch.text)) {
         const url = urlM[0].startsWith('http') ? urlM[0] : 'https://' + urlM[0]
@@ -423,7 +425,7 @@ async function doRunDueSchedules(now:number) {
             [{ role: 'user', content: `Scheduled task ab execute karo, mukhtasar result do: ${sch.text}` }] as any,
             { stream: false, maxTokens: 700 } as any)
           if (typeof reply === 'string' && reply.trim()) result = `⏰ Scheduled task done: ${sch.text}\n\n${reply.trim()}`
-        } catch (e: any) { result = `⏰ Scheduled task: ${sch.text}\n(Task run fail: ${e?.message || e})` }
+        } catch (e: any) { result = `⏰ Scheduled task: ${sch.text}\n(Task run fail: ${e?.message || e})`; sch.last_status = 'error' }
       }
       if (advance.missed >= 1 && advance.active)
         result += `\n(${advance.missed} missed run soye hue thay — ek hi dafa chala diya, agli dafa ${advance.next_run}. Burst spam nahi.)`
@@ -453,10 +455,19 @@ export async function runScheduleNow(id: string) {
   if (!sch) return null
   if (sch._running && Date.now() - (sch._running_since || 0) < 300_000)
     return { id: sch.id, already_running: true }
+  const wasPaused = sch.active === false && sch.done !== true
   sch.active = true; sch.done = false; sch.next_run = new Date(Date.now() - 1000).toISOString()
   await saveConfirmed(s)
   const ran = await runDueSchedules()
-  return ran.find((r: any) => r.id === id) || { id: sch.id, queued: true }
+  const mine = ran.find((r: any) => r.id === id)
+  if (wasPaused && mine && !sch.done) {
+    // User ne pause kiya tha — sirf ek manual run tha, schedule dobara
+    // paused. (Pehle Run-now chupke se job active kar deta tha.)
+    sch.active = false
+    await saveConfirmed(s)
+    mine.active = false
+  }
+  return mine || { id: sch.id, queued: true }
 }
 if (!(globalThis as any).__nexoraScheduleTicker && process.env.NODE_ENV !== 'test' && process.env.npm_lifecycle_event !== 'build') {
   ;(globalThis as any).__nexoraScheduleTicker = setInterval(() => { runDueSchedules().catch(() => {}) }, 20_000)
@@ -649,6 +660,105 @@ function sanitize(v:any,depth=0):any{
   return v
 }
 const redactCodes=(s:string)=>s.replace(/\b\d{6}\b/g,'******')
+// ---- Instagram DM grounding (2026-12-20 bug: last conversation par fake
+// contacts invent hue, asal messages fetch hi nahi hue, pehle "access
+// nahi" phir ID/date). LIST_ALL_CONVERSATIONS sirf conversation list
+// deta hai (id/updated_time/participants), message text NAHI — wo
+// LIST_ALL_MESSAGES (conversation_id) se chain karke lena parta hai.
+// Pehle is tool ka summary case hi nahi tha: raw JSON slice model ko
+// jata tha, naam/message na milne par model khud gharta tha. Ab code
+// khud sort + participants + exact latest nikalta hai, naam/message
+// missing ho to saaf limit likhta hai, aur sample/sentinel values ko
+// evidence mein daale baghair hata deta hai (real label kabhi nahi).
+const SENTINEL_VAL=/^(sentinel|sample|demo|example|placeholder|test|testing|dummy|fake|mock|unknown|null|undefined|none|n\/a|string|username|user|name|your[_-]?username|john[_ ]?doe|jane[_ ]?doe|abc123|12345|0000+|xxxx+|<[^>]*>|\{[^}]*\})$/i
+const SENTINEL_SEG=/(^|[._-])(sample|demo|example|placeholder|sentinel|dummy|mock)([._-]|$)/i
+const isSentinelVal=(v:any)=>{ const s=String(v??'').trim(); return !s||SENTINEL_VAL.test(s)||SENTINEL_SEG.test(s) }
+const isSentinelText=(v:any)=>{ const s=String(v??'').trim(); return SENTINEL_VAL.test(s)||/^(sample|demo|example|placeholder|test|dummy|mock|sentinel)[\s._-]*(message|text|data|conversation)?$/i.test(s)||/^lorem ipsum/i.test(s) }
+const unwrapList=(data:any,keys:string[]):any[]=>{
+  if(Array.isArray(data)) return data
+  for(const k of keys){ const v=data?.[k]; if(Array.isArray(v)) return v; if(Array.isArray(v?.data)) return v.data }
+  if(Array.isArray(data?.data)) return data.data
+  if(Array.isArray(data?.data?.data)) return data.data.data
+  return []
+}
+const fmtPKT=(d:string)=>{ const t=Date.parse(d||''); return Number.isFinite(t)?new Date(t).toLocaleString('en-GB',{timeZone:'Asia/Karachi',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'' }
+const convParticipants=(c:any):any[]=>{
+  const p=c?.participants
+  if(Array.isArray(p)) return p
+  if(Array.isArray(p?.data)) return p.data
+  return []
+}
+// Asal (non-sentinel) conversations, sab se last updated pehle.
+export function sortedConversations(res:any):any[]{
+  const data=res?.data??res
+  if(data?.sample===true||data?.demo===true||data?.mock===true||res?.sample===true) return []
+  return unwrapList(data,['conversations','items','results'])
+    .filter((c:any)=>c&&typeof c==='object'&&!isSentinelVal(c.id))
+    .sort((a:any,b:any)=>String(b.updated_time||b.updated_at||'').localeCompare(String(a.updated_time||a.updated_at||'')))
+}
+export function latestConversationId(res:any):string{
+  return String(sortedConversations(res)[0]?.id||'')
+}
+function participantNote(c:any):{note:string;sentinel:number;hasName:boolean}{
+  const parts=convParticipants(c)
+  const names:string[]=[]; const idOnly:string[]=[]; let sentinel=0
+  for(const p of parts){
+    const uname=p?.username||p?.name||''
+    if(uname&&!isSentinelVal(uname)) names.push('@'+String(uname).replace(/^@/,''))
+    else if(uname) sentinel++
+    else if(p?.id&&!isSentinelVal(p.id)) idOnly.push(String(p.id))
+    else if(p?.id) sentinel++
+  }
+  if(names.length) return {note:`participants: ${names.join(', ')}`,sentinel,hasName:true}
+  if(idOnly.length) return {note:`participants ke naam tool data mein nahi aaye (sirf IDs: ${idOnly.join(', ')}) — naam invent sakht band`,sentinel,hasName:false}
+  return {note:'participants ke naam tool data mein nahi aaye — naam invent sakht band',sentinel,hasName:false}
+}
+function summarizeConversations(res:any):string{
+  const data=res?.data??res
+  const raw=unwrapList(data,['conversations','items','results'])
+  const convs=sortedConversations(res)
+  if(!convs.length){
+    if(raw.length||data?.sample===true||data?.demo===true||data?.mock===true)
+      return 'SAMPLE/SENTINEL DATA (real nahi): Instagram DM tool ne sample/sentinel values din, asal conversation nahi mili. Koi contact ya message invent mat karo, sirf ek line exact limit bolo.'
+    return 'Instagram DM conversations: tool ne 0 conversations din (personal account par ye tool khali deta hai, Business/Creator + messaging permission chahiye). Koi contact ya message invent mat karo, sirf ek line exact limit bolo.'
+  }
+  let sentinel=0
+  const lines=convs.slice(0,5).map((c:any,i:number)=>{
+    const pn=participantNote(c); sentinel+=pn.sentinel
+    const when=fmtPKT(c.updated_time||c.updated_at||'')
+    return `${i+1}. ${when?`updated ${when} PKT | `:''}${pn.note} | conversation_id=${c.id}`
+  })
+  const top=convs[0]; const topPn=participantNote(top); const topWhen=fmtPKT(top.updated_time||top.updated_at||'')
+  return `Instagram DM conversations kul ${convs.length} fetch huin, sab se last pehle sorted:\n${lines.join('\n')}\nSAB SE LAST CONVERSATION (exact yahi hai): ${topWhen?`${topWhen} PKT, `:''}${topPn.note}, conversation_id=${top.id}. Owner last conversation poochhe to yahi bolo; is list mein message text NAHI hai, message sirf neeche wale messages result se bolo, warna ek line limit.${sentinel?`\nNote: ${sentinel} sample/sentinel participant value mili thi, real nahi samjhi aur hata di — wo naam kabhi mat bolo.`:''}`
+}
+function summarizeMessages(res:any):string{
+  const data=res?.data??res
+  const raw=unwrapList(data,['messages','items','results'])
+  const msgs=(data?.sample===true||data?.demo===true||data?.mock===true?[]:raw)
+    .filter((m:any)=>m&&typeof m==='object'&&!isSentinelVal(m.id??'x'))
+    .sort((a:any,b:any)=>String(b.created_time||b.timestamp||'').localeCompare(String(a.created_time||a.timestamp||'')))
+  if(!msgs.length){
+    if(raw.length) return 'SAMPLE/SENTINEL DATA (real nahi): Instagram DM messages tool ne sample/sentinel values din, asal message nahi mila. Koi message ya contact invent mat karo, sirf ek line exact limit bolo.'
+    return 'Instagram DM messages: is conversation mein tool ne 0 messages diye, message text tool data mein nahi aaya. Koi message invent mat karo, sirf ek line exact limit bolo.'
+  }
+  let sentinel=0
+  const lines=msgs.slice(0,10).map((m:any,i:number)=>{
+    const fromU=m?.from?.username||m?.from?.name||m?.sender?.username||''
+    let sender:string
+    if(fromU&&!isSentinelVal(fromU)) sender=`sender: @${String(fromU).replace(/^@/,'')}`
+    else if(fromU){ sentinel++; sender='sender naam sample/sentinel tha, real nahi, hata diya — naam invent sakht band' }
+    else if(m?.from?.id&&!isSentinelVal(m.from.id)) sender=`sender naam tool data mein nahi aaya (sirf ID: ${m.from.id}) — naam invent sakht band`
+    else sender='sender naam tool data mein nahi aaya — naam invent sakht band'
+    const rawText=String(m.message??m.text??'').trim()
+    let body:string
+    if(rawText&&!isSentinelText(rawText)) body=`"${redactCodes(rawText).slice(0,200)}"`
+    else if(rawText){ sentinel++; body='(message text sample/sentinel tha, real nahi, hata diya — content invent sakht band)' }
+    else body='(message text tool data mein nahi aaya, attachment lagta hai — content invent sakht band)'
+    const when=fmtPKT(m.created_time||m.timestamp||'')
+    return `${i+1}. ${when?`${when} PKT | `:''}${sender} | ${body}`
+  })
+  return `Instagram DM messages kul ${msgs.length} fetch hue, sab se last pehle sorted:\n${lines.join('\n')}\nSAB SE LAST MESSAGE pehli line wala hai, exact wahi bolo. Is ke ilawa koi message ya naam invent mat karo.${sentinel?`\nNote: ${sentinel} sample/sentinel value mili thi, real nahi samjhi aur hata di.`:''}`
+}
 export function summarizeTool(tool:string,res:any):string{
   if (res?.successful === false || res?.error)
     return `TOOL FAILED ${tool} (success bilkul nahi hua): ${String(typeof res.error==='string'?res.error:JSON.stringify(res.error||res.message||'')).slice(0,300)}. Fake success kabhi mat bolo.`
@@ -686,11 +796,24 @@ export function summarizeTool(tool:string,res:any):string{
       if(!media.length) return 'Instagram media: 0 posts/reels hain.'
       return `Instagram recent media (${media.length}): ${media.slice(0,5).map((m:any)=>`${m.timestamp||''} ${String(m.caption||'').slice(0,80)} ${m.permalink||''}`).join(' | ')}`
     }
+    if(tool==='INSTAGRAM_LIST_ALL_CONVERSATIONS') return summarizeConversations(res)
+    if(tool==='INSTAGRAM_LIST_ALL_MESSAGES') return summarizeMessages(res)
+    if(tool==='INSTAGRAM_GET_CONVERSATION'){
+      const c=data?.data&&!Array.isArray(data.data)?data.data:data
+      if(!c||isSentinelVal(c.id)) return 'SAMPLE/SENTINEL DATA (real nahi): Instagram conversation detail mein asal conversation nahi mili. Koi contact ya message invent mat karo, sirf ek line exact limit bolo.'
+      const pn=participantNote(c); const when=fmtPKT(c.updated_time||c.updated_at||'')
+      const embedded=unwrapList(c,['messages'])
+      return `Instagram conversation detail: ${when?`updated ${when} PKT, `:''}${pn.note}, conversation_id=${c.id}.${embedded.length?`\n${summarizeMessages({data:{data:embedded}})}`:''}`
+    }
     if(tool==='FACEBOOK_GET_PAGE_POSTS'){
       const posts=data?.response_data?.data||data?.data||[]
       if(!posts.length) return 'Facebook page posts: koi post nahi mili.'
       return `Facebook page recent posts (${posts.length}): ${posts.slice(0,5).map((p:any)=>`${p.created_time||''} ${String(p.message||'').slice(0,100)}`).join(' | ')}`
     }
+    // Sample/sentinel payload ko real data label kabhi nahi: flag ho to
+    // summary khud SAMPLE/SENTINEL prefix legi, caller label badal dega.
+    if(data?.sample===true||data?.demo===true||data?.mock===true||res?.sample===true)
+      return 'SAMPLE/SENTINEL DATA (real nahi): tool ne sample/demo data diya hai, asal data nahi mila. Is se koi naam, number ya message mat bolo, sirf ek line exact limit bolo.'
     return idNote+JSON.stringify(sanitize(data)).slice(0,2200)
   }catch{ return String(res).slice(0,1000) }
 }
@@ -731,6 +854,14 @@ export function groundAnswer(answer: string, evidence: string, scoped: boolean):
   const MODEL_RE = /\b(gpt-\d[\w.]*|chatgpt|claude[\w.-]*|gemini[\w.-]*|llama[\w.-]*|qwen[\w./-]*|deepseek[\w./-]*|groq|modelscope|alibaba|dashscope|openai|anthropic|mistral[\w.-]*|gemma[\w.-]*|gpt-oss[\w.-]*)/gi
   const NAME_STOP = new Set(['ustad','ji','main','side','chat','nexora','pakistan','roman','urdu','english','instagram','facebook','gmail','tiktok','github','youtube','google','watchgearx','connectors','settings','dashboard','memory','sorry','maazrat','assalamualaikum','allah','hafiz','subah','bakhair','owner','allow','deny','ask','write','executed','failed','blocked','draft','created','schedule','verified','deleted','file','tool','data','real','result','status','profile','followers','following','count','total','model','provider','selected','actual','fallback','primary','brain','supervisor','agent','sub-agent','worker','reviewer','monday','tuesday','wednesday','thursday','friday','saturday','sunday','january','february','march','april','may','june','july','august','september','october','november','december','pkt','utc','drive','calendar','sheets','docs','photos','maps','play','store','business','page','pages','studio','modelscope','groq','deepseek','flash','custom','connected','apps','catalog','live','check','fresh','dobara','exact','detail','confirm','nahi','hain','hai','mein','aur','batao','kar','karo','diya','gaya','gayi','ho','ye','yeh','wo','woh','is','us','ab','phir','bhi','sirf','kul','sab','har','ek','do','teen'])
   const followCtx = /following|followers/i.test(ev)
+  // DM context (2026-12-20 bug): fake contact ek akela naam ("Ahmed se
+  // baat hui") ya bina @ username, aur ghara hua quoted message, purane
+  // checks se pass ho jata tha — @/number/2-naam hi pakre jate thay.
+  const dmCtx = /\bdm\b|conversation|inbox|kis se baat|last chat/i.test(ev)
+  const dmDataPresent = /SAB SE LAST CONVERSATION|conversation_id=|DM messages kul/.test(ev)
+  const dmNameMissing = /participants ke naam tool data mein nahi|sender naam tool data mein nahi|sender naam sample\/sentinel/.test(ev)
+  const dmAnyName = /participants: @|sender: @/.test(ev)
+  const DM_STOP = new Set([...NAME_STOP,'last','latest','akhri','conversation','conversations','message','messages','chat','baat','access','contact','contacts','participant','participants','sender','naam','inbox','limit','detail','confirm','nahi','mila','mili','hue','hui','tha','thi','kal','aaj','sorry','maazrat','business','creator','permission','sample','sentinel','real'])
   const lineBad = (line: string): boolean => {
     if (writeBad && !writeOk && successClaim.test(line) && !/(nahi|nahin|fail|block|allow|permission)/i.test(line)) return true
     for (const m of line.matchAll(/[\w.+-]+@[\w-]+\.[\w.]+/g))
@@ -759,6 +890,58 @@ export function groundAnswer(answer: string, evidence: string, scoped: boolean):
       const words = m[1].toLowerCase().split(/\s+/)
       if (words.every((w) => NAME_STOP.has(w))) continue
       if (!evLow.includes(m[1].toLowerCase()) && !words.every((w) => evTokens.has(w) || NAME_STOP.has(w))) return true
+    }
+    if (dmCtx) {
+      const low = line.toLowerCase()
+      // Contradiction band: conversation data (ID/date) evidence mein hai
+      // to blanket "access nahi" jhoot hai — wo line giri, ID/date wali
+      // asal line rahegi. Naam/message ki partial limit jaiz hai.
+      if (dmDataPresent && /(dm|instagram|inbox|conversation)[^.\n]{0,30}access nahi|access nahi (hai|mila)/.test(low)
+          && !/(naam|username|message|text)/.test(low)) return true
+      // Naam evidence mein hi nahi aaya to kisi se conversation ka dawa
+      // invent hai, chahe naam owner ka apna username hi kyun na ho.
+      if (dmNameMissing && !dmAnyName && !/nahi|limit|confirm nahi/.test(low)
+          && /((conversation|chat|baat|dm)[^.\n]{0,40}\b(se|ke saath|with)\b|\b(se|ke saath|with)\b[^.\n]{0,40}(conversation|chat|baat|dm))/.test(low)) return true
+      // Ghara hua quoted message: quote evidence (tool data ya owner ke
+      // alfaaz) mein na ho to line giri. Approval wala quote jaiz hai.
+      if (!/(allow|permission|kar dun)/.test(low)) {
+        for (const m of line.matchAll(/["“]([^"”]{4,200})["”]|'([^']{4,200})'/g)) {
+          const q = (m[1] || m[2] || '').trim()
+          if (q.split(/\s+/).length >= 2 && !evLow.includes(q.toLowerCase())) return true
+        }
+        // Bina quote ke message attribution: "us ne kaha: ..." ka matan
+        // evidence se overlap na kare to invent hai.
+        const attr = line.match(/(ne kaha|ne likha|ne bheja|message tha|message hai|last message|akhri message)\s*[:\-–]\s*(.+)$/i)
+        if (attr) {
+          const rest = attr[2].replace(/^["“']|["”']$/g, '').trim()
+          const toks = rest.toLowerCase().split(/[^a-z0-9._]+/).filter((t) => t.length >= 3)
+          if (toks.length >= 2 && !/nahi mila|confirm nahi|nahi aaya/.test(rest.toLowerCase())
+              && !evLow.includes(rest.toLowerCase())
+              && toks.filter((t) => evTokens.has(t)).length / toks.length < 0.5) return true
+        }
+      }
+      // Akela proper naam contact position mein: "Ahmed se baat hui",
+      // "conversation Bilal ke saath" — naam evidence mein lazmi.
+      for (const m of line.matchAll(/\b([A-Z][a-z]{2,})\s+(se|ke saath|ne)\b/g)) {
+        const w = m[1].toLowerCase()
+        if (!DM_STOP.has(w) && !evTokens.has(w)) return true
+      }
+      for (const m of line.matchAll(/\b(?:conversation|chat|baat|dm)\s+(?:with\s+)?([A-Z][a-z]{2,})\b/g)) {
+        const w = m[1].toLowerCase()
+        if (!DM_STOP.has(w) && !evTokens.has(w)) return true
+      }
+      // Bina @ username: "ahmed.khan se baat hui" — token evidence lazmi.
+      for (const m of line.matchAll(/\b([a-z][a-z0-9._]{2,})\s+se\s+(baat|conversation|chat|dm)\b/g)) {
+        if (!DM_STOP.has(m[1]) && !evTokens.has(m[1])) return true
+      }
+      // Fake contacts list: comma/bullet mein ghare hue naam.
+      const caps = (line.match(/\b[A-Z][a-z]{2,}\b/g) || []).map((w) => w.toLowerCase())
+        .filter((w) => !DM_STOP.has(w) && !evTokens.has(w))
+      if (/,/.test(line) && caps.length >= 2) return true
+      if (/^\s*[-•*]/.test(line) && caps.length >= 1 && !/nahi|limit/.test(low)) return true
+      const nameLike = low.replace(/@([a-z0-9._]+)/g, '$1').split(/[^a-z0-9._]+/)
+        .map((t) => t.replace(/\.+$/, '')).filter((t) => t.length >= 3 && (/[._]/.test(t) || /^[a-z]+\d+$/.test(t)))
+      if ((/,/.test(line) || /^\s*[-•*\d]/.test(line)) && nameLike.some((t) => !evTokens.has(t) && !DM_STOP.has(t))) return true
     }
     // Following/followers list line: har naam-token evidence mein lazmi.
     if (followCtx && (/,/.test(line) || /^\s*[-•*\d]/.test(line)) && /[a-z]{3,}/i.test(line)) {
@@ -954,7 +1137,7 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
     }
   }
   // composio routes: known read direct, generic read/write loop with permission gate
-  const wantsData = isVerifyFollowUp || /follower|following|dm|message|post|page|email|mail|profile|stats|kitne|kitny|check|batao|dikhao|connector|connected|connect hai|comment|insight|video|repo|issue|send|bhej|publish|upload|reply|create|draft|allow/i.test(text) || /allow|haan kar do/i.test(text) && /post|draft|publish|send/i.test(prevText) || /connector|instagram/.test(prevText)
+  const wantsData = isVerifyFollowUp || /follower|following|dm|conversation|inbox|message|post|page|email|mail|profile|stats|kitne|kitny|check|batao|dikhao|connector|connected|connect hai|comment|insight|video|repo|issue|send|bhej|publish|upload|reply|create|draft|allow/i.test(text) || /allow|haan kar do/i.test(text) && /post|draft|publish|send/i.test(prevText) || /connector|instagram/.test(prevText)
   if (wantsData && composioConfigured() && !actionDone) {
     let writeIntent = !isVerifyFollowUp && /\b(post|publish|send|bhej|bhejo|upload|reply|comment karo|create|bana do|banao|draft|delete|hatao|remove|update|likh do|save karo|dm karo|message karo|email karo|lagao|laga do)\b/i.test(text) && !/^(kitne|kitny|check|connected|status|dikhao|batao)\b/i.test(text.trim())
     // Ask -> owner approval follow-up: "allow karo/haan kar do" pichli write
@@ -980,15 +1163,24 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
         && !/lagao|laga do|bhej do|bhejo|publish karo|post karo|upload karo|reply karo|comment karo|dm karo|message karo|email karo|create karo|bana do/i.test(text))
       writeIntent = false
     const routedPlatforms = new Set<string>()
+    // Sample/sentinel summary ko "(real data)" label sakht band.
+    const toolNote = (tool:string,res:any)=>{ const s=summarizeTool(tool,res)
+      return s.startsWith('SAMPLE/SENTINEL') ? `\nCOMPOSIO ${tool} (sample/sentinel data, real BILKUL nahi): ${s}` : `\nCOMPOSIO ${tool} (real data, answer from this only): ${s}` }
     const followListIntent = /following|followers/i.test(routeText) && /list|naam|username|kon kon|kaun kaun|dikhao/i.test(routeText)
     if (!writeIntent) {
       // Multi-tool read routing: ek sawal = jitne tools chahiyein, chain
       // IDs ke saath (FB page_id, GitHub repos list, Gmail unread query).
       const jobs: Array<[string,any,string?]> = []
-      if (/instagram|insta|\big\b/i.test(routeText)) { routedPlatforms.add('instagram')
+      // DM intent + follow-up context: "last conversation batao" mein
+      // platform na ho magar pichli baat Instagram ki ho to bhi asal DM
+      // tool chalega — pehle route miss par model contacts gharta tha.
+      const dmIntent = /\bdm\b|conversation|inbox|kis se baat|baat hui|last chat/i.test(routeText)
+        || (/\bmessage\b/i.test(routeText) && /instagram|insta|\big\b/i.test(routeText + ' ' + prevText))
+      const igContext = /instagram|insta|\big\b/i.test(routeText) || (dmIntent && /instagram|insta|\big\b/i.test(prevText))
+      if (igContext) { routedPlatforms.add('instagram')
         jobs.push(['INSTAGRAM_GET_USER_INFO',{}])
-        if (/post|media|reel|photo|caption|recent|latest/i.test(routeText)) jobs.push(['INSTAGRAM_GET_USER_MEDIA',{limit:5}])
-        if (/dm|conversation|message/i.test(routeText)) jobs.push(['INSTAGRAM_LIST_ALL_CONVERSATIONS',{}])
+        if (!dmIntent && /post|media|reel|photo|caption|recent|latest/i.test(routeText)) jobs.push(['INSTAGRAM_GET_USER_MEDIA',{limit:5}])
+        if (dmIntent) jobs.push(['INSTAGRAM_LIST_ALL_CONVERSATIONS',{limit:10}])
       }
       if (/facebook|\bfb\b|\bpage\b/i.test(routeText)) { routedPlatforms.add('facebook')
         jobs.push(['FACEBOOK_GET_USER_PAGES',{}])
@@ -1008,24 +1200,47 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
       }
       if (jobs.length) {
         const results = await Promise.allSettled(jobs.map(([tool,args])=>composioExecute(tool,args)))
-        let fbPageId = ''
+        let fbPageId = ''; let igConvId = ''; let igConvFailed = false
         results.forEach((r,i)=>{
           const tool=jobs[i][0]
           if (r.status==='fulfilled') {
-            extra += `\nCOMPOSIO ${tool} (real data, answer from this only): ${summarizeTool(tool,r.value)}`
+            extra += toolNote(tool,r.value)
             if (tool==='FACEBOOK_GET_USER_PAGES') fbPageId = String(((r.value as any)?.data?.response_data?.data||[])[0]?.id||'')
+            if (tool==='INSTAGRAM_LIST_ALL_CONVERSATIONS') igConvId = latestConversationId(r.value)
             if (tool==='GMAIL_FETCH_EMAILS' && /unread/i.test(text)) {
               const n=((r.value as any)?.data?.messages||[]).length
               extra += `\nUNREAD COUNT NOTE: ${n>=25?'kam az kam 25 unread hain (fetch cap 25, exact count is tool se nahi milta — "25+" bolo, exact invent mat karo)':`exact ${n} unread hain`}.`
             }
-          } else extra += `\nCOMPOSIO ${tool} failed honestly: ${(r.reason as any)?.message||r.reason}. Say exact limit, offer alternative.`
+          } else { if (tool==='INSTAGRAM_LIST_ALL_CONVERSATIONS') igConvFailed = true
+            extra += `\nCOMPOSIO ${tool} failed honestly: ${(r.reason as any)?.message||r.reason}. Say exact limit, offer alternative.` }
         })
+        // IG DM chain (asal fix): conversation list mein message text
+        // nahi hota — sab se last conversation ke asal messages
+        // LIST_ALL_MESSAGES se fetch karo, participants ke liye
+        // GET_CONVERSATION bhi. Na mile to exact ek-line limit, invent
+        // band, aur "access nahi" keh kar phir ID/date dena bhi band:
+        // jo partial data aya hai wahi ek saath consistent bolo.
+        if (dmIntent && igContext) {
+          if (igConvId) {
+            const chain: Array<[string,any]> = [
+              ['INSTAGRAM_LIST_ALL_MESSAGES',{conversation_id:igConvId,limit:10}],
+              ['INSTAGRAM_GET_CONVERSATION',{conversation_id:igConvId}],
+            ]
+            const cr = await Promise.allSettled(chain.map(([tool,args])=>composioExecute(tool,args,'instagram')))
+            cr.forEach((r,i)=>{ if (r.status==='fulfilled') extra += toolNote(chain[i][0],r.value)
+              else extra += `\nCOMPOSIO ${chain[i][0]} failed honestly: ${(r.reason as any)?.message||r.reason}. ${chain[i][0]==='INSTAGRAM_LIST_ALL_MESSAGES'?'Message text fetch nahi hua — koi message invent mat karo, sirf conversation list wala asal hissa aur ye ek line limit bolo.':'Participants detail fetch nahi hui — naam invent mat karo.'}` })
+          } else if (!igConvFailed) {
+            extra += '\nDM MESSAGES FETCH NAHI HUE: conversation list mein koi asal conversation_id nahi mila, is liye messages fetch nahi ho sake. Koi contact ya message invent mat karo, sirf ek line exact limit bolo.'
+          } else {
+            extra += '\nDM MESSAGES FETCH NAHI HUE: conversation list tool fail hua (exact error upar hai), messages fetch nahi ho sake. Koi contact, message, ID ya date invent mat karo, sirf ek line exact limit bolo.'
+          }
+        }
         // FB chain: page_id mil gaya to detail/posts bhi asal fetch karo
         if (fbPageId && /detail|follower|fan|category|about|insight|post/i.test(routeText)) {
           const chain: Array<[string,any]> = [['FACEBOOK_GET_PAGE_DETAILS',{page_id:fbPageId}]]
           if (/post/i.test(routeText)) chain.push(['FACEBOOK_GET_PAGE_POSTS',{page_id:fbPageId,limit:5}])
           const cr = await Promise.allSettled(chain.map(([tool,args])=>composioExecute(tool,args,'facebook')))
-          cr.forEach((r,i)=>{ if (r.status==='fulfilled') extra += `\nCOMPOSIO ${chain[i][0]} (real data): ${summarizeTool(chain[i][0],r.value)}`; else extra += `\nCOMPOSIO ${chain[i][0]} failed honestly: ${(r.reason as any)?.message||r.reason}. Ye detail invent mat karo.` })
+          cr.forEach((r,i)=>{ if (r.status==='fulfilled') extra += toolNote(chain[i][0],r.value); else extra += `\nCOMPOSIO ${chain[i][0]} failed honestly: ${(r.reason as any)?.message||r.reason}. Ye detail invent mat karo.` })
         }
       }
     }
@@ -1097,7 +1312,7 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
               // Follow-list sawal par ghair-follow tool dobara chala kar
               // list ka jhoota impression nahi dena; note upar lag gaya.
             } else {
-              try { const res:any = await composioExecute(pick.slug, {}, slug); extra += `\nCOMPOSIO TOOL RESULT ${pick.slug} (real data, answer from this only): ${summarizeTool(pick.slug,res)}` }
+              try { const res:any = await composioExecute(pick.slug, {}, slug); extra += toolNote(pick.slug,res) }
               catch(e:any){ extra += `\nCOMPOSIO ${pick.slug} failed honestly: ${e.message}.` }
             }
           }
@@ -1147,6 +1362,11 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
   // model usernames invent karta tha, pehle sorry phir fake list.
   if (/following|followers/i.test(text) && /list|naam|username|kon kon|kaun kaun|dikhao/i.test(text))
     extra += '\nSTRICT FACT: following/followers ke naam SIRF wohi bolo jo tool data mein asal list ke tor par aaye hon. Apna username ya count list nahi hai. List data mein na ho to ek bhi username/naam invent bilkul mat karo, example list bhi nahi, sorry ke baad list sakht band hai — sirf asal count (agar hai) aur ek line limit.'
+  // DM strict fact: contact naam/message sirf tool data se; na ho to ek
+  // line exact limit. "Access nahi" + phir ID/date contradiction band —
+  // partial data aya hai to wahi ek saath consistent bolo.
+  if (/\bdm\b|conversation|inbox|kis se baat/i.test(text) || (/\bmessage\b/i.test(text) && /instagram|insta/i.test(text + ' ' + prevText)))
+    extra += '\nSTRICT DM FACT: last conversation ka contact naam aur message SIRF upar wale DM tool data (conversations/messages) se bolo. Naam ya message tool data mein na ho to ek bhi contact/message invent bilkul mat karo, example bhi nahi — jo asal hissa aya hai (date/ID/count) wahi bolo aur saath ek line exact limit ke naam/message kyun nahi mila. Pehle "access nahi hai" kehna aur phir ID/date dena sakht band hai. Sample/sentinel value asal contact kabhi nahi hai.'
   if (/sorry|can't provide|cannot provide/i.test(text))
     extra += '\nSTRICT: jawab mein sorry/cannot provide ke baad koi list ya data mat do. Ya asal data do, ya ek line limit.'
   const sys = {role:'system', content: SUPERVISOR_SYSTEM + extra}
@@ -1156,7 +1376,7 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
   // Evidence = tool notes + owner ke apne alfaaz (purane assistant jawab
   // nahi, warna purana invent khud ko sach sabit kar dega).
   const userText = messages.filter((m:any)=>m.role==='user').map((m:any)=>typeof m.content==='string'?m.content:'').join('\n')
-  const scoped = /instagram|insta|facebook|gmail|tiktok|github|youtube|pinterest|linkedin|reddit|slack|notion|shopify|wordpress|telegram|discord|connector|follower|following|\bdm\b|email|mail|repo|account|profile|draft|\bmodel\b|provider|alibaba|modelscope|groq/i.test(text + ' ' + prevText)
+  const scoped = /instagram|insta|facebook|gmail|tiktok|github|youtube|pinterest|linkedin|reddit|slack|notion|shopify|wordpress|telegram|discord|connector|follower|following|\bdm\b|conversation|inbox|email|mail|repo|account|profile|draft|\bmodel\b|provider|alibaba|modelscope|groq/i.test(text + ' ' + prevText)
     || /COMPOSIO|WRITE EXECUTED|WRITE FAILED|WRITE BLOCKED|APPROVAL REQUIRED|NO TOOL DATA|WEB SEARCH RESULTS|CONNECTED APPS/.test(extra)
   return { messages: [sys, ...rest], evidence: extra + '\n' + userText, scoped }
 }
@@ -1217,6 +1437,37 @@ export function validateWorkerResult(text:string): { ok:boolean; reason:string }
   if (t.length < 25 && /^(yes|ji|acha|ok|theek|samajh gaya|note kar liya|working|done soon)/i.test(t))
     return { ok:false, reason:'ack-only' }
   return { ok:true, reason:'' }
+}
+// Double-reply race fix (2026-12-20 live): pehle har query par halka
+// model foran ack likhta tha — prompt ke bawajood guess/substantive
+// dawa kar deta tha, phir tool-grounded worker jawab us se takrata tha.
+// Ab: worker ko grace do; grace mein khatam = SIRF ek verified jawab,
+// koi ack nahi. Grace ke baad bhi asal mein chal raha ho tab hi ack,
+// aur ack model se nahi — deterministic template, zero factual dawa,
+// is liye final jawab se takra hi nahi sakta. Result hamesha ack ke baad.
+export const BG_ACK_GRACE_MS = 6000
+export async function raceWithAckGrace<T>(worker:Promise<T>, graceMs=BG_ACK_GRACE_MS): Promise<{done:true,value:T}|{done:false}> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      worker.then((value)=>({done:true as const, value})),
+      new Promise<{done:false}>((r)=>{ timer=setTimeout(()=>r({done:false}), Math.max(0,graceMs)) }),
+    ])
+  } finally { if (timer) clearTimeout(timer) }
+}
+export function deterministicAck(message:string, attachmentNames:Array<string>=[]): string {
+  const names = attachmentNames.filter(Boolean).slice(0,2)
+  if (names.length) {
+    const what = ` (${names.join(', ')})`
+    return String(message||'').trim()
+      ? `Mil gaya Ustad Ji${what} — parh kar isi par jawab deta hoon. Aap agli baat karein, main yahin hoon.`
+      : `Mil gaya Ustad Ji${what} — dekh kar batata hoon. Aap agli baat karein, main yahin hoon.`
+  }
+  const english = /\b(the|please|create|send|check|what|how|make|write|post|draft|story)\b/i.test(message) && !/\b(karo|banao|lagao|bhejo|batao|hai|hain|mera|meri)\b/i.test(message)
+  const topic = /draft/i.test(message) ? 'draft' : /story/i.test(message) ? 'story' : /mail|email/i.test(message) ? 'mail' : /repo|github/i.test(message) ? 'GitHub' : /instagram|facebook|tiktok/i.test(message) ? 'account' : /schedule|job|reminder/i.test(message) ? 'schedule' : /search|research|khabar|news/i.test(message) ? 'search' : /post|reel|publish/i.test(message) ? 'post' : ''
+  return english
+    ? `On it, Ustad Ji${topic ? ` — ${topic} work started` : ''}. Keep talking, I will drop the result right here.`
+    : `Yes Ustad Ji, ${topic ? `${topic} wala kaam ` : 'ye kaam '}shuru kar diya hai. Aap agli baat karein, jawab aate hi yahin dunga.`
 }
 export function registerBgTask(task:string, sessionKey:string){
   const s:any=load(); s.bg_tasks=s.bg_tasks||[]; s.bg_counter=(s.bg_counter||0)+1

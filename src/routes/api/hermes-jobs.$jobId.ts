@@ -3,7 +3,7 @@
  */
 import { createFileRoute } from '@tanstack/react-router'
 import { nexoraStore, deleteScheduleConfirmed, updateScheduleConfirmed, runScheduleNow, ensureHydrated, parseSchedule } from '../../server/nexora-brain'
-const pJob=(x:any)=>x?{id:x.id,name:x.name||String(x.text||'').slice(0,60),prompt:x.text||'',schedule:x.schedule_display?{display:x.schedule_display}:{},schedule_display:x.schedule_display||x.text,enabled:x.active!==false,state:x.active===false?'paused':'scheduled',created_at:x.created,run_count:x.runs||0,next_run_at:x.next_run||null,last_run_at:x.last_run||null,last_run_success:x.last_run?(x.last_status==='error'||/\(fail|run fail/i.test(String(x.last_result||''))?false:true):null}:null
+import { portableJob as pJob, portableJobOutputs } from '../../server/portable-job'
 const pFind=(id:string)=>nexoraStore().schedules.find((x:any)=>x.id===id)
 const pJson=(o:any,st=200)=>new Response(JSON.stringify(o),{status:st,headers:{'Content-Type':'application/json'}})
 import { isAuthenticated } from '../../server/auth-middleware'
@@ -27,14 +27,15 @@ export const Route = createFileRoute('/api/hermes-jobs/$jobId')({
         if (!getCapabilities().jobs) {
           await ensureHydrated()
           const job=pJob(pFind(params.jobId))
-          if(new URL(request.url).searchParams.get('action')==='output'){ const x=pFind(params.jobId); return pJson({ok:true,portable:true,outputs:x?.last_run?[{filename:`run-${x.runs||1}.txt`,timestamp:x.last_run,content:String(x.last_result||''),size:String(x.last_result||'').length}]:[]}) }
+          if(new URL(request.url).searchParams.get('action')==='output'){ return pJson({ok:true,portable:true,outputs:portableJobOutputs(pFind(params.jobId))}) }
           return job?pJson({ok:true,portable:true,job}):pJson({error:'job not found'},404)
         }
         const url = new URL(request.url)
         // Support sub-actions: /api/hermes-jobs/:id/output, /pause, /resume, /run
         const subPath = url.searchParams.get('action') || ''
+        const limit = url.searchParams.get('limit')
         const target = subPath
-          ? `${HERMES_API}/api/jobs/${params.jobId}/${subPath}${url.search}`
+          ? `${HERMES_API}/api/jobs/${params.jobId}/${subPath}${limit ? `?limit=${encodeURIComponent(limit)}` : ''}`
           : `${HERMES_API}/api/jobs/${params.jobId}`
         const res = await fetch(target)
         return new Response(await res.text(), {

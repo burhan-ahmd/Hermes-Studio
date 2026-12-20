@@ -12,7 +12,62 @@ import {
 } from 'recharts'
 import type { ReactNode } from 'react'
 import type { HermesSession } from '@/server/hermes-api'
+import type { ActivityDay } from '@/lib/dashboard-stats'
 import { cn } from '@/lib/utils'
+
+// Dashboard ke tamam counters ek hi payload (/api/nexora/stats) se aate
+// hain — pehle top tiles sessions-summary se (tokenCount hardcoded 0) aur
+// neeche wala card alag counter se tha, is liye numbers aapas mein
+// contradict karte thay. Loading/fail par '—', fake 0 kabhi nahi.
+type DashboardStats = {
+  connected_count?: number
+  connected_apps?: Array<string>
+  composio_configured?: boolean
+  catalog_total?: number | null
+  tool_calls_used?: number
+  tools_by_name?: Record<string, number>
+  web_searches?: number
+  /** Sirf apni Nexora API key se aayi calls (model calls nahi) */
+  api_calls?: number
+  /** Processed chat turns (bumpStat) */
+  chat_turns?: number
+  memory_count?: number
+  cost_note?: string
+  free_tool_call_limit?: number
+  tool_calls_remaining?: number
+  recent_errors?: Array<{ at: string; source: string; message: string }>
+  sessions_total?: number
+  messages_total?: number
+  tokens_total?: number
+  tokens_source?: 'provider' | 'estimated'
+  activity_14d?: Array<ActivityDay>
+}
+
+function useDashboardStats() {
+  return useQuery({
+    queryKey: ['nexora', 'stats'],
+    queryFn: async (): Promise<DashboardStats> => {
+      const r = await fetch('/api/nexora/stats')
+      if (!r.ok) throw new Error(`stats ${r.status}`)
+      return r.json()
+    },
+    staleTime: 15_000, refetchInterval: 30_000,
+  })
+}
+
+// Online badge ka asal source — hero aur Model card ek hi query share
+// karte hain. Pehle hero mein "Online" hardcoded tha.
+function useConnectionStatus() {
+  return useQuery({
+    queryKey: ['hermes', 'connection-status'],
+    queryFn: async () => {
+      const res = await fetch('/api/connection-status', { signal: AbortSignal.timeout(15000) })
+      if (!res.ok) throw new Error(`connection-status ${res.status}`)
+      return res.json() as Promise<{ status: string; chatReady: boolean }>
+    },
+    staleTime: 5_000, refetchInterval: 10_000, retry: 3,
+  })
+}
 
 // ── Helpers ──────────────────────────────────────────────────────
 
@@ -32,22 +87,22 @@ function formatNumber(n: number): string {
 
 
 // Nexora/Composio stats: connected apps, tools used, cost, conversations.
-function NexoraStatsCard() {
-  const q = useQuery({
-    queryKey: ['nexora', 'stats'],
-    queryFn: async () => { const r = await fetch('/api/nexora/stats'); return r.json() },
-    staleTime: 15_000, refetchInterval: 30_000,
-  })
-  const d: any = q.data || {}
+// Values wohi payload jo top tiles use karte hain — ek number, ek sach.
+function NexoraStatsCard({ d }: { d: DashboardStats }) {
   const tiles: Array<[string, string, string]> = [
     ['Connected Apps', String(d.connected_count ?? '—'), (d.connected_apps || []).join(', ') || (d.composio_configured ? 'koi app connect nahi' : 'Composio key env mein nahi lagi')],
     ['Catalog Apps', String(d.catalog_total ?? '—'), 'one-click attach'],
     ['Tool Calls Used', String(d.tool_calls_used ?? '—'), d.free_tool_call_limit ? `${d.tool_calls_remaining} / ${d.free_tool_call_limit} free baqi` : ''],
     ['Web Searches', String(d.web_searches ?? '—'), 'internet tool'],
-    ['API Calls', String(d.api_calls ?? '—'), 'apni API key se'],
-    ['Chat Messages', String(d.chat_messages ?? '—'), 'conversations'],
+    // api_calls sirf apni Nexora API key wali calls hain, model calls nahi —
+    // label scope wazeh kehta hai taake 0 chat activity se contradict na kare.
+    ['Own API Calls', String(d.api_calls ?? '—'), 'Nexora API key se aayi calls'],
+    // Stored messages ka asal total (top "Messages" tile wala hi number);
+    // processed turns alag cheez hai, sub mein wazeh likha hai.
+    ['Chat Messages', String(d.messages_total ?? '—'), d.chat_turns !== undefined ? `stored messages · ${d.chat_turns} turns processed` : 'stored messages'],
     ['Memory', String(d.memory_count ?? '—'), 'seekhi hui baatein'],
-    ['Cost', '$0', 'free tier (Composio + Groq)'],
+    // Provider billing yahan meter nahi hoti — hardcoded $0 fake tha.
+    ['Cost', '—', 'provider billing yahan meter nahi hoti'],
   ]
   return (
     <GlassCard title="Connectors & Usage" accentColor="#6d28d9">
@@ -66,7 +121,7 @@ function NexoraStatsCard() {
         </div>
       )}
       {d.cost_note && <div className="mt-1 text-[11px]" style={{ color: 'var(--theme-muted)' }}>{d.cost_note}</div>}
-          {(d.recent_errors||[]).length ? (<div className="mt-4"><div className="mb-1 text-[11px] font-semibold uppercase tracking-wide" style={{ color: '#dc2626' }}>⚠ Recent Errors (Activity)</div>{d.recent_errors.slice(0,5).map((e:any,i:number)=>(<div key={i} className="break-all rounded-lg px-2 py-1 text-[11px]" title={e.message} style={{ background: 'rgba(220,38,38,.07)', color: 'var(--theme-text)' }}>{new Date(e.at).toLocaleTimeString()} · {e.source}: {e.message}</div>))}</div>) : null}
+          {(d.recent_errors||[]).length ? (<div className="mt-4"><div className="mb-1 text-[11px] font-semibold uppercase tracking-wide" style={{ color: '#dc2626' }}>⚠ Recent Errors (Activity)</div>{(d.recent_errors||[]).slice(0,5).map((e:any,i:number)=>(<div key={i} className="break-all rounded-lg px-2 py-1 text-[11px]" title={e.message} style={{ background: 'rgba(220,38,38,.07)', color: 'var(--theme-text)' }}>{new Date(e.at).toLocaleTimeString()} · {e.source}: {e.message}</div>))}</div>) : null}
       {d.free_tool_call_limit ? (<div className="mt-4"><div className="mb-1 flex justify-between text-[11px] font-semibold" style={{ color: 'var(--theme-muted)' }}><span>Composio free usage</span><span>{d.tool_calls_used} / {d.free_tool_call_limit}</span></div><div className="h-2.5 overflow-hidden rounded-full" style={{ background: 'var(--theme-border)' }}><div className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, ((d.tool_calls_used||0)/d.free_tool_call_limit)*100)}%`, background: 'linear-gradient(90deg,#6d28d9,#2563eb)' }} /></div></div>) : null}
 </GlassCard>
   )
@@ -235,49 +290,26 @@ function MetricTile({
 
 // ── Activity Chart ───────────────────────────────────────────────
 
-function ActivityChart({ sessions }: { sessions: Array<HermesSession> }) {
-  const chartData = useMemo(() => {
-    const dayMap = new Map<string, { sessions: number; messages: number }>()
-    const now = Date.now() / 1000
-    for (let i = 13; i >= 0; i--) {
-      const d = new Date((now - i * 86400) * 1000)
-      const key = d.toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-      })
-      dayMap.set(key, { sessions: 0, messages: 0 })
-    }
-    for (const s of sessions) {
-      if (!s.started_at) continue
-      const d = new Date(s.started_at * 1000)
-      const key = d.toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-      })
-      const entry = dayMap.get(key)
-      if (entry) {
-        entry.sessions += 1
-        entry.messages += s.message_count ?? 0
-      }
-    }
-    // Trim leading empty days so active days fill the chart rather than
-    // showing a long flat line at the start of the window.
-    const all = Array.from(dayMap.entries()).map(([date, data]) => ({
-      date,
-      ...data,
-    }))
-    let firstActive = all.findIndex((d) => d.sessions > 0 || d.messages > 0)
-    if (firstActive > 0) firstActive = Math.max(0, firstActive - 1) // keep 1 buffer day
-    return firstActive > 0 ? all.slice(firstActive) : all
-  }, [sessions])
+function ActivityChart({ activity }: { activity?: Array<ActivityDay> }) {
+  // Server har message ko us ke asal timestamp wale din (PKT) mein bucket
+  // karta hai. Pehle poori session updatedAt wale din par girti thi aur
+  // leading khaali din trim ho jate thay — sirf 0 se total tak ek fake
+  // diagonal line banti thi. Ab poore 14 din, khaali din zero ke saath.
+  const chartData = activity ?? []
+  const hasActivity = chartData.some((d) => d.messages > 0 || d.sessions > 0)
 
   return (
     <GlassCard
       title="Activity"
-      titleRight={<span className="text-[10px] text-muted">14 days</span>}
+      titleRight={<span className="text-[10px] text-muted">14 days · PKT</span>}
       accentColor="#6366f1"
       className="h-full"
     >
+      {!hasActivity && (
+        <div className="py-2 text-center text-xs text-neutral-400">
+          {activity ? 'Last 14 days mein koi message activity nahi' : 'Activity load ho rahi hai…'}
+        </div>
+      )}
       <div className="h-[200px] w-full -ml-2">
         <ResponsiveContainer width="100%" height="100%">
           {/* Dual Y-axis: messages (left, larger values) + sessions (right, smaller values).
@@ -299,13 +331,15 @@ function ActivityChart({ sessions }: { sessions: Array<HermesSession> }) {
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="#333" opacity={0.3} />
             <XAxis
-              dataKey="date"
+              dataKey="label"
+              interval="preserveStartEnd"
               tick={{ fontSize: 10, fill: '#666' }}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
               yAxisId="left"
+              domain={[0, 'auto']}
               tick={{ fontSize: 10, fill: '#22c55e' }}
               axisLine={false}
               tickLine={false}
@@ -314,6 +348,7 @@ function ActivityChart({ sessions }: { sessions: Array<HermesSession> }) {
             />
             <YAxis
               yAxisId="right"
+              domain={[0, 'auto']}
               orientation="right"
               tick={{ fontSize: 10, fill: '#6366f1' }}
               axisLine={false}
@@ -332,21 +367,21 @@ function ActivityChart({ sessions }: { sessions: Array<HermesSession> }) {
             />
             <Area
               yAxisId="left"
-              type="monotone"
+              type="linear"
               dataKey="messages"
               stroke="#22c55e"
               fill="url(#g-messages)"
               strokeWidth={1.5}
-              dot={false}
+              dot={{ r: 2 }}
             />
             <Area
               yAxisId="right"
-              type="monotone"
+              type="linear"
               dataKey="sessions"
               stroke="#6366f1"
               fill="url(#g-sessions)"
               strokeWidth={2}
-              dot={false}
+              dot={{ r: 2 }}
             />
           </AreaChart>
         </ResponsiveContainer>
@@ -377,15 +412,7 @@ function ModelCard() {
     },
     staleTime: 30_000,
   })
-  const connectionQuery = useQuery({
-    queryKey: ['hermes', 'connection-status'],
-    queryFn: async () => {
-      const res = await fetch('/api/connection-status', { signal: AbortSignal.timeout(15000) })
-      if (!res.ok) return null
-      return res.json() as Promise<{ status: string; chatReady: boolean }>
-    },
-    staleTime: 5_000, refetchInterval: 10_000, retry: 3,
-  })
+  const connectionQuery = useConnectionStatus()
   const config = configQuery.data as Record<string, unknown> | undefined
   const modelName = (config?.activeModel ?? '—') as string
   const provider = (config?.activeProvider ?? '—') as string
@@ -575,17 +602,19 @@ function QuickAction({
 
 function SessionRow({
   session,
-  maxTokens,
+  maxMessages,
   onClick,
 }: {
   session: HermesSession
-  maxTokens: number
+  maxMessages: number
   onClick: () => void
 }) {
   const tokens = (session.input_tokens ?? 0) + (session.output_tokens ?? 0)
   const msgs = session.message_count ?? 0
   const tools = session.tool_call_count ?? 0
-  const barWidth = maxTokens > 0 ? Math.max(1, (tokens / maxTokens) * 100) : 0
+  // Bar asal message count par hai — local mode mein per-session tokens
+  // record hi nahi hote (0), un par bar hamesha khaali/fake lagta tha.
+  const barWidth = maxMessages > 0 ? Math.max(1, (msgs / maxMessages) * 100) : 0
 
   return (
     <button
@@ -655,7 +684,7 @@ export function DashboardScreen() {
           preview: (s.preview ?? '') as string,
           started_at: ts(s.updatedAt) ?? ts(s.createdAt) ?? ts(s.startedAt),
           message_count: ((s.message_count ?? s.messageCount) as number | undefined) ?? 0,
-          tool_call_count: (s.tool_call_count as number | undefined) ?? 0,
+          tool_call_count: ((s.tool_call_count ?? s.toolCallCount) as number | undefined) ?? 0,
           input_tokens: (s.tokenCount as number | undefined) ?? 0,
           output_tokens: 0,
         }
@@ -667,22 +696,23 @@ export function DashboardScreen() {
 
   const sessions = (sessionsQuery.data ?? [])
 
-  const stats = useMemo(() => {
-    let totalMessages = 0,
-      totalToolCalls = 0,
-      totalTokens = 0
-    for (const s of sessions) {
-      totalMessages += s.message_count ?? 0
-      totalToolCalls += s.tool_call_count ?? 0
-      totalTokens += (s.input_tokens ?? 0) + (s.output_tokens ?? 0)
-    }
-    return {
-      totalSessions: sessions.length,
-      totalMessages,
-      totalToolCalls,
-      totalTokens,
-    }
+  // Tamam counters ek hi stats payload se. Sessions list sirf Recent
+  // Sessions ke liye hai; stats fail ho to sessions/messages wahan se
+  // fallback, lekin tool/token fake 0 ki jagah '—' rahenge.
+  const statsQuery = useDashboardStats()
+  const d: DashboardStats = statsQuery.data ?? {}
+  const connectionQuery = useConnectionStatus()
+  const online = connectionQuery.data?.chatReady ?? false
+  const checkingOnline =
+    connectionQuery.isPending || (connectionQuery.isFetching && !connectionQuery.data)
+
+  const fallback = useMemo(() => {
+    let totalMessages = 0
+    for (const s of sessions) totalMessages += s.message_count ?? 0
+    return { totalSessions: sessions.length, totalMessages }
   }, [sessions])
+  const totalSessions = d.sessions_total ?? (sessionsQuery.data ? fallback.totalSessions : undefined)
+  const totalMessages = d.messages_total ?? (sessionsQuery.data ? fallback.totalMessages : undefined)
 
   const recentSessions = useMemo(
     () =>
@@ -692,16 +722,11 @@ export function DashboardScreen() {
     [sessions],
   )
 
-  const maxTokens = useMemo(() => {
+  const maxMessages = useMemo(() => {
     let max = 0
-    for (const s of recentSessions) {
-      const t = (s.input_tokens ?? 0) + (s.output_tokens ?? 0)
-      if (t > max) max = t
-    }
+    for (const s of recentSessions) max = Math.max(max, s.message_count ?? 0)
     return max
   }, [recentSessions])
-
-  const costEstimate = `~$${((stats.totalTokens / 1_000_000) * 5).toFixed(2)}`
 
   return (
     <div className="min-h-full px-4 py-4 md:px-8 md:py-6 lg:px-10 space-y-5 pb-28">
@@ -716,7 +741,7 @@ export function DashboardScreen() {
             <h1 className="truncate text-2xl md:text-3xl font-extrabold tracking-tight">Nexora Dashboard</h1>
             <p className="text-sm text-white/80">Your AI workforce, on autopilot ✦</p>
           </div>
-          <span className="ml-auto hidden sm:inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold"><span className="size-2 rounded-full bg-emerald-300" /> Online</span>
+          <span className="ml-auto hidden sm:inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold"><span className={cn('size-2 rounded-full', checkingOnline ? 'bg-amber-300 animate-pulse' : online ? 'bg-emerald-300' : 'bg-red-400')} /> {checkingOnline ? 'Checking…' : online ? 'Online' : 'Offline'}</span>
         </div>
         <div className="relative mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {([['💬','New Chat','/chat/new'],['🔌','Connectors','/connectors'],['💻','Terminal','/terminal'],['🧩','Skills','/skills']] as const).map(([icon,label,to])=>(
@@ -729,37 +754,49 @@ export function DashboardScreen() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <MetricTile
           label="Sessions"
-          value={formatNumber(stats.totalSessions)}
+          value={totalSessions === undefined ? '—' : formatNumber(totalSessions)}
           icon="💬"
           accentColor="#6366f1"
         />
         <MetricTile
           label="Messages"
-          value={formatNumber(stats.totalMessages)}
+          value={totalMessages === undefined ? '—' : formatNumber(totalMessages)}
+          sub="stored messages"
           icon="✉️"
           accentColor="#22c55e"
         />
         <MetricTile
           label="Tool Calls"
-          value={formatNumber(stats.totalToolCalls)}
+          value={d.tool_calls_used === undefined ? '—' : formatNumber(d.tool_calls_used)}
+          sub="asal executions"
           icon="🔧"
           accentColor="#f59e0b"
         />
         <MetricTile
           label="Tokens"
-          value={formatNumber(stats.totalTokens)}
-          sub={costEstimate}
+          value={
+            d.tokens_total === undefined
+              ? '—'
+              : `${d.tokens_source === 'estimated' ? '≈' : ''}${formatNumber(d.tokens_total)}`
+          }
+          sub={
+            d.tokens_source === 'estimated'
+              ? 'estimated · provider usage record nahi hota'
+              : d.tokens_source === 'provider'
+                ? 'provider-reported'
+                : undefined
+          }
           icon="⚡"
           accentColor="#a855f7"
         />
       </div>
 
-      <NexoraStatsCard />
+      <NexoraStatsCard d={d} />
 
       {/* ── Charts + Model + Skills ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
         <div className="lg:col-span-5">
-          <ActivityChart sessions={sessions} />
+          <ActivityChart activity={d.activity_14d} />
         </div>
         <div className="lg:col-span-4">
           <ModelCard />
@@ -799,7 +836,7 @@ export function DashboardScreen() {
               <SessionRow
                 key={s.id}
                 session={s}
-                maxTokens={maxTokens}
+                maxMessages={maxMessages}
                 onClick={() =>
                   navigate({
                     to: '/chat/$sessionKey',

@@ -27,6 +27,10 @@ services:
       # Groq API key goes here in Render dashboard Environment only.
       - key: HERMES_API_TOKEN
         sync: false
+      # Primary brain: ModelScope halka DeepSeek Flash. Dashboard only,
+      # kabhi commit nahi. Ye na ho to brain Groq fallback par girta hai.
+      - key: MODELSCOPE_API_KEY
+        sync: false
       # Composio hands key: Render dashboard Environment only.
       - key: COMPOSIO_API_KEY
         sync: false

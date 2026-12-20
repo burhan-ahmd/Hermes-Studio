@@ -22,9 +22,22 @@ export const PROVIDERS: ProviderDef[] = [
 export const providerById = (id: string) => PROVIDERS.find((p) => p.id === String(id || '').toLowerCase())
 export const isConnected = (p: ProviderDef) => Boolean(process.env[p.envKey])
 
+// Primary = halka DeepSeek (ModelScope), fallback = asal configured Groq
+// model. Hardcoded doosra Groq model (llama-3.1-8b-instant) is account par
+// 404 model_not_found deta tha — fallback chain hamesha yahin se bane gi,
+// taake select/config aur asal call kabhi alag na hon.
+export const PRIMARY_SELECTION: Selection = { provider: 'modelscope', model: 'deepseek-ai/DeepSeek-V4.1-Flash-1017' }
+export const GROQ_FALLBACK_MODEL = 'openai/gpt-oss-20b'
+export function groqFallbackModels(selectedModel?: string): string[] {
+  const configured = providerById('groq')?.chatModels ?? [GROQ_FALLBACK_MODEL]
+  return [...new Set([selectedModel, ...configured].filter((m): m is string => Boolean(m && configured.includes(m))))]
+}
+export const isConfiguredChatModel = (provider: string, model: string) =>
+  Boolean(providerById(provider)?.chatModels.includes(model))
+
 export type Selection = { provider: string; model: string; label?: string; base_url?: string }
 export type ActualModel = { provider: string; model: string; label?: string; at: string; fallback: boolean }
-export const DEFAULT_SELECTION: Selection = { provider: 'modelscope', model: 'deepseek-ai/DeepSeek-V4.1-Flash-1017' }
+export const DEFAULT_SELECTION: Selection = PRIMARY_SELECTION
 
 function valid(sel: any): sel is Selection {
   if (sel?.provider === 'manual') return Boolean(sel.model && /^https:\/\//.test(sel.base_url || ''))
@@ -42,9 +55,11 @@ export async function getSelection(): Promise<Selection> {
     if (valid(saved)) { cache = saved
       if (saved.provider === 'manual' && !manualKey) { const mk = await pgGet('model-selection-manual-key').catch(() => null); if (typeof mk === 'string') manualKey = mk }
       return cache } } catch {}
-  cache = valid(DEFAULT_SELECTION) ? DEFAULT_SELECTION
-    : { provider: 'groq', model: 'openai/gpt-oss-20b' }
-  return cache
+  if (valid(DEFAULT_SELECTION)) { cache = DEFAULT_SELECTION; return cache }
+  // Primary key abhi nahi mili to Groq default CACHE mat karo — warna key
+  // baad mein milne par bhi DeepSeek primary kabhi wapas nahi aata tha aur
+  // har account-work Groq par girta tha. Har call par dobara check hoga.
+  return { provider: 'groq', model: GROQ_FALLBACK_MODEL }
 }
 export async function setSelection(provider: string, model: string): Promise<Selection> {
   const sel = { provider: String(provider).toLowerCase(), model }

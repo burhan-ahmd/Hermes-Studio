@@ -1,5 +1,6 @@
 import { HERMES_API } from './gateway-capabilities'
 import { enrichWithGrounding, groundAnswer, wantsSubAgents, spawnBlankSubAgents, logError, stripAgentLeak, validateWorkerResult } from './nexora-brain'
+import { GROQ_FALLBACK_MODEL, PRIMARY_SELECTION, getManualKey, getSelection, groqFallbackModels, isConfiguredChatModel, recordActual } from './model-selection'
 
 /** Optional bearer token for authenticated OpenAI-compatible endpoints (e.g. Codex OAuth). */
 const BEARER_TOKEN = process.env.HERMES_API_TOKEN || ''
@@ -9,32 +10,14 @@ let _cachedDefaultModel: string | null = null
 
 async function getDefaultModel(): Promise<string> {
   if (_cachedDefaultModel) return _cachedDefaultModel
-  if (process.env.HERMES_DEFAULT_MODEL) {
-    _cachedDefaultModel = process.env.HERMES_DEFAULT_MODEL
-    return _cachedDefaultModel
-  }
-  try {
-    const headers: Record<string, string> = {}
-    if (BEARER_TOKEN) headers['Authorization'] = `Bearer ${BEARER_TOKEN}`
-    const res = await fetch(`${HERMES_API}/v1/models`, {
-      headers,
-      signal: AbortSignal.timeout(3_000),
-    })
-    if (res.ok) {
-      const data = (await res.json()) as { data?: Array<{ id: string }> }
-      if (data.data && data.data.length > 0) {
-        // Prefer a known-good chat model over the first alphabetical one
-        const preferred = data.data.find((m) =>
-          /qwen|llama|mistral|gemma/i.test(m.id),
-        )
-        _cachedDefaultModel = preferred?.id ?? data.data[0].id
-        return _cachedDefaultModel
-      }
-    }
-  } catch {
-    /* ignore */
-  }
-  return 'default'
+  // Sirf configured Groq chat model. Pehle /v1/models catalog se pehla
+  // qwen/llama uth jata tha — llama-3.1-8b-instant is account par
+  // 404 model_not_found hai, wahi account-work error ban raha tha.
+  const envModel = process.env.HERMES_DEFAULT_MODEL
+  _cachedDefaultModel = envModel && isConfiguredChatModel('groq', envModel)
+    ? envModel
+    : GROQ_FALLBACK_MODEL
+  return _cachedDefaultModel
 }
 
 export type OpenAICompatContentPart =
@@ -78,9 +61,11 @@ export async function buildRequestBody(
   options: OpenAIChatOptions,
 ): Promise<OpenAIChatRequest> {
   const hasImage = messages.some((m) => Array.isArray(m.content) && m.content.some((c: any) => c?.type === 'image_url'))
+  // Client ka purana/stale model (body.model) asal routing nahi badlega:
+  // sirf configured Groq chat model maana jayega, warna asal fallback.
   const model = hasImage
     ? (process.env.NEXORA_VISION_MODEL || 'qwen/qwen3.8-27b')
-    : options.model && options.model !== 'default'
+    : options.model && isConfiguredChatModel('groq', options.model)
       ? options.model
       : await getDefaultModel()
   return {
@@ -177,6 +162,15 @@ async function bufferGrounded(
   return (async function* () { yield { type: 'content', text: finalText } as StreamChunkType })()
 }
 
+// Duplicate pipeline band: bg worker (__worker) khud hi ek pipeline hai
+// (enrich/tools + model). Us ke andar wantsSubAgents par dobara
+// spawnBlankSubAgents (worker+reviewer+doosra enrich) chalana duplicate
+// tha — ek query, do pipelines, takrate jawab. __sub (spawn ke andar ki
+// calls) par bhi nested spawn kabhi nahi.
+export function shouldSpawnNestedSubAgents(lastUserText: unknown, options: Record<string, unknown> = {}): boolean {
+  return typeof lastUserText === 'string' && wantsSubAgents(lastUserText) && !options.__sub && !options.__worker
+}
+
 export function openaiChat(
   messages: Array<OpenAICompatMessage>,
   options: OpenAIChatOptions & { stream: true },
@@ -202,12 +196,15 @@ export async function openaiChat(
   const lastUserText = [...(messages as any)].reverse().find((m:any)=>m.role==='user')?.content
   let grounding = { evidence: '', scoped: false }
   let finalMessages: any = messages
-  if (!(options as any).__sub && !(typeof lastUserText === 'string' && wantsSubAgents(lastUserText))) {
+  const nestedSub = shouldSpawnNestedSubAgents(lastUserText, options as any)
+  // __worker par enrich LAZMI hai (tools wahi se aate hain), chahe text
+  // mein sub-agent ka zikr ho — sirf nested spawn band hai, tools nahi.
+  if (!(options as any).__sub && !nestedSub) {
     const en = await enrichWithGrounding(messages as any, options.signal)
     finalMessages = en.messages
     grounding = { evidence: en.evidence, scoped: en.scoped }
   }
-  if (typeof lastUserText==='string' && wantsSubAgents(lastUserText) && !(options as any).__sub) {
+  if (nestedSub) {
     try {
       const call = async (sys:string,user:string) => openaiChat(
         [{role:'system',content:sys},{role:'user',content:user}] as any,
@@ -231,7 +228,6 @@ export async function openaiChat(
   // on 350 Magicube) — deepseek-ai/DeepSeek-V4.1-Flash-1017, benchmark 130.7 tok/s.
   // Groq (HERMES_API) stays as fallback on any ModelScope failure/quota end.
   const hasImage = (finalMessages as any[]).some((m: any) => Array.isArray(m.content) && m.content.some((c: any) => c?.type === 'image_url'))
-  const { getSelection, recordActual, getManualKey } = await import('./model-selection')
   const selection = await getSelection().catch(() => null)
   // Manual provider select = asal asar: wahi base_url + model chalega,
   // fail ho to Groq fallback (badge par actual sach dikhega).
@@ -258,7 +254,7 @@ export async function openaiChat(
   }
   if (process.env.MODELSCOPE_API_KEY && !hasImage && (selection?.provider === 'modelscope' || !selection) && process.env.NEXORA_PRIMARY_PROVIDER !== 'groq') {
     try {
-      const msModel = 'deepseek-ai/DeepSeek-V4.1-Flash-1017' // sirf halka Flash, flagship band (Ustad Ji order)
+      const msModel = selection?.provider === 'modelscope' ? selection.model : PRIMARY_SELECTION.model // sirf halka Flash, flagship band (Ustad Ji order)
       const msRes = await fetch('https://api-inference.modelscope.ai/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.MODELSCOPE_API_KEY}` },
@@ -283,16 +279,18 @@ export async function openaiChat(
   }
   // Groq select hai to asal call bhi usi model par (pehle default qwen/llama
   // chalta tha, badge Groq ka jhoot bolta tha).
-  const groqModel = hasImage ? undefined
-    : selection?.provider === 'groq' ? selection.model : 'openai/gpt-oss-20b'
-  let usedModel = groqModel || (process.env.NEXORA_VISION_MODEL || 'qwen/qwen3.8-27b')
-  // Intelligent fallback (halka hi, flagship kabhi nahi): error ki qisam
-  // dekho — 429/5xx/network/timeout/model-gone/empty par agla halka
-  // model, caller ne khud abort kiya ho to koi fallback nahi (quota
-  // bachao), 400 jaisi ghalti par andha retry nahi.
-  const lightFallbacks = (hasImage
-    ? ['meta-llama/llama-4-scout-17b-16e-instruct']
-    : ['llama-3.1-8b-instant', 'openai/gpt-oss-20b']).filter((m) => m !== groqModel)
+  const visionModel = process.env.NEXORA_VISION_MODEL || 'qwen/qwen3.8-27b'
+  const groqModel = hasImage ? visionModel
+    : selection?.provider === 'groq' ? selection.model : GROQ_FALLBACK_MODEL
+  let usedModel = groqModel
+  // Fallback asal configured model hi hoga (model-selection single source).
+  // Pehle chain mein llama-3.1-8b-instant tha jo is account par
+  // 404 model_not_found deta tha aur asal error wahi ban jata tha.
+  // Caller abort par koi fallback nahi (quota bachao), 400 par andha
+  // retry nahi — sirf retryable error par agla configured model.
+  const lightFallbacks = hasImage
+    ? ['meta-llama/llama-4-scout-17b-16e-instruct'].filter((m) => m !== groqModel)
+    : groqFallbackModels(groqModel).filter((m) => m !== groqModel)
   const doGroq = async (msgs: any, model?: string) => fetch(`${HERMES_API}/v1/chat/completions`, {
     method: 'POST', headers,
     body: JSON.stringify({ ...(await buildRequestBody(msgs, options)), ...(model ? { model } : {}), max_tokens: (options as any).maxTokens || 1500 }),
@@ -345,7 +343,9 @@ export async function openaiChat(
   recordActual('groq', (data as any).model || usedModel)
   let out = cleanModelText(data.choices?.[0]?.message?.content ?? '').trim()
   if (!out && !options.signal?.aborted) {
-    for (const fm of lightFallbacks) {
+    // Empty jawab par ek retry asal model par hi (koi ghair-configured
+    // model kabhi nahi), phir configured fallback agar koi aur ho.
+    for (const fm of [...lightFallbacks, groqModel]) {
       try {
         const r2 = await doGroq(finalMessages, fm)
         if (!r2.ok) continue

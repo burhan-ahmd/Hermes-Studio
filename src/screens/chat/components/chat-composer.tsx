@@ -165,9 +165,23 @@ async function fetchModels(): Promise<{
   const providers = (d.providers || []).filter((p: any) => p.connected && p.models?.length)
   const currentProvider = d.active?.provider || ''
   const cur = providers.find((p: any) => p.id === currentProvider) || providers[0]
+  // Saaray connected providers ke models (primary DeepSeek + Groq
+  // fallback dono select ho sakte hain), active provider pehle,
+  // duplicate entry kabhi nahi. Pehle sirf current provider aata tha,
+  // is liye Groq fallback model select hi nahi hota tha.
+  const seen = new Set<string>()
+  const allModels: Array<ModelCatalogEntry> = []
+  for (const p of [...providers].sort((a: any, b: any) => (b.id === cur?.id ? 1 : 0) - (a.id === cur?.id ? 1 : 0))) {
+    for (const m of p.models || []) {
+      const key = `${p.id}/${m.id}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      allModels.push({ id: m.id, name: m.id, provider: p.id })
+    }
+  }
   return {
     ok: true,
-    models: (cur?.models || []).map((m: any) => ({ id: m.id, name: m.id, provider: cur.id })),
+    models: allModels,
     configuredProviders: providers.map((p: any) => p.id),
     currentProvider: cur?.id || currentProvider,
     providerLabels: Object.fromEntries(providers.map((p: any) => [p.id, p.label || p.id])),
@@ -2116,7 +2130,7 @@ function ChatComposerComponent({
                               `${defaultProvider}/${entry.id}` === currentModel
                             return (
                               <div
-                                key={entry.id}
+                                key={`${entry.provider}/${entry.id}`}
                                 className="group relative flex items-center"
                               >
                                 <button
@@ -2376,7 +2390,7 @@ function ChatComposerComponent({
                                   currentModel
                               return (
                                 <div
-                                  key={entry.id}
+                                  key={`${entry.provider}/${entry.id}`}
                                   className="group relative flex items-center"
                                 >
                                   <button

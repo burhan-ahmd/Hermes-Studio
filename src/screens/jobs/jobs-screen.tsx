@@ -28,6 +28,12 @@ import {
   deleteJob,
   fetchJobOutput,
   fetchJobs,
+  formatNextRun,
+  formatRunTimestamp,
+  getLastRunStatus,
+  getOutputPreview,
+  isJobCompleted,
+  isJobPaused,
   pauseJob,
   resumeJob,
   startRun,
@@ -36,67 +42,6 @@ import {
 } from '@/lib/jobs-api'
 
 const QUERY_KEY = ['hermes', 'jobs'] as const
-
-function formatNextRun(nextRun?: string | null, paused = false): string {
-  if (paused) return 'paused'
-  if (!nextRun) return '—'
-  try {
-    const d = new Date(nextRun)
-    if (Number.isNaN(d.getTime())) return '—'
-    const now = new Date()
-    const diffMs = d.getTime() - now.getTime()
-    if (diffMs < 0) return 'overdue'
-    if (diffMs < 60_000) return 'in < 1m'
-    if (diffMs < 3_600_000) return `in ${Math.round(diffMs / 60_000)}m`
-    if (diffMs < 86_400_000) return `in ${Math.round(diffMs / 3_600_000)}h`
-    return d.toLocaleDateString()
-  } catch {
-    return nextRun
-  }
-}
-
-function formatRunTimestamp(value?: string | null): string {
-  if (!value) return 'Never run'
-  try {
-    return new Date(value).toLocaleString()
-  } catch {
-    return value
-  }
-}
-
-function getOutputPreview(content: string): string {
-  const normalized = String(content ?? '').replace(/\s+/g, ' ').trim()
-  if (normalized.length <= 200) return normalized
-  return `${normalized.slice(0, 200).trimEnd()}…`
-}
-
-function getLastRunStatus(job: HermesJob): {
-  label: string
-  color: string
-} {
-  if (!job.last_run_at) {
-    return {
-      label: 'Never run',
-      color: 'var(--theme-muted)',
-    }
-  }
-  if (job.last_run_success === true) {
-    return {
-      label: 'Last run succeeded',
-      color: 'var(--theme-success)',
-    }
-  }
-  if (job.last_run_success === false) {
-    return {
-      label: 'Last run failed',
-      color: 'var(--theme-danger)',
-    }
-  }
-  return {
-    label: 'Last run unknown',
-    color: 'var(--theme-muted)',
-  }
-}
 
 function statusForEvent(ev: RunEvent): { status: Status; label: string } {
   switch (ev.event) {
@@ -144,8 +89,8 @@ function JobCard({
   const [liveOutput, setLiveOutput] = useState('')
   const esRef = useRef<EventSource | null>(null)
   const liveLogBottomRef = useRef<HTMLDivElement | null>(null)
-  const isPaused = job.state === 'paused' || !job.enabled
-  const isCompleted = job.state === 'completed'
+  const isPaused = isJobPaused(job)
+  const isCompleted = isJobCompleted(job)
   const lastRunStatus = getLastRunStatus(job)
   const outputQuery = useQuery({
     queryKey: ['hermes', 'jobs', job.id, 'output'],
@@ -205,7 +150,7 @@ function JobCard({
       className={cn(
         'rounded-xl border p-4 transition-colors',
         'bg-[var(--theme-card)] border-[var(--theme-border)]',
-        isPaused && 'opacity-60',
+        (isPaused || isCompleted) && 'opacity-60',
       )}
     >
       <div className="flex items-start justify-between gap-3">
@@ -231,7 +176,7 @@ function JobCard({
           <div className="mb-2 flex flex-wrap items-center gap-3 text-[10px] text-[var(--theme-muted)]">
             <span>{job.schedule_display || 'custom'}</span>
             <span>·</span>
-            <span>Next: {formatNextRun(job.next_run_at, isPaused)}</span>
+            <span>Next: {formatNextRun(job)}</span>
             <span>·</span>
             <span>Last: {formatRunTimestamp(job.last_run_at)}</span>
             {job.skills && job.skills.length > 0 && (
@@ -281,12 +226,14 @@ function JobCard({
             />
           </button>
           <button
-            onClick={() => (isPaused ? onResume(job.id) : onPause(job.id))}
+            onClick={() =>
+              isPaused || isCompleted ? onResume(job.id) : onPause(job.id)
+            }
             className="rounded-lg p-1.5 transition-colors hover:bg-[var(--theme-hover)]"
-            title={isPaused ? 'Resume' : 'Pause'}
+            title={isCompleted ? 'Reactivate' : isPaused ? 'Resume' : 'Pause'}
           >
             <HugeiconsIcon
-              icon={isPaused ? PlayIcon : PauseIcon}
+              icon={isPaused || isCompleted ? PlayIcon : PauseIcon}
               size={14}
               className="text-[var(--theme-muted)]"
             />

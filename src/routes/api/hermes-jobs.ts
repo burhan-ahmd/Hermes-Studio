@@ -11,7 +11,8 @@ import {
 } from '../../server/gateway-capabilities'
 import { createCapabilityUnavailablePayload } from '@/lib/feature-gates'
 import { nexoraStore, addScheduleConfirmed, ensureHydrated, parseSchedule } from '../../server/nexora-brain'
-const portableJobs=()=>nexoraStore().schedules.map((x:any)=>({id:x.id,name:x.name||String(x.text||'').slice(0,60),prompt:x.text||'',schedule:x.schedule_display?{display:x.schedule_display}:{},schedule_display:x.schedule_display||x.text,enabled:x.active!==false,state:x.active===false?'paused':'scheduled',created_at:x.created,run_count:x.runs||0,next_run_at:x.next_run||null,last_run_at:x.last_run||null,last_run_success:x.last_run?(x.last_status==='error'||/\(fail|run fail/i.test(String(x.last_result||''))?false:true):null}))
+import { portableJobs as mapPortableJobs } from '../../server/portable-job'
+const portableJobs=()=>mapPortableJobs(nexoraStore().schedules)
 
 export const Route = createFileRoute('/api/hermes-jobs')({
   server: {
