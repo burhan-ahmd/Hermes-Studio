@@ -22,7 +22,7 @@ export const Route = createFileRoute('/api/nexora/status')({
         if (b.action === 'modelscope-test') {
           const key = process.env.MODELSCOPE_API_KEY
           if (!key) return Response.json({ ok: false, configured: false, error: 'MODELSCOPE_API_KEY env not set' }, { status: 503 })
-          const models = [String(b.model || 'Qwen/Qwen2.5-Coder-32B-Instruct'), 'Qwen/Qwen3-235B-A22B', 'deepseek-ai/DeepSeek-V3.1', 'Qwen/Qwen3-Coder-480B-A35B-Instruct', 'Qwen/Qwen2.5-72B-Instruct']
+          const models = [String(b.model || 'Qwen/Qwen2.5-Coder-32B-Instruct'), 'Qwen/Qwen3.5-35B-A3B', 'Qwen/Qwen3.5-27B', 'deepseek-ai/DeepSeek-V4-Pro-0813', 'ZhipuAI/GLM-5.2', 'Qwen/Qwen3.8-27B']
           let r: any, j: any = {}, model = models[0]
           for (model of models) {
             r = await fetch('https://api-inference.modelscope.ai/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Say hello in one word.' }], max_tokens: 16 }) })
