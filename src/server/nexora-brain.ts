@@ -404,7 +404,7 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
     extra += '\nOWNER FACT: WatchGearX owner ki apni Pakistan watches marketplace hai, official link https://watchgearx.com — yahi link do, search ki zaroorat nahi.'
   const affirmAfterOffer = text.trim().length<=20 && /^(acha|hn|haan|yes|ok|kar do|theek hai)[.!]?$/i.test(text.trim())
     && /search|link|dhoond/i.test(messages.slice(-3).map((m:any)=>typeof m.content==='string'?m.content:'').join(' '))
-  if (!wantsSubAgents(text) && (/search|internet|web|latest|news|khabar|akhbar|headline|trend|research|maloom|pata karo|price|rate|link|website|official site|url/i.test(text) || affirmAfterOffer)) {
+  if (!wantsSubAgents(text) && !(/watchgearx/i.test(text) && /link|website|url/i.test(text)) && (/search|internet|web|latest|news|khabar|akhbar|headline|trend|research|maloom|pata karo|price|rate|link|website|official site|url/i.test(text) || affirmAfterOffer)) {
     const prevUserQ = [...messages].slice(0,-1).reverse().find((m:any)=>m.role==='user' && typeof m.content==='string')?.content || text
     const q = affirmAfterOffer ? String(prevUserQ) : text
     const results = await webSearch(q.replace(/search karo|internet par|web par|link batao|sirf link do/gi,'').slice(0,160))
