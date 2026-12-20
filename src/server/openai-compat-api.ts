@@ -177,18 +177,20 @@ export async function openaiChat(
 
   // Sub-agent calls par enrich skip: worker prompt mein task+search results
   // pehle se hain, dobara tools/search chalana slow + ghalat routing tha.
-  let finalMessages: any = (options as any).__sub ? messages : await enrichMessages(messages as any)
+  let finalMessages: any = ((options as any).__sub || (typeof (messages as any)?.at?.(-1)?.content==='string' && wantsSubAgents((messages as any).at(-1).content))) ? messages : await enrichMessages(messages as any)
   const lastUserText = [...(messages as any)].reverse().find((m:any)=>m.role==='user')?.content
   if (typeof lastUserText==='string' && wantsSubAgents(lastUserText) && !(options as any).__sub) {
     try {
       const call = async (sys:string,user:string) => openaiChat(
         [{role:'system',content:sys},{role:'user',content:user}] as any,
-        {...options, stream:false, __sub:true} as any) as Promise<string>
+        {...options, stream:false, __sub:true, maxTokens:700} as any) as Promise<string>
       const sub = await spawnBlankSubAgents(lastUserText, call)
-      finalMessages = [...finalMessages, {role:'system',content:
-        `BLANK SUB-AGENTS YOU CREATED AND RAN (real): ${sub.agents.map(a=>a.name+'='+a.role).join(', ')}. `+
-        `Worker output: ${sub.work.slice(0,3000)}\nReviewer output: ${sub.review.slice(0,3000)}\n`+
-        'Final answer ki pehli lines mein lazmi dikhao: 🤖 Agent-1 (Research + main work) — done ✅ | 🤖 Agent-2 (Review) — done ✅, phir reviewed final result. Jhoot kabhi nahi: jo kaam worker ne kiya wahi usi ka batao, supervisor ne khud search nahi kiya.'}]
+      // Teesri supervisor call nahi — reviewer final seedha jawab hai (tez).
+      const finalText = `🤖 Agent-1 (Research + main work) — done ✅ | 🤖 Agent-2 (Review) — done ✅\n\n${(sub.review || sub.work).trim()}`
+      if (options.stream) {
+        return (async function* () { yield { type: 'content', text: finalText } as any })()
+      }
+      return finalText
     } catch (e:any) { logError('subagent', e?.message || String(e)); finalMessages = [...finalMessages, {role:'system',content:'Sub-agent fail ho gaya hai. Honestly batao sub-agent fail hua, khud jawab de rahe ho. Jhoot kabhi nahi ke sub-agent ne kaam kiya.'}] }
   }
   const doFetch = async (msgs: any) => fetch(`${HERMES_API}/v1/chat/completions`, {
@@ -207,8 +209,8 @@ export async function openaiChat(
       const msRes = await fetch('https://api-inference.modelscope.ai/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.MODELSCOPE_API_KEY}` },
-        body: JSON.stringify({ model: msModel, messages: finalMessages, stream: options.stream === true, temperature: options.temperature, max_tokens: 4000 }),
-        signal: options.signal,
+        body: JSON.stringify({ model: msModel, messages: finalMessages, stream: options.stream === true, temperature: options.temperature, max_tokens: (options as any).maxTokens || 1200 }),
+        signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(30000)]) : AbortSignal.timeout(30000),
       })
       if (msRes.ok) {
         if (options.stream) return parseOpenAIStream(msRes)

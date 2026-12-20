@@ -66,7 +66,7 @@ export function learnFromMessage(msg: string) {
   for (const [re,kind] of kinds) if (re.test(m)) { const s=load(); if(!s.memory.some(x=>x.text===m)){s.memory.push({kind,text:m.slice(0,300),at:new Date().toISOString()}); s.memory=s.memory.slice(-200); save(s)} return }
 }
 export function setPermission(toolkit:string, action:string, value:string){ const s=load(); s.permissions[toolkit]={...(s.permissions[toolkit]||{}),[action]:value}; save(s); return s.permissions }
-export function addSchedule(text:string, opts:{name?:string;schedule_display?:string}={}){ const s=load(); const sch={id:Date.now().toString(36)+Math.floor(Math.random()*999),text,name:opts.name||'',schedule_display:opts.schedule_display||'',created:new Date().toISOString(),active:true}; s.schedules.push(sch); save(s); return sch }
+export function addSchedule(text:string, opts:{name?:string;schedule_display?:string}={}){ const s=load(); const parsed=parseSchedule(text); const sch={id:Date.now().toString(36)+Math.floor(Math.random()*999),text,name:opts.name||'',schedule_display:opts.schedule_display||'',created:new Date().toISOString(),active:true,next_run:parsed.next_run,recurring:parsed.recurring,interval_min:parsed.interval_min}; s.schedules.push(sch); save(s); return sch }
 export function listSchedules(){ return load().schedules }
 export function deleteSchedule(idOrText:string){ const s=load(); const q=String(idOrText||'').toLowerCase()
   const idx=s.schedules.findIndex((x:any)=>x.id===idOrText||(q.length>2&&(x.text||'').toLowerCase().includes(q)))
@@ -79,6 +79,86 @@ export function updateSchedule(id:string, patch:any){ const s=load(); const sch=
   if(patch?.action==='pause') sch.active=false
   if(patch?.action==='resume') sch.active=true
   save(s); return sch }
+
+// ---- Schedule engine: waqt par asal execute (Pakistan time UTC+5) ----
+const PKT_MS = 5 * 3600_000
+export function parseSchedule(text: string, from = Date.now()) {
+  const t = ' ' + String(text || '').toLowerCase() + ' '
+  const recurring = /\b(roz|daily|har roz|every day)\b/.test(t)
+  const interval = t.match(/har\s+(\d+)\s*(minute|min|ghante|ghanta|hour)/)
+  if (interval) {
+    const mins = Number(interval[1]) * (/ghant|hour/.test(interval[2]) ? 60 : 1)
+    return { next_run: new Date(from + mins * 60_000).toISOString(), recurring: true, interval_min: mins }
+  }
+  const rel = t.match(/(\d+)\s*(second|minute|min|ghante|ghanta|hour)\s*(baad|bad|later)/)
+  if (rel) {
+    const mult = /second/.test(rel[2]) ? 1000 : /ghant|hour/.test(rel[2]) ? 3600_000 : 60_000
+    return { next_run: new Date(from + Number(rel[1]) * mult).toISOString(), recurring, interval_min: 0 }
+  }
+  if (/aadhe ghante baad|adha ghanta baad/.test(t))
+    return { next_run: new Date(from + 30 * 60_000).toISOString(), recurring, interval_min: 0 }
+  // Waqt: "9 baje", "9:30", "saade 9", "sawa 7", "paune 10", subah/shaam/raat/dopahar
+  let hour: number | null = null, minute = 0
+  const hm = t.match(/\b(\d{1,2}):(\d{2})\b/)
+  const baje = t.match(/\b(\d{1,2})(?::(\d{2}))?\s*baje\b/)
+  const saade = t.match(/saade\s+(\d{1,2})/), sawa = t.match(/sawa\s+(\d{1,2})/), paune = t.match(/paune\s+(\d{1,2})/)
+  if (saade) { hour = Number(saade[1]); minute = 30 }
+  else if (sawa) { hour = Number(sawa[1]); minute = 15 }
+  else if (paune) { hour = Number(paune[1]) - 1; minute = 45 }
+  else if (hm) { hour = Number(hm[1]); minute = Number(hm[2]) }
+  else if (baje) { hour = Number(baje[1]); minute = Number(baje[2] || 0) }
+  if (hour === null) {
+    if (/subah|morning/.test(t)) hour = 9
+    else if (/dopahar|afternoon/.test(t)) hour = 13
+    else if (/shaam|evening/.test(t)) hour = 18
+    else if (/raat|night/.test(t)) hour = 21
+    else return { next_run: null as string | null, recurring, interval_min: 0 }
+  }
+  if (hour < 12 && /shaam|evening|dopahar|afternoon/.test(t)) hour += 12
+  if (hour < 12 && /raat|night/.test(t)) hour = hour === 12 ? 0 : hour + 12
+  if (hour === 12 && /raat|night/.test(t)) hour = 0
+  const pkt = new Date(from + PKT_MS)
+  let day = Date.UTC(pkt.getUTCFullYear(), pkt.getUTCMonth(), pkt.getUTCDate(), hour, minute) - PKT_MS
+  if (/\bparson\b/.test(t)) day += 2 * 86400_000
+  else if (/\bkal\b|tomorrow/.test(t)) day += 86400_000
+  else if (day <= from) day += 86400_000
+  return { next_run: new Date(day).toISOString(), recurring, interval_min: 0 }
+}
+export async function runDueSchedules(now = Date.now()) {
+  const s = load(); const ran: Array<any> = []
+  for (const sch of s.schedules) {
+    if (!sch.active) continue
+    if (!sch.next_run) { const parsed = parseSchedule(sch.text); sch.next_run = parsed.next_run; sch.recurring = parsed.recurring; sch.interval_min = parsed.interval_min }
+    if (!sch.next_run || Date.parse(sch.next_run) > now) continue
+    // Execute: main chat mein asal reminder/task result
+    let result = `⏰ Reminder: ${sch.text}`
+    if (/report|research|post|khabar|news|search|batao|check karo|likho|banao/i.test(sch.text) && !/yaad dilana|reminder/i.test(sch.text)) {
+      try {
+        const { openaiChat } = await import('./openai-compat-api')
+        const reply: any = await openaiChat(
+          [{ role: 'user', content: `Scheduled task ab execute karo, mukhtasar result do: ${sch.text}` }] as any,
+          { stream: false, maxTokens: 700 } as any)
+        if (typeof reply === 'string' && reply.trim()) result = `⏰ Scheduled task done: ${sch.text}\n\n${reply.trim()}`
+      } catch (e: any) { result = `⏰ Scheduled task: ${sch.text}\n(Task run fail: ${e?.message || e})` }
+    }
+    try {
+      const { appendLocalMessage } = await import('./local-session-store')
+      appendLocalMessage('main', { id: 'sched-' + sch.id + '-' + now, role: 'assistant', content: result, timestamp: now })
+    } catch {}
+    sch.last_run = new Date(now).toISOString(); sch.runs = (sch.runs || 0) + 1
+    if (sch.interval_min) sch.next_run = new Date(now + sch.interval_min * 60_000).toISOString()
+    else if (sch.recurring) sch.next_run = new Date(Date.parse(sch.next_run) + 86400_000).toISOString()
+    else { sch.active = false; sch.done = true }
+    ran.push({ id: sch.id, text: sch.text, next_run: sch.next_run, active: sch.active })
+  }
+  if (ran.length || s.schedules.some((x: any) => x.next_run)) save(s)
+  return ran
+}
+if (!(globalThis as any).__nexoraScheduleTicker) {
+  ;(globalThis as any).__nexoraScheduleTicker = setInterval(() => { runDueSchedules().catch(() => {}) }, 20_000)
+  ;(globalThis as any).__nexoraScheduleTicker.unref?.()
+}
+
 export function forgetMemory(match:string){ const s=load(); const q=String(match||'').toLowerCase()
   const before=s.memory.length; s.memory=s.memory.filter((x:any)=>!x.text.toLowerCase().includes(q)); save(s); return before-s.memory.length }
 
@@ -134,7 +214,7 @@ export function cleanQuery(text:string){
   q=q.replace(/[?؟!.,:;"]/g,' ').replace(/\s+/g,' ').trim()
   return (q||text).slice(0,140)
 }
-async function fetchText(url:string,ms=9000){ const r=await fetch(url,{headers:UA,signal:AbortSignal.timeout(ms)}); if(!r.ok) throw new Error(String(r.status)); return r.text() }
+async function fetchText(url:string,ms=4000){ const r=await fetch(url,{headers:UA,signal:AbortSignal.timeout(ms)}); if(!r.ok) throw new Error(String(r.status)); return r.text() }
 async function gnewsSearch(q:string,n:number){
   const xml=await fetchText(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-PK&gl=PK&ceid=PK:en`)
   const out:any[]=[]; const re=/<item>([\s\S]*?)<\/item>/g; let m
@@ -171,22 +251,33 @@ function relevantOnly(query:string,out:any[]){
   const rel=out.filter(r=>kw.some(k=>(r.title+' '+r.snippet+' '+r.url).toLowerCase().includes(k)))
   return rel.length?rel:[]
 }
-export async function webSearch(q:string,n=6){ bumpStat('web')
+const _searchCache = new Map<string,{at:number;out:any[]}>()
+const _searchInFlight = new Map<string,Promise<any[]>>()
+async function braveSearch(q:string,n:number){
+  const html=await fetchText(`https://search.brave.com/search?q=${encodeURIComponent(q)}&source=web`,4000)
+  const out:any[]=[]; const re=/<a[^>]+href="(https?:\/\/[^"]+)"[^>]*class="[^"]*\bl1\b[^"]*"[^>]*>[\s\S]*?<div class="title search-snippet-title[^"]*" title="([^"]*)"[\s\S]*?(?:<div class="generic-snippet[^>]*>[\s\S]*?<span[^>]*>([\s\S]*?)<\/span>)?/g; let m
+  while((m=re.exec(html))&&out.length<n){ const url=m[1].replace(/&amp;/g,'&'); if(/search\.brave\.com/.test(url)) continue
+    out.push({title:strip(m[2]).slice(0,160),url,snippet:strip(m[3]||'').slice(0,160)}) }
+  return out
+}
+export async function webSearch(q:string,n=5){ bumpStat('web')
   const query=cleanQuery(q)
-  // Brave primary (DDG 202 bot-challenge, Bing datacenter par kamzor — asal test)
-  try{ const html=await fetchText(`https://search.brave.com/search?q=${encodeURIComponent(query)}&source=web`,15000)
-    const out:any[]=[]; const re=/<a[^>]+href="(https?:\/\/[^"]+)"[^>]*class="[^"]*\bl1\b[^"]*"[^>]*>[\s\S]*?<div class="title search-snippet-title[^"]*" title="([^"]*)"[\s\S]*?(?:<div class="generic-snippet[^>]*>[\s\S]*?<span[^>]*>([\s\S]*?)<\/span>)?/g; let m
-    while((m=re.exec(html))&&out.length<n){ const url=m[1].replace(/&amp;/g,'&'); if(/search\.brave\.com/.test(url)) continue
-      out.push({title:strip(m[2]).slice(0,180),url,snippet:strip(m[3]||'').slice(0,300)}) }
-    const rel=relevantOnly(query,out); if(rel.length) return rel
-  }catch{}
-  const isNews=/news|khabar|akhbar|today|latest/i.test(q)
-  const jobs=isNews?[gnewsSearch(query,n),ddgSearch(query,n),bingSearch(query,n)]:[gnewsSearch(query,n),ddgSearch(query,n),bingSearch(query,n)]
-  const settled=await Promise.allSettled(jobs)
-  const out:any[]=[]; const seen=new Set<string>()
-  for(const r of settled){ if(r.status!=='fulfilled') continue
-    for(const it of r.value){ if(it?.url&&!seen.has(it.url)){ seen.add(it.url); out.push(it) } } }
-  return relevantOnly(query,out).slice(0,n)
+  const ttl=/news|khabar|today|latest/i.test(q)?5*60_000:30*60_000
+  const hit=_searchCache.get(query)
+  if(hit&&Date.now()-hit.at<ttl) return hit.out.slice(0,n)
+  if(_searchInFlight.has(query)) return (await _searchInFlight.get(query)!).slice(0,n)
+  const job=(async()=>{
+    // Charon sources ek saath race — pehle Brave akela 15s rokta tha.
+    const settled=await Promise.allSettled([braveSearch(query,n),gnewsSearch(query,n),bingSearch(query,n),ddgSearch(query,n)])
+    const out:any[]=[]; const seen=new Set<string>()
+    for(const r of settled){ if(r.status!=='fulfilled') continue
+      for(const it of r.value){ if(it?.url&&!seen.has(it.url)){ seen.add(it.url); out.push({...it,snippet:String(it.snippet||'').slice(0,160)}) } } }
+    const rel=relevantOnly(query,out).slice(0,n)
+    if(rel.length) _searchCache.set(query,{at:Date.now(),out:rel})
+    return rel
+  })()
+  _searchInFlight.set(query,job)
+  try{ return await job } finally{ _searchInFlight.delete(query) }
 }
 
 // ---- Tool routing (read-only direct, write gated by permissions) ----
@@ -515,11 +606,11 @@ export async function spawnBlankSubAgents(task:string, call:(sys:string,user:str
     if (r.length) web=`\nWEB SEARCH RESULTS (worker ne khud search kiya, links cite karo): ${r.map((x:any)=>`${x.title}${x.snippet?': '+x.snippet:''} — ${x.url}`).join(' | ')}`
     else web='\nWEB SEARCH FAIL: worker ki search par result nahi aya. Well-known maloomat par jawab do, saaf note karo ke live search nahi mila, links/facts invent mat karo.'
   }
-  const work=await call('You are a blank sub-agent created by the supervisor. Roman Urdu/English only, never Hindi. Do the work fully, mukhtasar aur mukammal, no fake data.',
+  const work=await call('You are a blank sub-agent. Roman Urdu/English only, never Hindi. Max 180 words, mukammal magar mukhtasar, links cite karo, no fake data.',
     `Role: ${agents[0].role}. Goal: ${task}${web}`)
   agents[0].status='done'; agents[1].status='running'
-  const review=await call('You are a blank reviewer sub-agent. Roman Urdu/English only. Review hard, list issues, give improved final version.',
-    `Task: ${task}\nDraft:\n${work.slice(0,4000)}`)
+  const review=await call('You are a blank reviewer sub-agent. Roman Urdu/English only. Sirf improved final version do, max 180 words, tashreeh nahi.',
+    `Task: ${task}\nDraft:\n${work.slice(0,2500)}`)
   agents[1].status='done'
   return {agents, work, review}
 }

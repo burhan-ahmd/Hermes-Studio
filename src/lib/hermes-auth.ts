@@ -1,6 +1,8 @@
 export interface AuthStatus {
   authenticated: boolean
   authRequired: boolean
+  needsSetup?: boolean
+  user?: { id: string; email: string; name: string; role: string } | null
   error?: string
 }
 

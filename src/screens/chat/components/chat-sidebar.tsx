@@ -1196,6 +1196,19 @@ function ChatSidebarComponent({
                   Settings
                 </span>
               </MenuItem>
+              <MenuItem
+                onClick={async () => {
+                  await fetch('/api/auth', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'logout' }),
+                  }).catch(() => {})
+                  window.location.reload()
+                }}
+                className="justify-between"
+              >
+                <span className="flex items-center gap-2 text-red-500">Logout</span>
+              </MenuItem>
             </MenuContent>
           </MenuRoot>
 

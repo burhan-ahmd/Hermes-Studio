@@ -1,9 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { nexoraStatus, setPermission, addSchedule, deleteSchedule, forgetMemory, composioConnectLink, writeAllowSelfTest } from '../../../server/nexora-brain'
+import { nexoraStatus, setPermission, addSchedule, deleteSchedule, forgetMemory, composioConnectLink, writeAllowSelfTest, runDueSchedules } from '../../../server/nexora-brain'
 import { isAuthenticated } from '../../../server/auth-middleware'
 export const Route = createFileRoute('/api/nexora/status')({
   server: { handlers: {
-    GET: async () => Response.json(await nexoraStatus()),
+    GET: async ({ request }) => isAuthenticated(request) ? Response.json(await nexoraStatus()) : Response.json({ ok:false, error:'Unauthorized' }, { status:401 }),
     POST: async ({ request }) => {
       if (!isAuthenticated(request)) return Response.json({ ok:false, error:'Unauthorized' }, { status:401 })
       const b: any = await request.json().catch(() => ({}))
@@ -13,6 +13,7 @@ export const Route = createFileRoute('/api/nexora/status')({
         if (b.action === 'memory-forget') return Response.json({ ok: true, removed: forgetMemory(String(b.match||'')) })
         if (b.action === 'write-allow-selftest') return Response.json(await writeAllowSelfTest())
         if (b.action === 'schedule') return Response.json({ ok: true, schedule: addSchedule(String(b.text || '')) })
+        if (b.action === 'schedule-tick') return Response.json({ ok: true, ran: await runDueSchedules() })
         if (b.action === 'connect') return Response.json({ ok: true, ...(await composioConnectLink(String(b.toolkit || ''), b.callback_url)) })
         if (b.action === 'alibaba-test') {
           const key = process.env.DASHSCOPE_API_KEY
@@ -26,7 +27,7 @@ export const Route = createFileRoute('/api/nexora/status')({
         if (b.action === 'modelscope-test') {
           const key = process.env.MODELSCOPE_API_KEY
           if (!key) return Response.json({ ok: false, configured: false, error: 'MODELSCOPE_API_KEY env not set' }, { status: 503 })
-          const models = [String(b.model || 'Qwen/Qwen2.5-Coder-32B-Instruct'), 'Qwen/Qwen3.5-35B-A3B', 'Qwen/Qwen3.5-27B', 'deepseek-ai/DeepSeek-V4-Pro-0813', 'ZhipuAI/GLM-5.2', 'Qwen/Qwen3.8-27B']
+          const models = ['deepseek-ai/DeepSeek-V4.1-Flash-1017'] // sirf halka model, flagship bilkul nahi (Ustad Ji order)
           let r: any, j: any = {}, model = models[0]
           for (model of models) {
             r = await fetch('https://api-inference.modelscope.ai/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Say hello in one word.' }], max_tokens: 256 }) })
@@ -47,7 +48,7 @@ export const Route = createFileRoute('/api/nexora/status')({
         if (b.action === 'modelscope-bench') {
           const key = process.env.MODELSCOPE_API_KEY
           if (!key) return Response.json({ ok: false, configured: false, error: 'MODELSCOPE_API_KEY env not set' }, { status: 503 })
-          const model = String(b.model || '')
+          const model = 'deepseek-ai/DeepSeek-V4.1-Flash-1017' // flagship bench band
           const t0 = Date.now(); let ttft: number | null = null, chunks = 0, chars = 0, usage: any = null, text = ''
           const r = await fetch('https://api-inference.modelscope.ai/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, stream: true, stream_options: { include_usage: true }, messages: [{ role: 'user', content: 'Write a detailed paragraph of about 150 words explaining why the sky is blue, for a school student.' }], max_tokens: 220, temperature: 0.7 }) })
           if (!r.ok || !r.body) { const j: any = await r.json().catch(() => ({})); return Response.json({ ok: false, model, http: r.status, latency_ms: Date.now() - t0, error: String(j.error?.message || j.message || JSON.stringify(j)).slice(0, 250) }) }

@@ -91,9 +91,13 @@ export function revokeSessionToken(token: string): void {
  * Check if password protection is enabled.
  */
 export function isPasswordProtectionEnabled(): boolean {
-  return Boolean(
-    process.env.HERMES_PASSWORD && process.env.HERMES_PASSWORD.length > 0,
-  )
+  // Account system hamesha on: pehla signup owner, us ke baad login lazmi.
+  // HERMES_PASSWORD env ho to wo bhi chalta rahega (purana rasta).
+  return true
+}
+export function isInternalRequest(request: Request): boolean {
+  const secret = process.env.NEXORA_INTERNAL_SECRET
+  return Boolean(secret && request.headers.get('x-nexora-internal') === secret)
 }
 
 /**
@@ -157,10 +161,7 @@ function isLocalRequest(request: Request): boolean {
  * - Request has a valid session token
  */
 export function isAuthenticated(request: Request): boolean {
-  // No password configured? No auth needed
-  if (!isPasswordProtectionEnabled()) {
-    return true
-  }
+  if (isInternalRequest(request)) return true
 
   // Check for valid session token
   const cookieHeader = request.headers.get('cookie')
@@ -174,10 +175,6 @@ export function isAuthenticated(request: Request): boolean {
 }
 
 export function requireLocalOrAuth(request: Request): boolean {
-  if (!isPasswordProtectionEnabled()) {
-    return isLocalRequest(request)
-  }
-
   return isAuthenticated(request)
 }
 
@@ -207,5 +204,9 @@ export function createSessionCookie(token: string): string {
   // sameSite=strict: CSRF protection
   // path=/: available everywhere
   // maxAge: 30 days
-  return `hermes-auth=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${30 * 24 * 60 * 60}`
+  return `hermes-auth=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${30 * 24 * 60 * 60}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`
+}
+
+export function clearSessionCookie(): string {
+  return 'hermes-auth=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0'
 }

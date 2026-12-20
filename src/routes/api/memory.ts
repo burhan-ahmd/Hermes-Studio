@@ -13,7 +13,7 @@ export const Route = createFileRoute('/api/memory')({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        if (!requireLocalOrAuth(request) && process.env.HERMES_EXTERNAL_PROVIDER !== '1') {
+        if (!requireLocalOrAuth(request)) {
           return json({ ok: false, error: 'Unauthorized' }, { status: 401 })
         }
 

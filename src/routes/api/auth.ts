@@ -2,12 +2,16 @@ import { createFileRoute } from '@tanstack/react-router'
 import { json } from '@tanstack/react-start'
 import { z } from 'zod'
 import {
+  clearSessionCookie,
   createSessionCookie,
   generateSessionToken,
-  isPasswordProtectionEnabled,
+  getSessionTokenFromCookie,
+  revokeSessionToken,
   storeSessionToken,
   verifyPassword,
 } from '../../server/auth-middleware'
+import { accountById, ensureAccountsLoaded, login, publicAccount, signup } from '../../server/accounts'
+import { getUserIdFromToken } from '../../server/auth-middleware'
 import {
   getClientIp,
   rateLimit,
@@ -16,7 +20,10 @@ import {
 } from '../../server/rate-limit'
 
 const AuthSchema = z.object({
-  password: z.string().max(1000),
+  action: z.enum(['login', 'signup', 'logout', 'me']).default('login'),
+  email: z.string().max(200).optional().default(''),
+  name: z.string().max(80).optional().default(''),
+  password: z.string().max(200).optional().default(''),
 })
 
 export const Route = createFileRoute('/api/auth')({
@@ -25,66 +32,59 @@ export const Route = createFileRoute('/api/auth')({
       POST: async ({ request }) => {
         const csrfCheck = requireJsonContentType(request)
         if (csrfCheck) return csrfCheck
-
-        // If password protection is disabled, reject auth attempts
-        if (!isPasswordProtectionEnabled()) {
-          return json(
-            { ok: false, error: 'Authentication not required' },
-            { status: 400 },
-          )
-        }
-
-        // Rate limit: max 5 auth attempts per minute per IP
         const ip = getClientIp(request)
-        if (!rateLimit(`auth:${ip}`, 5, 60_000)) {
-          return rateLimitResponse()
-        }
-
+        if (!rateLimit(`auth:${ip}`, 20, 60_000)) return rateLimitResponse()
         try {
           const raw = await request.json().catch(() => ({}))
           const parsed = AuthSchema.safeParse(raw)
+          if (!parsed.success) return json({ ok: false, error: 'Invalid request' }, { status: 400 })
+          const { action, email, name, password } = parsed.data
 
-          if (!parsed.success) {
+          if (action === 'logout') {
+            const token = getSessionTokenFromCookie(request.headers.get('cookie'))
+            if (token) revokeSessionToken(token)
+            return json({ ok: true }, { headers: { 'Set-Cookie': clearSessionCookie() } })
+          }
+          if (action === 'me') {
+            const token = getSessionTokenFromCookie(request.headers.get('cookie'))
+            const account = token ? await accountById(getUserIdFromToken(token)) : null
+            const accounts = await ensureAccountsLoaded()
+            return json({ ok: true, user: account ? publicAccount(account) : null, needsSetup: accounts.length === 0 })
+          }
+          if (action === 'signup') {
+            const result = await signup(email, password, name)
+            if (!result.ok) return json({ ok: false, error: result.error }, { status: 400 })
+            const token = generateSessionToken()
+            storeSessionToken(token, result.account.id)
             return json(
-              { ok: false, error: 'Invalid request' },
-              { status: 400 },
+              { ok: true, user: publicAccount(result.account) },
+              { headers: { 'Set-Cookie': createSessionCookie(token) } },
             )
           }
-
-          const { password } = parsed.data
-
-          // Verify password
-          const valid = verifyPassword(password)
-
-          if (!valid) {
-            // Add small delay to prevent brute force
-            await new Promise((resolve) => setTimeout(resolve, 1000))
+          // login: email+password account, ya purana HERMES_PASSWORD (email khali)
+          if (email) {
+            const result = await login(email, password)
+            if (!result.ok) {
+              await new Promise((r) => setTimeout(r, 600))
+              return json({ ok: false, error: result.error }, { status: 401 })
+            }
+            const token = generateSessionToken()
+            storeSessionToken(token, result.account.id)
             return json(
-              { ok: false, error: 'Invalid password' },
-              { status: 401 },
+              { ok: true, user: publicAccount(result.account) },
+              { headers: { 'Set-Cookie': createSessionCookie(token) } },
             )
           }
-
-          // Generate session token
+          if (!verifyPassword(password)) {
+            await new Promise((r) => setTimeout(r, 600))
+            return json({ ok: false, error: 'Email ya password ghalat hai' }, { status: 401 })
+          }
           const token = generateSessionToken()
           storeSessionToken(token)
-
-          // Return success with Set-Cookie header
-          return json(
-            { ok: true },
-            {
-              status: 200,
-              headers: {
-                'Set-Cookie': createSessionCookie(token),
-              },
-            },
-          )
+          return json({ ok: true }, { headers: { 'Set-Cookie': createSessionCookie(token) } })
         } catch (err) {
           if (import.meta.env.DEV) console.error('[/api/auth] Error:', err)
-          return json(
-            { ok: false, error: 'Authentication failed' },
-            { status: 500 },
-          )
+          return json({ ok: false, error: 'Authentication failed' }, { status: 500 })
         }
       },
     },

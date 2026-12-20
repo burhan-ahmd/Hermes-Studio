@@ -19,6 +19,8 @@ try {
   }
 } catch { /* .env is optional */ }
 
+import { randomBytes } from 'node:crypto'
+if (!process.env.NEXORA_INTERNAL_SECRET) process.env.NEXORA_INTERNAL_SECRET = randomBytes(24).toString('hex')
 import server from './dist/server/server.js'
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
@@ -166,9 +168,10 @@ httpServer.listen(port, host, () => {
   // Server start par background mein cache bhar do, pehla user bhi fast paye.
   // Har 10 min halki self-call cache ko stale honay par peeche refresh rakhti hai
   // (fresh cache par koi Composio call nahi hoti).
+  const internal = { headers: { 'x-nexora-internal': process.env.NEXORA_INTERNAL_SECRET } }
   const warm = () => {
-    fetch(`http://127.0.0.1:${port}/api/nexora/catalog`).then((r) => r.text()).catch(() => {})
-    fetch(`http://127.0.0.1:${port}/api/connection-status`).then((r) => r.text()).catch(() => {})
+    fetch(`http://127.0.0.1:${port}/api/nexora/catalog`, internal).then((r) => r.text()).catch(() => {})
+    fetch(`http://127.0.0.1:${port}/api/connection-status`, internal).then((r) => r.text()).catch(() => {})
   }
   setTimeout(warm, 500)
   setInterval(warm, 10 * 60 * 1000).unref?.()
