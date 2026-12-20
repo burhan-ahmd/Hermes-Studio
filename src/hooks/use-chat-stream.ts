@@ -27,7 +27,7 @@ export function useChatStream(opts: {
       try {
         const data = JSON.parse(ev.data)
         if (data?.source !== 'nexora-subagent') return
-        processEvent({ type: 'message', message: data.message, sessionKey: 'main', transport: 'chat-events' } as any)
+        processEvent({ type: 'message', message: data.message, sessionKey: data.sessionKey || 'main', transport: 'chat-events' } as any)
         cbRef.current.onUserMessage?.(data.message, data.source)
       } catch {}
     })

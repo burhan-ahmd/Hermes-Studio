@@ -684,9 +684,9 @@ export function needsBackgroundAgent(text:string, hasAttachment=false){
   return true // har task/info = instantly sub-agent
 }
 export function registerBgTask(task:string, sessionKey:string){
-  const s:any=load(); s.bg_tasks=s.bg_tasks||[]
+  const s:any=load(); s.bg_tasks=s.bg_tasks||[]; s.bg_counter=(s.bg_counter||0)+1
   const rec={id:'bg-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
-    agent:'Agent-'+(s.bg_tasks.filter((x:any)=>x.status==='running').length+1),
+    agent:'Agent-'+s.bg_counter,
     task:String(task).slice(0,200),sessionKey,status:'running',started:new Date().toISOString(),finished:null as any}
   s.bg_tasks.push(rec); s.bg_tasks=s.bg_tasks.slice(-50); save(s); return rec
 }

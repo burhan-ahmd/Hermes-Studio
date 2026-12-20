@@ -273,6 +273,8 @@ export function appendLocalMessage(
 ): void {
   ensureLocalSession(sessionId)
   if (!store.messages[sessionId]) store.messages[sessionId] = []
+  // Result ek dafa: same id dobara append nahi (SSE + poll duplicate band).
+  if (message.id && store.messages[sessionId].some((m) => m.id === message.id)) return
   store.messages[sessionId].push(message)
   if (store.messages[sessionId].length > MAX_MESSAGES_PER_SESSION) {
     store.messages[sessionId] = store.messages[sessionId].slice(

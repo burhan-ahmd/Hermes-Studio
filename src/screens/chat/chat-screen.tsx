@@ -620,8 +620,15 @@ export function ChatScreen({
           resolvedSessionKey || sessionKeyForHistory || activeCanonicalKey,
         )) &&
       !isRedirecting,
-    onUserMessage: useCallback(() => {
-      // External message arrived (e.g. from Telegram) — show thinking indicator
+    onUserMessage: useCallback((_msg: any, source?: string) => {
+      // Sub-agent result aaya = kaam khatam, thinking band (supervisor free).
+      // Pehle ye waiting ON kar deta tha aur Thinking 48s+ stuck rehta tha.
+      if (source === 'nexora-subagent') {
+        setWaitingForResponse(false)
+        setPendingGeneration(false)
+        setSending(false)
+        return
+      }
       setWaitingForResponse(true)
       setPendingGeneration(true)
     }, []),

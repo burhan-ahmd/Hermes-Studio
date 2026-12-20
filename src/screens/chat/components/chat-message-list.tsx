@@ -877,12 +877,9 @@ function ChatMessageListComponent({
       }, THINKING_GRACE_PERIOD_MS)
     }
 
-    return () => {
-      if (thinkingGraceTimerRef.current) {
-        clearTimeout(thinkingGraceTimerRef.current)
-      }
-    }
-  }, [displayEntries, waitingForResponse]) // eslint-disable-line react-hooks/exhaustive-deps
+    // Cleanup/deps mein displayEntries NAHI: har poll par timer cancel ho
+    // jata tha aur Thinking jawab ke baad bhi hamesha stuck rehta tha.
+  }, [waitingForResponse]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const normalizedMessageSearch = useMemo(
     function getNormalizedMessageSearch() {
