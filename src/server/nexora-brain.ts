@@ -664,6 +664,12 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
   }
   if (/bara task|carousel|slides|post tayyar|research karke|plan banao/i.test(text))
     extra += '\nBIG TASK: blank sub-agents banao (research, work, review), har ek ka role/goal/instructions likho internally, review karke final clean output do. Post lagana ho to exact content approval zaroor.'
+  // Fake list band: following/followers ke naam tool data mein na hon to
+  // model usernames invent karta tha, pehle sorry phir fake list.
+  if (/following|followers/i.test(text) && /list|naam|username|kon kon|kaun kaun|dikhao/i.test(text) && !/username\s*[:=]/i.test(extra))
+    extra += '\nSTRICT FACT: following/followers ki naam/username list tool data mein NAHI aayi. Ek bhi username/naam invent bilkul mat karo, example list bhi nahi. Sorry ke baad list dena sakht band hai. Sirf asal count batao jo data mein hai aur ek line mein bolo ke naam list is access se nahi milti.'
+  if (/sorry|can't provide|cannot provide/i.test(text))
+    extra += '\nSTRICT: jawab mein sorry/cannot provide ke baad koi list ya data mat do. Ya asal data do, ya ek line limit.'
   const sys = {role:'system', content: SUPERVISOR_SYSTEM + extra}
   const rest = messages.filter(m=>m.role!=='system')
   return [sys, ...rest]

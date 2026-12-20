@@ -409,7 +409,7 @@ function shouldCollapseTextDuplicate(
   const existingTs = getMessageTimestampValue(existing)
   const candidateTs = getMessageTimestampValue(candidate)
   if (existingTs !== null && candidateTs !== null) {
-    if (Math.abs(existingTs - candidateTs) > 15_000) return false
+    if (Math.abs(existingTs - candidateTs) > 120_000) return false
   }
 
   // Collapse same-turn user duplicates even after the optimistic marker has been

@@ -275,6 +275,9 @@ export function appendLocalMessage(
   if (!store.messages[sessionId]) store.messages[sessionId] = []
   // Result ek dafa: same id dobara append nahi (SSE + poll duplicate band).
   if (message.id && store.messages[sessionId].some((m) => m.id === message.id)) return
+  // Duplicate band: same user message 15s ke andar dobara append nahi
+  // (double POST / retry se 'Acha' do dafa show hota tha).
+  if (message.role === 'user' && store.messages[sessionId].some((m) => m.role === 'user' && m.content === message.content && Math.abs((m.timestamp||0) - (message.timestamp||0)) < 15000)) return
   store.messages[sessionId].push(message)
   if (store.messages[sessionId].length > MAX_MESSAGES_PER_SESSION) {
     store.messages[sessionId] = store.messages[sessionId].slice(
