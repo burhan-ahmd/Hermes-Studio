@@ -637,19 +637,25 @@ export function ChatScreen({
   // EK click Clear/New Chat: user + agent + first message sab saaf,
   // koi refresh/reload nahi, memory server par mehfooz.
   const handleClearChat = useCallback(() => {
-    markChatCleared()
-    queryClient.setQueriesData({ queryKey: ['chat', 'history'] }, (old: any) =>
-      old ? { ...old, messages: [] } : { sessionKey: 'main', messages: [] })
+    // Side chat Clear = sirf wahi side chat saaf (pehle hamesha main delete
+    // hota tha, side messages server se wapas aa jate thay — Ustad Ji bug).
+    const target = activeFriendlyId && activeFriendlyId !== 'new' ? activeFriendlyId : 'main'
+    markChatCleared(target)
+    queryClient.setQueriesData(
+      { queryKey: ['chat', 'history'], predicate: (q: any) => q.queryKey?.[2] === target || q.queryKey?.[3] === target },
+      (old: any) => old ? { ...old, messages: [] } : { sessionKey: target, messages: [] })
     const store = useChatStore.getState()
-    store.clearSession('main')
-    store.clearRealtimeBuffer('main')
-    if (activeFriendlyId) store.clearSession(activeFriendlyId)
+    store.clearSession(target)
+    store.clearRealtimeBuffer(target)
+    if (target === 'main') store.clearRealtimeBuffer('main')
     clearCompletedStreaming()
     setWaitingForResponse(false)
     setPendingGeneration(false)
     setSending(false)
     setError(null)
-    void fetch('/api/history?sessionKey=main', { method: 'DELETE' }).catch(() => {})
+    void fetch(`/api/history?sessionKey=${encodeURIComponent(target)}`, { method: 'DELETE' })
+      .then(() => queryClient.invalidateQueries({ queryKey: ['chat', 'history'] }))
+      .catch(() => {})
   }, [activeFriendlyId, clearCompletedStreaming, queryClient])
   // New Chat = Side chat (Muse style). Main chat permanent, kabhi archive/clear nahi.
   const handleNewChatArchive = useCallback(async () => {

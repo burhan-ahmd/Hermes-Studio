@@ -368,9 +368,9 @@ export function useChatHistory({
     )
   }, [activeFriendlyId, sessionKeyForHistory])
 
-  const [clearedAt, setClearedAt] = useState(() => getClearedAt())
+  const [clearedAt, setClearedAt] = useState(() => getClearedAt(activeFriendlyId || 'main'))
   useEffect(() => {
-    const onCleared = () => setClearedAt(getClearedAt())
+    const onCleared = () => setClearedAt(getClearedAt(activeFriendlyId || 'main'))
     window.addEventListener(CHAT_CLEARED_EVENT, onCleared)
     return () => window.removeEventListener(CHAT_CLEARED_EVENT, onCleared)
   }, [])
@@ -380,7 +380,7 @@ export function useChatHistory({
       ? historyQuery.data.messages
       : []
     // Clear/New Chat ke baad purani (first user samet) kabhi wapas nahi.
-    return portableMode && (activeFriendlyId === 'main' || activeFriendlyId === 'new') ? filterAfterClear(msgs) : msgs
+    return portableMode ? filterAfterClear(msgs, activeFriendlyId || 'main') : msgs
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [historyQuery.data?.messages, portableMode, isNewChat, clearedAt, activeFriendlyId])
 
@@ -424,7 +424,7 @@ export function useChatHistory({
   const historyMessages = useMemo(() => {
     const pendingAlive =
       persistedPending &&
-      getMessageTimestamp(persistedPending.optimisticMessage) > getClearedAt()
+      getMessageTimestamp(persistedPending.optimisticMessage) > getClearedAt(activeFriendlyId || 'main')
     const messages = pendingAlive
       ? mergeOptimisticHistoryMessages(rawHistoryMessages, [
           persistedPending.optimisticMessage,

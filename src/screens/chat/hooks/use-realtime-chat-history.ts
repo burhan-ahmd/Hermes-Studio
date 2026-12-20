@@ -430,7 +430,7 @@ export function useRealtimeChatHistory({
   const mergedMessages = useMemo(() => {
     // Previous/archived session: history jaisi hai waisi, main buffer ya
     // clearedAt filter nahi — warna session click par khaali khulta tha.
-    if (portableMode && !isMainLike) return historyMessages
+    if (portableMode && !isMainLike) return filterAfterClear(historyMessages, friendlyId)
     if (effectiveSessionKey === 'new') return filterAfterClear(historyMessages)
     const merged = mergeHistoryMessages(effectiveSessionKey, historyMessages)
     return portableMode ? filterAfterClear(merged) : merged
@@ -505,7 +505,7 @@ export function useRealtimeChatHistory({
         effectiveSessionKey,
       )
       queryClient.invalidateQueries({ queryKey: key })
-    }, 30000)
+    }, 4000) // background sub-agent result khud aaye, 4s poll
     return () => {
       if (syncIntervalRef.current) clearInterval(syncIntervalRef.current)
     }

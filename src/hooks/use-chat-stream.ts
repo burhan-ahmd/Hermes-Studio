@@ -1,7 +1,9 @@
-// Stub — Nexora uses hermes-api.ts for chat streaming, not legacy SSE.
-// This hook is kept as a no-op to satisfy use-realtime-chat-history imports.
+import { useEffect, useRef, useState } from 'react'
+import { useChatStore } from '../stores/chat-store'
 
-export function useChatStream(_opts: {
+// Nexora background sub-agent follow-up: server /api/chat-events par result
+// khud bhejta hai, ye hook usay chat mein foran dikhata hai (supervisor free).
+export function useChatStream(opts: {
   sessionKey?: string
   enabled?: boolean
   onReconnect?: () => void
@@ -13,9 +15,23 @@ export function useChatStream(_opts: {
   onCompaction?: (...args: Array<any>) => void
   onDone?: (...args: Array<any>) => void
 }) {
-  return {
-    connectionState: 'connected' as const,
-    lastError: null as string | null,
-    reconnect: () => {},
-  }
+  const [connectionState, setConnectionState] = useState<'connected'|'connecting'|'disconnected'|'error'>('connecting')
+  const processEvent = useChatStore((s) => s.processEvent)
+  const cbRef = useRef(opts); cbRef.current = opts
+  useEffect(() => {
+    if (opts.enabled === false || !opts.sessionKey) return
+    const es = new EventSource(`/api/chat-events?sessionKey=${encodeURIComponent(opts.sessionKey)}`)
+    es.onopen = () => setConnectionState('connected')
+    es.onerror = () => setConnectionState('error')
+    es.addEventListener('message', (ev: MessageEvent) => {
+      try {
+        const data = JSON.parse(ev.data)
+        if (data?.source !== 'nexora-subagent') return
+        processEvent({ type: 'message', message: data.message, sessionKey: 'main', transport: 'chat-events' } as any)
+        cbRef.current.onUserMessage?.(data.message, data.source)
+      } catch {}
+    })
+    return () => es.close()
+  }, [opts.enabled, opts.sessionKey, processEvent])
+  return { connectionState, lastError: null as string | null, reconnect: () => {} }
 }

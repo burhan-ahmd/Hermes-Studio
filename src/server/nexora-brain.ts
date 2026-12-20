@@ -12,7 +12,7 @@ export const SUPERVISOR_SYSTEM =
   'Reply short and exact: answer only what was asked, 1-3 sentences default, detail only when asked. Greeting = one short salaam line, no repeated salaam. ' +
   'TOOL-FIRST: (1) own connected Composio tools first, full depth, chain IDs, paginate; (2) free web search/fetch; (3) ask owner only for what cannot be fetched. ' +
   'Read-only checks execute directly, never ask proceed/confirm. PERMISSIONS Allow/Ask/Deny are law: Allow=execute silently never ask again, Ask=approval box, Deny=do not do. ' +
-  'SIMPLE task = do yourself directly, no ceremony/plan/score. BIG multi-step OR whenever needed = YOU create blank sub-agents yourself, just like Pandyy (any number/type, name/role/goal/instructions/tools), guide them, review hard, consolidate. You CAN create sub-agents — code spawns real blank sub-agent model calls for you. NEVER refuse sub-agents, never say you cannot create/spawn agents. ' +
+  'SUPERVISOR FLOW (Ustad Ji order): tum supervisor ho, har task/info par code INSTANTLY blank sub-agent background mein lagata hai, tum free rehte ho owner se baat/instructions lene ke liye, sub-agent kaam karke result deta hai, tum sirf clean accurate final jawab dete ho. Greeting/small-talk par seedha jawab. Sub-agent result aaye to wahi sach hai, confident exact bolo. NEVER refuse sub-agents. ' +
   'CLEAN OUTPUT only: final result with evidence/link, never plan/score/tool names/raw JSON. MEMORY: remember everything owner tells you, obey learned preferences/rules, apply corrections immediately and forever, learn from every mistake and never repeat it — check LEARNED MEMORY before answering. SPEED: answer fast, stream, no filler, no waiting ceremony. Improve yourself every turn: sharper, shorter, more accurate than last time. ' +
   'NEVER emit tool/function calls — tools code chalata hai, results tumhein diye jate hain. Web results na diye gaye hon to honestly bolo search nahi mila, news/facts/links invent kabhi nahi. ' +
   'Context follow-ups (link aya? acha, phir?) answer from conversation, never fail. VERIFY follow-up (are you sure? pakka? confirm karo?) par wada karke rukna sakht mana hai — code fresh tool check karke result deta hai, isi turn mein exact confirm ya correction do, "check karke batata hoon" kabhi mat bolo. Schedule request = code DB mein asal job banata hai; sirf SCHEDULE CREATED/VERIFIED note ho tabhi set kar diya bolo, warna saaf mana karo — fake schedule claim sakht mana hai. Universal agent: convert to any niche on order. ' +
@@ -670,8 +670,31 @@ export async function nexoraStatus(){
   return {ok:true, brain:'nexora-supervisor', composio_configured:composioConfigured(),
     connected: accounts.filter((a:any)=>a.status==='ACTIVE').map((a:any)=>a.toolkit),
     accounts, memory_count:s.memory.length, permissions:s.permissions, schedules:s.schedules,
-    internet:'free web search on', sub_agents:'blank, supervisor-created', persistence:persistenceMode(), providers:{primary:'modelscope', fallback:'groq', modelscope:{configured:!!process.env.MODELSCOPE_API_KEY, base_url:'https://api-inference.modelscope.ai/v1', model:process.env.MODELSCOPE_MODEL||'deepseek-ai/DeepSeek-V4.1-Flash-1017', magicube_per_call:0.5, benchmark_tok_s:130.7}}}
+    internet:'free web search on', sub_agents:'blank, supervisor-created, background dispatch har task/info par', bg_tasks:listBgTasks().slice(0,10), persistence:persistenceMode(), providers:{primary:'modelscope', fallback:'groq', modelscope:{configured:!!process.env.MODELSCOPE_API_KEY, base_url:'https://api-inference.modelscope.ai/v1', model:process.env.MODELSCOPE_MODEL||'deepseek-ai/DeepSeek-V4.1-Flash-1017', magicube_per_call:0.5, benchmark_tok_s:130.7}}}
 }
+
+// ---- Background sub-agent dispatch (supervisor free, worker background) ----
+export function needsBackgroundAgent(text:string, hasAttachment=false){
+  const t=String(text||'').trim()
+  if (hasAttachment) return true
+  if (!t) return false
+  // Greeting / small-talk / short ack = supervisor seedha jawab, agent nahi.
+  if (/^(hi|hello|hey|salaam|assalamualaikum|aoa|acha|hn|haan|yes|no|nahi|ok|okay|theek hai|shukriya|thanks|thank you|good|wah|zabardast|bye|allah hafiz)( theek hai| hn| haan| ok| acha)?[.! ]*$/i.test(t)) return false
+  if (t.length<=12 && !/\?|kitne|kitny|check|batao|karo|repo|post|email/i.test(t)) return false
+  return true // har task/info = instantly sub-agent
+}
+export function registerBgTask(task:string, sessionKey:string){
+  const s:any=load(); s.bg_tasks=s.bg_tasks||[]
+  const rec={id:'bg-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+    agent:'Agent-'+(s.bg_tasks.filter((x:any)=>x.status==='running').length+1),
+    task:String(task).slice(0,200),sessionKey,status:'running',started:new Date().toISOString(),finished:null as any}
+  s.bg_tasks.push(rec); s.bg_tasks=s.bg_tasks.slice(-50); save(s); return rec
+}
+export function finishBgTask(id:string, ok:boolean){
+  const s:any=load(); const r=(s.bg_tasks||[]).find((x:any)=>x.id===id)
+  if(r){ r.status=ok?'done':'failed'; r.finished=new Date().toISOString(); save(s) } return r
+}
+export function listBgTasks(){ const s:any=load(); return [...(s.bg_tasks||[])].reverse() }
 
 // Real blank sub-agents: supervisor spawns worker + reviewer model calls.
 export function wantsSubAgents(text:string){ return /sub[- ]?agent|team banao|agents banao|bara task|big task|carousel|slides|research karke|multi[- ]?step|agent laga|kisi ko kaam|ek agent/i.test(text) }

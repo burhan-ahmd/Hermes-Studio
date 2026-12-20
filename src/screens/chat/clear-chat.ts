@@ -9,18 +9,17 @@ import type { ChatMessage } from './types'
 export const CLEARED_AT_KEY = 'nexora_chat_cleared_at'
 export const CHAT_CLEARED_EVENT = 'nexora:chat-cleared'
 
-export function getClearedAt(): number {
+export function getClearedAt(session = 'main'): number {
   try {
-    return Number(window.localStorage.getItem(CLEARED_AT_KEY) || 0) || 0
-  } catch {
-    return 0
-  }
+    const per = Number(window.localStorage.getItem(`${CLEARED_AT_KEY}:${session}`) || 0) || 0
+    return per || (session === 'main' ? Number(window.localStorage.getItem(CLEARED_AT_KEY) || 0) || 0 : 0)
+  } catch { return 0 }
 }
 
-export function markChatCleared(): number {
+export function markChatCleared(session = 'main'): number {
   const now = Date.now()
   try {
-    window.localStorage.setItem(CLEARED_AT_KEY, String(now))
+    window.localStorage.setItem(`${CLEARED_AT_KEY}:${session}`, String(now)); if (session === 'main') window.localStorage.setItem(CLEARED_AT_KEY, String(now))
     window.localStorage.removeItem('hermes_portable_chat_main')
     const doomed: Array<string> = []
     for (let i = 0; i < window.localStorage.length; i += 1) {
@@ -28,7 +27,7 @@ export function markChatCleared(): number {
       if (key?.startsWith('hermes_pending_msg_')) doomed.push(key)
     }
     doomed.forEach((key) => window.localStorage.removeItem(key))
-    window.dispatchEvent(new CustomEvent(CHAT_CLEARED_EVENT, { detail: now }))
+    window.dispatchEvent(new CustomEvent(CHAT_CLEARED_EVENT, { detail: { at: now, session } }))
   } catch {}
   return now
 }
@@ -42,8 +41,8 @@ export function isAfterClear(message: ChatMessage, clearedAt = getClearedAt()): 
   return ts > clearedAt
 }
 
-export function filterAfterClear(messages: Array<ChatMessage>): Array<ChatMessage> {
-  const clearedAt = getClearedAt()
+export function filterAfterClear(messages: Array<ChatMessage>, session = 'main'): Array<ChatMessage> {
+  const clearedAt = getClearedAt(session)
   if (!clearedAt) return messages
   return messages.filter((m) => isAfterClear(m, clearedAt))
 }
