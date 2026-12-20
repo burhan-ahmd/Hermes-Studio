@@ -470,5 +470,5 @@ export async function writeAllowSelfTest(){
     for(const d of (Array.isArray(drafts)?drafts:[])){ const str=JSON.stringify(d); if(str.includes('Nexora write-allow selftest')) ids.push(...findIds(d)) } }catch{}
   ids=[...new Set(ids)]; let deleted=0; const errors:string[]=[]
   for(const id of ids){ try{ await composioExecute('GMAIL_DELETE_DRAFT',{draft_id:id},'gmail'); deleted++ }catch(e:any){ errors.push(e.message) } }
-  return { ok:true, permission:perm, created:true, draft_ids:ids, deleted_count:deleted, delete_errors:errors, created_shape: JSON.stringify(created).slice(0,600) }
+  return { ok:true, permission:perm, created:true, draft_ids:ids, deleted_count:deleted, delete_errors:errors }
 }
