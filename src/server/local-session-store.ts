@@ -283,8 +283,9 @@ export function appendLocalMessage(
   if (session) {
     session.messageCount = store.messages[sessionId].length
     session.updatedAt = Date.now()
-    // Auto-rename: pehla user message hi session ka naam (main hardcoded nahi).
-    if (!session.title && message.role === 'user' && message.content?.trim()) {
+    // Side chat auto-rename pehle message se; Main chat ka naam hamesha Main chat.
+    if (sessionId === 'main') session.title = 'Main chat'
+    else if (!session.title && message.role === 'user' && message.content?.trim()) {
       session.title = message.content.trim().replace(/\s+/g, ' ').slice(0, 60)
     }
   }

@@ -462,7 +462,7 @@ export function ChatScreen({
   useTapDebug(mainRef, { label: 'chat-main' })
   const chatMode = useChatMode()
   const isPortableMode = chatMode === 'portable'
-  const portableChatFriendlyId = isPortableMode ? 'main' : activeFriendlyId
+  const portableChatFriendlyId = activeFriendlyId || 'main'
   const [waitingForResponse, setWaitingForResponse] = useState(
     () => hasPendingSend() || hasPendingGeneration(),
   )
@@ -604,7 +604,7 @@ export function ChatScreen({
     activeToolCalls,
   } = useRealtimeChatHistory({
     sessionKey: isPortableMode
-      ? 'main'
+      ? activeFriendlyId || 'main'
       : resolvedSessionKey ||
         sessionKeyForHistory ||
         activeCanonicalKey ||
@@ -1888,7 +1888,7 @@ export function ChatScreen({
       }
 
       const sessionKeyForSend = isPortableMode
-        ? 'main'
+        ? activeFriendlyId || 'main'
         : forcedSessionKey || resolvedSessionKey || activeSessionKey || 'main'
       const sessionKeyForMessage = sessionKeyForHistory || sessionKeyForSend
       const existingClientId = getMessageClientId(message)
@@ -2242,11 +2242,11 @@ export function ChatScreen({
       }
 
       const sessionKeyForSend = isPortableMode
-        ? 'main'
+        ? activeFriendlyId || 'main'
         : forcedSessionKey || resolvedSessionKey || activeSessionKey || 'main'
       sendMessage(
         sessionKeyForSend,
-        isPortableMode ? 'main' : activeFriendlyId,
+        activeFriendlyId || 'main',
         trimmedBody,
         attachmentPayload,
         fastMode,
@@ -2483,9 +2483,12 @@ export function ChatScreen({
             <ChatHeader
               activeTitle={(() => {
                 if (!isPortableMode) return activeTitle
+                // Main chat ka naam hamesha Main Chat — pehla message kabhi nahi.
+                if (!activeFriendlyId || activeFriendlyId === 'main') return 'Main Chat'
+                if (isNewChat) return 'New side chat'
                 const first = historyMessages.find((m: any) => m.role === 'user')
                 const t = first ? textFromMessage(first).trim().replace(/\s+/g, ' ') : ''
-                if (!t) return isNewChat ? 'New Chat' : 'Main Chat'
+                if (!t) return 'Side chat'
                 return t.length > 42 ? t.slice(0, 42) + '…' : t
               })()}
               onRenameTitle={handleRenameActiveSessionTitle}

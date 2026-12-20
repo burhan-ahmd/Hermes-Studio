@@ -1671,8 +1671,12 @@ function HermesConfigSection({
   const [newQcVal, setNewQcVal] = useState('')
 
   const [availableProviders, setAvailableProviders] = useState<
-    Array<{ id: string; label: string; authenticated: boolean }>
+    Array<{ id: string; label: string; connected: boolean; base_url: string; note: string; models: Array<{ id: string }>; selected: boolean }>
   >([])
+  const [activeSel, setActiveSel] = useState<{ provider: string; model: string } | null>(null)
+  const [manualName, setManualName] = useState('')
+  const [manualBase, setManualBase] = useState('')
+  const [manualModels, setManualModels] = useState<string[]>([])
   const [availableModels, setAvailableModels] = useState<
     Array<{ id: string; description: string }>
   >([])
@@ -1692,26 +1696,28 @@ function HermesConfigSection({
     return configData
   }, [syncInputsFromData])
 
-  const fetchModelsForProvider = useCallback(async (provider: string) => {
-    if (!provider) {
-      setAvailableModels([])
-      return
-    }
+  const fetchModelsForProvider = useCallback(async (_provider?: string) => {
     setLoadingModels(true)
     try {
-      const res = await fetch(
-        `/api/nexora/providers?provider=${encodeURIComponent(provider)}`,
-      )
+      const res = await fetch('/api/nexora/providers')
       if (res.ok) {
-        const result = (await res.json()) as AvailableModelsResponse
-        setAvailableModels(result.models || [])
+        const result: any = await res.json()
         if (result.providers?.length) setAvailableProviders(result.providers)
+        if (result.active) setActiveSel(result.active)
       }
-    } catch {
-      // ignore
-    }
+    } catch {}
     setLoadingModels(false)
   }, [])
+
+  const selectModel = useCallback(async (provider: string, model: string) => {
+    const res = await fetch('/api/nexora/providers', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'select', provider, model }),
+    })
+    const d: any = await res.json().catch(() => ({}))
+    if (res.ok && d.active) { setActiveSel(d.active); void fetchModelsForProvider() }
+    else setFetchMsg(d.error || 'Select fail ho gaya')
+  }, [fetchModelsForProvider])
 
   useEffect(() => {
     fetchConfig()
@@ -1858,128 +1864,72 @@ function HermesConfigSection({
     <>
       <SettingsSection
         title="Model & Provider"
-        description="Configure the default AI model for Nexora Agent."
+        description="Har connected API key ka apna card hai — neeche usi ke models. Jo select hai, asal mein wahi chal raha hai."
         icon={SourceCodeSquareIcon}
       >
-        <SettingsRow
-          label="Provider"
-          description="Select the inference provider."
-        >
-          <div className="flex w-full max-w-sm gap-2">
-            {availableProviders.length > 0 ? (
-              <select
-                value={providerInput}
-                onChange={(e) => {
-                  const newProvider = e.target.value
-                  setProviderInput(newProvider)
-                  setModelInput('')
-                  void fetchModelsForProvider(newProvider)
-                }}
-                className={selectClassName}
-              >
-                {availableProviders.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label}
-                    {p.authenticated ? ' ✓' : ''}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <Input
-                value={providerInput}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  setProviderInput(e.target.value)
-                }
-                placeholder="e.g. ollama, anthropic, openai-codex"
-                className="flex-1"
-              />
-            )}
+        <div className="flex w-full flex-col gap-3">
+          {availableProviders.map((prov) => (
+            <div key={prov.id} className="rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-bg)] p-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-bold">{prov.label}</span>
+                <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${prov.connected ? 'bg-emerald-500/15 text-emerald-600' : 'bg-neutral-500/15 text-neutral-500'}`}>
+                  {prov.connected ? '🟢 API key connected' : '⚪ Not connected'}
+                </span>
+                {activeSel?.provider === prov.id && (
+                  <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[11px] font-semibold text-indigo-600">✓ Abhi ye chal raha hai</span>
+                )}
+              </div>
+              <p className="mt-1 font-mono text-[11px] opacity-60">{prov.base_url}</p>
+              <p className="mt-1 text-xs opacity-70">{prov.note}</p>
+              {prov.models.length > 0 ? (
+                <div className="mt-3">
+                  <label className="text-xs font-semibold">Model select karein</label>
+                  <select
+                    value={activeSel?.provider === prov.id ? activeSel.model : ''}
+                    disabled={!prov.connected}
+                    onChange={(e) => { if (e.target.value) void selectModel(prov.id, e.target.value) }}
+                    className={`${selectClassName} mt-1 font-mono`}
+                  >
+                    <option value="">{activeSel?.provider === prov.id ? activeSel.model : '— select karein —'}</option>
+                    {prov.models.map((m) => (
+                      <option key={m.id} value={m.id}>{m.id}</option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <p className="mt-3 text-xs font-medium text-amber-600">Chat model available nahi — select band hai.</p>
+              )}
+            </div>
+          ))}
+          {availableProviders.length === 0 && <p className="text-sm opacity-70">{loadingModels ? 'Providers load ho rahe hain…' : 'Providers load nahi hue — page refresh karein.'}</p>}
+
+          <div className="rounded-2xl border border-dashed border-[var(--theme-border)] p-4">
+            <p className="text-sm font-bold">Manual Provider add karein</p>
+            <p className="mt-1 text-xs opacity-70">Provider naam + Base URL + API key likhein, button saaray models fetch kar dega. Key store nahi hoti.</p>
+            <div className="mt-3 flex w-full max-w-sm flex-col gap-2">
+              <Input value={manualName} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setManualName(e.target.value)} placeholder="Provider naam (e.g. My Provider)" />
+              <Input value={manualBase} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setManualBase(e.target.value)} placeholder="Base URL (https://…/v1)" className="font-mono text-sm" />
+              <Input type="password" value={manualKeyInput} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setManualKeyInput(e.target.value)} placeholder="API key (store nahi hoti)" className="font-mono text-sm" />
+              <Button size="sm" disabled={loadingModels} onClick={async () => {
+                setLoadingModels(true); setFetchMsg(''); setManualModels([])
+                try {
+                  const res = await fetch('/api/nexora/providers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: manualName || 'Custom', base_url: manualBase, api_key: manualKeyInput }) })
+                  const d: any = await res.json()
+                  if (!res.ok || !d.ok) throw new Error(d.error || 'Fetch fail')
+                  setManualModels((d.models || []).map((m: any) => m.id))
+                  setFetchMsg(`${d.models.length} models mil gaye`)
+                } catch (e: any) { setFetchMsg(e.message) }
+                setLoadingModels(false)
+              }}>{loadingModels ? 'Fetching...' : 'Fetch Models'}</Button>
+              {fetchMsg && <p className="text-xs">{fetchMsg}</p>}
+              {manualModels.length > 0 && (
+                <select className={`${selectClassName} font-mono`} defaultValue="">
+                  <option value="">— {manualModels.length} models, select karein —</option>
+                  {manualModels.map((id) => <option key={id} value={id}>{id}</option>)}
+                </select>
+              )}
+            </div>
           </div>
-        </SettingsRow>
-        <SettingsRow
-          label="Model"
-          description="The model Nexora uses for conversations."
-        >
-          <div className="flex w-full max-w-sm gap-2">
-            {availableModels.length > 0 ? (
-              <select
-                value={modelInput}
-                onChange={(e) => setModelInput(e.target.value)}
-                className={`${selectClassName} font-mono`}
-              >
-                {!availableModels.some((m) => m.id === modelInput) &&
-                  modelInput && (
-                    <option value={modelInput}>{modelInput} (current)</option>
-                  )}
-                {availableModels.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.id}
-                    {m.description ? ` — ${m.description}` : ''}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <Input
-                value={modelInput}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  setModelInput(e.target.value)
-                }
-                placeholder={
-                  loadingModels ? 'Loading models...' : 'e.g. qwen3.5:35b'
-                }
-                className="flex-1 font-mono"
-              />
-            )}
-          </div>
-        </SettingsRow>
-        <SettingsRow
-          label="Base URL"
-          description="For local providers (Ollama, LM Studio, MLX). Leave blank for cloud."
-        >
-          <div className="flex w-full max-w-sm gap-2">
-            <Input
-              value={baseUrlInput}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                setBaseUrlInput(e.target.value)
-              }
-              placeholder="e.g. http://localhost:11434/v1"
-              className="flex-1 font-mono text-sm"
-            />
-          </div>
-        </SettingsRow>
-        <SettingsRow label="Manual Provider" description="Provider naam + Base URL + API key likh kar saaray models fetch karein, phir dropdown se select.">
-          <div className="flex w-full max-w-sm flex-col gap-2">
-            <Input type="password" value={manualKeyInput} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setManualKeyInput(e.target.value)} placeholder="API key (store nahi hoti)" className="font-mono text-sm" />
-            <Button size="sm" disabled={loadingModels} onClick={async () => {
-              setLoadingModels(true); setFetchMsg('')
-              try {
-                const res = await fetch('/api/nexora/providers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: providerInput || 'Custom', base_url: baseUrlInput, api_key: manualKeyInput }) })
-                const d: any = await res.json()
-                if (!res.ok || !d.ok) throw new Error(d.error || 'Fetch fail')
-                setAvailableModels(d.models || []); if (d.models?.[0]) setModelInput(d.models[0].id)
-                setFetchMsg(`${d.models.length} models mil gaye — dropdown se select karein`)
-              } catch (e: any) { setFetchMsg(e.message) }
-              setLoadingModels(false)
-            }}>{loadingModels ? 'Fetching...' : 'Fetch Models'}</Button>
-            {fetchMsg && <p className="text-xs">{fetchMsg}</p>}
-            {availableProviders.length > 0 && <div className="flex flex-wrap gap-1.5">{availableProviders.map((p) => <span key={p.id} className="rounded-full border px-2.5 py-1 text-xs font-medium">{p.authenticated ? '🟢' : '⚪'} {p.label} — {p.authenticated ? 'API key attached, models available' : 'Not connected'}</span>)}</div>}
-          </div>
-        </SettingsRow>
-        <div className="flex justify-end pt-2">
-          <Button
-            size="sm"
-            disabled={saving}
-            onClick={() => {
-              const configUpdate: Record<string, unknown> = {
-                model: modelInput.trim(),
-                provider: providerInput.trim(),
-                base_url: baseUrlInput.trim() || null,
-              }
-              void saveConfig({ config: configUpdate })
-            }}
-          >
-            {saving ? 'Saving...' : 'Save Model'}
-          </Button>
         </div>
       </SettingsSection>
 

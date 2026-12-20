@@ -71,12 +71,15 @@ function ChatRoute() {
       ? forcedSession.sessionKey
       : undefined
 
-  // Clear history cache when navigating to new chat
+  // New chat = asal unique side chat. 'new' par rukne se purani main chat
+  // hi dikhti thi (button kaam nahi karta tha) — foran side id par jao.
   useEffect(() => {
     if (isNewChat) {
       queryClient.removeQueries({ queryKey: ['chat', 'history', 'new', 'new'] })
+      const sideId = `side-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+      navigate({ to: '/chat/$sessionKey', params: { sessionKey: sideId }, replace: true })
     }
-  }, [isNewChat, queryClient])
+  }, [isNewChat, queryClient, navigate])
 
   const handleSessionResolved = useCallback(
     function handleSessionResolved(payload: {

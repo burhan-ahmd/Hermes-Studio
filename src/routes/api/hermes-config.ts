@@ -207,13 +207,15 @@ export const Route = createFileRoute('/api/hermes-config')({
             (modelObj.provider as string) || (config.provider as string) || ''
         }
 
-        // Portable mode: config.yaml khali hota hai, asal model/provider env se hai.
-        if (!activeModel) activeModel = process.env.HERMES_DEFAULT_MODEL || ''
-        if (!activeProvider) {
-          const url = process.env.HERMES_API_URL || ''
-          activeProvider = url.includes('groq') ? 'Groq' : url.includes('openai') ? 'OpenAI' : url ? 'Custom (env)' : ''
-          if (url && !config.base_url) config.base_url = url
-        }
+        // Asal working model = model-selection (single source). Purani stale
+        // config (qwen4-max/alibaba + groq base mismatch) kabhi show nahi hogi.
+        const { getSelection, providerById } = await import('../../server/model-selection')
+        const sel = await getSelection()
+        activeModel = sel.model
+        activeProvider = sel.provider
+        config.model = sel.model
+        config.provider = sel.provider
+        config.base_url = providerById(sel.provider)?.base || ''
         return Response.json({
           config,
           providers: providerStatus,

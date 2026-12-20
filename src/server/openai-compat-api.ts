@@ -203,9 +203,11 @@ export async function openaiChat(
   // on 350 Magicube) — deepseek-ai/DeepSeek-V4.1-Flash-1017, benchmark 130.7 tok/s.
   // Groq (HERMES_API) stays as fallback on any ModelScope failure/quota end.
   const hasImage = (finalMessages as any[]).some((m: any) => Array.isArray(m.content) && m.content.some((c: any) => c?.type === 'image_url'))
-  if (process.env.MODELSCOPE_API_KEY && !hasImage && process.env.NEXORA_PRIMARY_PROVIDER !== 'groq') {
+  const { getSelection } = await import('./model-selection')
+  const selection = await getSelection().catch(() => null)
+  if (process.env.MODELSCOPE_API_KEY && !hasImage && selection?.provider !== 'groq' && process.env.NEXORA_PRIMARY_PROVIDER !== 'groq') {
     try {
-      const msModel = process.env.MODELSCOPE_MODEL || 'deepseek-ai/DeepSeek-V4.1-Flash-1017'
+      const msModel = selection?.provider === 'modelscope' ? selection.model : 'deepseek-ai/DeepSeek-V4.1-Flash-1017'
       const msRes = await fetch('https://api-inference.modelscope.ai/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.MODELSCOPE_API_KEY}` },

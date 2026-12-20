@@ -53,7 +53,8 @@ export const Route = createFileRoute('/api/connection-status')({
         if (authResult !== true) return authResult as unknown as Response
 
         const caps = await ensureGatewayProbed()
-        const activeModel = readActiveModel() || process.env.HERMES_DEFAULT_MODEL || ''
+        const { getSelection } = await import('../../server/model-selection')
+        const activeModel = (await getSelection()).model
         const modelConfigured = Boolean(activeModel)
 
         const chatReady = caps.chatCompletions
