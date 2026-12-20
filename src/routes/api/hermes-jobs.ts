@@ -11,7 +11,7 @@ import {
 } from '../../server/gateway-capabilities'
 import { createCapabilityUnavailablePayload } from '@/lib/feature-gates'
 import { nexoraStore, addSchedule } from '../../server/nexora-brain'
-const portableJobs=()=>nexoraStore().schedules.map((x:any)=>({id:x.id,name:x.text.slice(0,60),prompt:x.text,schedule:{},schedule_display:x.text,enabled:x.active!==false,state:x.active===false?'paused':'scheduled',created_at:x.created,run_count:0}))
+const portableJobs=()=>nexoraStore().schedules.map((x:any)=>({id:x.id,name:x.name||x.text.slice(0,60),prompt:x.text,schedule:x.schedule_display?{display:x.schedule_display}:{},schedule_display:x.schedule_display||x.text,enabled:x.active!==false,state:x.active===false?'paused':'scheduled',created_at:x.created,run_count:0}))
 
 export const Route = createFileRoute('/api/hermes-jobs')({
   server: {
@@ -47,7 +47,7 @@ export const Route = createFileRoute('/api/hermes-jobs')({
         await ensureGatewayProbed()
         if (!getCapabilities().jobs) {
           const b:any = await request.json().catch(() => ({}))
-          const sch = addSchedule(String(b.prompt || b.name || 'Schedule'))
+          const sch = addSchedule(String(b.prompt || b.name || 'Schedule'), { name: String(b.name||''), schedule_display: String(b.schedule||'') })
           return new Response(JSON.stringify({ ok: true, portable: true, job: portableJobs().find((j:any)=>j.id===sch.id) }), { status: 200, headers: { 'Content-Type': 'application/json' } })
         }
         const body = await request.text()

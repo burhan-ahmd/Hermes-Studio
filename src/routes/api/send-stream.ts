@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { inflateSync, inflateRawSync } from 'node:zlib'
 import { logError } from '../../server/nexora-brain'
+import { cleanModelText } from '../../server/openai-compat-api'
 import { HERMES_API } from '../../server/gateway-capabilities'
 import { createFileRoute } from '@tanstack/react-router'
 import { resolveSessionKey } from '../../server/session-utils'
@@ -179,7 +180,7 @@ function extractDocxText(buf: Buffer): string {
 async function buildMultimodalContent(
   message: string,
   attachments?: Array<Record<string, unknown>>,
-): string | Array<OpenAICompatContentPart> {
+): Promise<string | Array<OpenAICompatContentPart>> {
   const imageParts: Array<OpenAICompatContentPart> = []
 
   if (attachments && attachments.length > 0) {
@@ -529,7 +530,7 @@ export const Route = createFileRoute('/api/send-stream')({
                       if (!thinkingSent) { thinkingSent = true
                         sendEvent('thinking', { text: 'Soch raha hoon…', sessionKey: portableSessionKey, runId }) }
                     } else {
-                      accumulated += chunk.text
+                      accumulated = cleanModelText(accumulated + chunk.text)
                       sendEvent('chunk', {
                         text: accumulated,
                         fullReplace: true,

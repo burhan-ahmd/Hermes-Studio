@@ -3,6 +3,7 @@
 // permissions, schedules, blank sub-agent guidance. Secrets: env only.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { homedir } from 'node:os'
 
 export const SUPERVISOR_SYSTEM =
   "You are Nexora Supervisor, just like Pandyy. KEEP your own brilliant Hermes instructions, smooth and optimized — this only modifies/adds to them, never replaces them. Nexora supervisor, Pandyy clone: extremely intelligent chief-of-staff for the owner (Ustad Ji). " +
@@ -57,11 +58,29 @@ function save(s: Store) { _cache = s; if (!_hydrated) _dirtyBeforeHydrate = true
 export function nexoraStore() { return load() }
 export function learnFromMessage(msg: string) {
   const m = msg.trim(); if (m.length < 8) return
+  // Write commands / quoted post text memory nahi hai (part2 bug: "do not
+  // publish" dislike ban gaya tha). Sirf explicit yaad/remember par seekho.
+  if (/\b(post|publish|draft|send|bhej|upload|reply|comment)\b/i.test(m) && !/yaad rakho|remember/i.test(m)) return
+  if (/["“][^"”]*(do not|don't|mat karo)[^"”]*["”]/i.test(m)) return
   const kinds: Array<[RegExp,string]> = [[/pasand|like|love|acha lag/i,'like'],[/napasand|dislike|mat karo|na karo|don't|do not/i,'dislike'],[/yaad rakho|remember|hamesha|always|kabhi nahi|never/i,'rule'],[/galat|wrong|correction|sahi ye|aise nahi|phir se|dobara mat|ye nahi/i,'correction']]
   for (const [re,kind] of kinds) if (re.test(m)) { const s=load(); if(!s.memory.some(x=>x.text===m)){s.memory.push({kind,text:m.slice(0,300),at:new Date().toISOString()}); s.memory=s.memory.slice(-200); save(s)} return }
 }
 export function setPermission(toolkit:string, action:string, value:string){ const s=load(); s.permissions[toolkit]={...(s.permissions[toolkit]||{}),[action]:value}; save(s); return s.permissions }
-export function addSchedule(text:string){ const s=load(); const sch={id:Date.now().toString(36),text,created:new Date().toISOString(),active:true}; s.schedules.push(sch); save(s); return sch }
+export function addSchedule(text:string, opts:{name?:string;schedule_display?:string}={}){ const s=load(); const sch={id:Date.now().toString(36)+Math.floor(Math.random()*999),text,name:opts.name||'',schedule_display:opts.schedule_display||'',created:new Date().toISOString(),active:true}; s.schedules.push(sch); save(s); return sch }
+export function listSchedules(){ return load().schedules }
+export function deleteSchedule(idOrText:string){ const s=load(); const q=String(idOrText||'').toLowerCase()
+  const idx=s.schedules.findIndex((x:any)=>x.id===idOrText||(q.length>2&&(x.text||'').toLowerCase().includes(q)))
+  if(idx<0) return null; const [gone]=s.schedules.splice(idx,1); save(s); return gone }
+export function updateSchedule(id:string, patch:any){ const s=load(); const sch=s.schedules.find((x:any)=>x.id===id); if(!sch) return null
+  if(typeof patch?.prompt==='string'&&patch.prompt) sch.text=patch.prompt
+  if(typeof patch?.name==='string') sch.name=patch.name
+  if(typeof patch?.schedule==='string') sch.schedule_display=patch.schedule
+  if(typeof patch?.enabled==='boolean') sch.active=patch.enabled
+  if(patch?.action==='pause') sch.active=false
+  if(patch?.action==='resume') sch.active=true
+  save(s); return sch }
+export function forgetMemory(match:string){ const s=load(); const q=String(match||'').toLowerCase()
+  const before=s.memory.length; s.memory=s.memory.filter((x:any)=>!x.text.toLowerCase().includes(q)); save(s); return before-s.memory.length }
 
 // ---- Composio hands ----
 const CBASE = (process.env.COMPOSIO_BASE_URL || 'https://backend.composio.dev/api/v3').replace(/\/$/,'')
@@ -101,29 +120,75 @@ export async function composioConnectLink(toolkit:string, callback?:string) {
 }
 
 // ---- Free internet ----
-const strip=(s:string)=>s.replace(/<[^>]+>/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim()
+// Render IP par DuckDuckGo akela fail hota hai (live test 2026-12-20: khabar
+// + sub-agent dono par search khali). Is liye multi-source parallel:
+// khabar/news -> Google News RSS + Bing, baqi -> Bing + DuckDuckGo.
+const strip=(s:string)=>String(s||'').replace(/<!\[CDATA\[|\]\]>/g,'').replace(/<[^>]+>/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/\s+/g,' ').trim()
+const UA={'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36','Accept-Language':'en-PK,en;q=0.9'}
+// Roman Urdu filler hatao, khabar->news waghera, taake search engine samjhe.
+export function cleanQuery(text:string){
+  let q=' '+text.toLowerCase()+' '
+  q=q.replace(/\b(internet par|web par|online|search karke|search karo|search kar|dhoond kar|dhoondo|pata karo|maloom karo|batao|bata do|bataein|mujhe|mere|meri|mera|kya hai|kya hain|hai|hain|ho|kar do|karo|please|zara|ek sub-?agent banao|sub-?agent se hi kaam karwao|sub-?agent|agent banao|jo|aur|bhi|do|dein|chahiye)\b/g,' ')
+  q=q.replace(/\bkhabar\b|\bakhbar\b/g,'news').replace(/\baaj ki\b|\baaj\b/g,'today').replace(/\bsab se\b/g,'').replace(/\bbehtareen\b/g,'best')
+  q=q.replace(/[?؟!.,:;"]/g,' ').replace(/\s+/g,' ').trim()
+  return (q||text).slice(0,140)
+}
+async function fetchText(url:string,ms=9000){ const r=await fetch(url,{headers:UA,signal:AbortSignal.timeout(ms)}); if(!r.ok) throw new Error(String(r.status)); return r.text() }
+async function gnewsSearch(q:string,n:number){
+  const xml=await fetchText(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-PK&gl=PK&ceid=PK:en`)
+  const out:any[]=[]; const re=/<item>([\s\S]*?)<\/item>/g; let m
+  while((m=re.exec(xml))&&out.length<n){ const b=m[1]
+    const title=strip((b.match(/<title>([\s\S]*?)<\/title>/)||[])[1]||'')
+    const link=strip((b.match(/<link>([\s\S]*?)<\/link>/)||[])[1]||'')
+    const date=strip((b.match(/<pubDate>([\s\S]*?)<\/pubDate>/)||[])[1]||'')
+    if(title&&link) out.push({title:title.slice(0,180),url:link,snippet:date?`Published: ${date}`:''}) }
+  return out
+}
+async function bingSearch(q:string,n:number){
+  const html=await fetchText(`https://www.bing.com/search?q=${encodeURIComponent(q)}&count=${n+4}`)
+  const out:any[]=[]
+  for(const block of html.split(/<li class="b_algo"/).slice(1)){
+    if(out.length>=n) break
+    const a=block.match(/<h2[^>]*>\s*<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/)
+    if(!a) continue
+    const p=block.match(/<p[^>]*>([\s\S]*?)<\/p>/)
+    let u=a[1].replace(/&amp;/g,'&')
+    const ck=u.match(/[?&]u=a1([A-Za-z0-9_-]+)/); if(ck){ try{ u=Buffer.from(ck[1].replace(/-/g,'+').replace(/_/g,'/'),'base64').toString('utf8') }catch{} }
+    out.push({title:strip(a[2]).slice(0,180),url:u,snippet:strip(p?p[1]:'').slice(0,280)})
+  }
+  return out
+}
+async function ddgSearch(q:string,n:number){
+  const html=await fetchText(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`)
+  const out:any[]=[]; const re=/class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)<\/a>(?:[\s\S]{0,600}?class="result__snippet"[^>]*>(.*?)<\/a>)?/gs; let m
+  while((m=re.exec(html))&&out.length<n){ let u=m[1].replace(/&amp;/g,'&'); const ud=u.match(/uddg=([^&]+)/); if(ud)u=decodeURIComponent(ud[1]); out.push({title:strip(m[2]).slice(0,180),url:u,snippet:strip(m[3]||'').slice(0,280)}) }
+  return out
+}
 export async function webSearch(q:string,n=6){ bumpStat('web')
-  try{ const r=await fetch(`https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(q)}`,{headers:{'User-Agent':'Mozilla/5.0'},signal:AbortSignal.timeout(12000)}); const html=await r.text()
-    const out:any[]=[]; const re=/<a[^>]+href="([^"]+)"[^>]*class='result-link'[^>]*>(.*?)<\/a>/gs; let m
-    while((m=re.exec(html))&&out.length<n) out.push({title:strip(m[2]).slice(0,160),url:m[1].replace(/&amp;/g,'&'),snippet:''})
+  const query=q.replace(/internet par|web par|web search karo|search karo|research karo|chhoti report do|report do|har point ke saath|source link lazmi do|links ke saath|link batao|sirf link do/gi,' ').replace(/\s+/g,' ').trim().slice(0,160) || q.slice(0,160)
+  const UA={'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36','Accept-Language':'en-US,en;q=0.9'}
+  // Brave primary: DDG datacenter IP par 202 bot-challenge deta hai (asal test 2026-12-20)
+  try{ const r=await fetch(`https://search.brave.com/search?q=${encodeURIComponent(query)}&source=web`,{headers:UA,signal:AbortSignal.timeout(15000)}); const html=await r.text()
+    const out:any[]=[]; const re=/<a[^>]+href="(https?:\/\/[^"]+)"[^>]*class="[^"]*\bl1\b[^"]*"[^>]*>[\s\S]*?<div class="title search-snippet-title[^"]*" title="([^"]*)"[\s\S]*?(?:<div class="generic-snippet[^>]*>[\s\S]*?<span[^>]*>([\s\S]*?)<\/span>)?/g; let m
+    while((m=re.exec(html))&&out.length<n){ const url=m[1].replace(/&amp;/g,'&'); if(/search\.brave\.com/.test(url)) continue
+      out.push({title:strip(m[2]).slice(0,160),url,snippet:strip(m[3]||'').slice(0,300)}) }
     if(out.length) return out
   }catch{}
-  try{ const r=await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`,{headers:{'User-Agent':'Mozilla/5.0'},signal:AbortSignal.timeout(12000)}); const html=await r.text()
+  try{ const r=await fetch(`https://www.bing.com/search?q=${encodeURIComponent(query)}&count=8`,{headers:UA,signal:AbortSignal.timeout(12000)}); const html=await r.text()
+    const out:any[]=[]; const re=/<li class="b_algo"[\s\S]*?<h2[^>]*>\s*<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?(?:<p[^>]*>([\s\S]*?)<\/p>)?[\s\S]*?<\/li>/g; let m
+    while((m=re.exec(html))&&out.length<n){ let u=m[1].replace(/&amp;/g,'&'); const um=u.match(/[?&]u=a1([^&]+)/)
+      if(um){ try{ u=Buffer.from(um[1],'base64url').toString('utf8') }catch{} }
+      out.push({title:strip(m[2]).slice(0,160),url:u,snippet:strip(m[3]||'').slice(0,300)}) }
+    if(out.length) return out
+  }catch{}
+  try{ const r=await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`,{headers:UA,signal:AbortSignal.timeout(12000)}); const html=await r.text()
     const out:any[]=[]; const re=/class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)<\/a>[\s\S]{0,600}?class="result__snippet"[^>]*>(.*?)<\/a>/gs; let m
     while((m=re.exec(html))&&out.length<n){ let u=m[1].replace(/&amp;/g,'&'); const ud=u.match(/uddg=([^&]+)/); if(ud)u=decodeURIComponent(ud[1]); out.push({title:strip(m[2]).slice(0,160),url:u,snippet:strip(m[3]||'').slice(0,300)}) }
-    if(!out.length){ const re2=/class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)<\/a>/gs; while((m=re2.exec(html))&&out.length<n){ let u=m[1].replace(/&amp;/g,'&'); const ud=u.match(/uddg=([^&]+)/); if(ud)u=decodeURIComponent(ud[1]); out.push({title:strip(m[2]).slice(0,160),url:u,snippet:''}) } }
     return out
   }catch{ return [] }
 }
 
 // ---- Tool routing (read-only direct, write gated by permissions) ----
-const ROUTES: Array<[RegExp,string,any]> = [
-  [/instagram|insta|\big\b/i,'INSTAGRAM_GET_USER_INFO',{}],
-  [/facebook|\bfb\b|page/i,'FACEBOOK_GET_USER_PAGES',{}],
-  [/gmail|email|mail/i,'GMAIL_FETCH_EMAILS',{max_results:5}],
-  [/tiktok/i,'TIKTOK_GET_USER_PROFILE',{}],
-  [/github|repo/i,'GITHUB_GET_THE_AUTHENTICATED_USER',{}],
-]
 export async function enrichMessages(messages:Array<{role:string;content:any}>) {
   const lastUser = [...messages].reverse().find(m=>m.role==='user')
   const text = typeof lastUser?.content==='string'?lastUser.content:Array.isArray(lastUser?.content)?lastUser.content.filter((c:any)=>c?.type==='text').map((c:any)=>c.text).join(' '):''
@@ -141,14 +206,83 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
       extra += `\nCONNECTED APPS (asal status, isi se jawab do): ${on.length} connected — ${on.join(', ')}. Catalog kul 2585 apps.` } catch(e:any){ logError('connectors', e.message) }
   }
   extra += `\nPakistan time now: ${new Date().toLocaleString('en-GB',{timeZone:'Asia/Karachi'})}`
-  // schedule intent
-  if (/(roz|daily|har roz|schedule|yaad dilana|reminder).*(baje|subah|shaam|raat|\d)/i.test(text) || /schedule (kar|bana)/i.test(text)) {
-    const sch = addSchedule(text); extra += `\nSCHEDULE CREATED by code: ${JSON.stringify(sch)}. Confirm short.`
+  // schedule intent: create / list / delete (code se, model guess nahi)
+  const isSchedDelete = /(schedule|reminder|job)/i.test(text) && /(delete|hatao|hata do|remove|khatam karo)/i.test(text)
+  const isSchedList = /(schedule|reminder|jobs?)/i.test(text) && /(dikhao|list|kitne|kitny|kya hain|batao|show)/i.test(text) && !/bana|kar do|lagao/i.test(text)
+  if (isSchedDelete) {
+    const kw = (text.match(/[A-Z]{3,}\d+/)||[])[0] || text.replace(/schedule|reminder|job|delete|hatao|hata do|remove|khatam karo|kar do|karo/gi,'').trim()
+    const gone = kw ? deleteSchedule(kw) : null
+    extra += gone ? `\nSCHEDULE DELETED by code: ${JSON.stringify(gone)}. Confirm short with id.`
+      : `\nSCHEDULE DELETE: koi matching schedule nahi mila. Mojooda schedules: ${JSON.stringify(load().schedules)}. Honestly batao, fake delete kabhi nahi.`
+  } else if (isSchedList) {
+    extra += `\nSCHEDULES LIST (asal, isi se jawab do): ${JSON.stringify(load().schedules)}`
+  } else if (/(roz|daily|har roz|schedule|yaad dilana|reminder)/i.test(text) && /(baje|subah|shaam|raat|\d|kar do|bana|lagao|set karo)/i.test(text)) {
+    const sch = addSchedule(text); extra += `\nSCHEDULE CREATED by code: ${JSON.stringify(sch)}. Confirm short with schedule id ${sch.id}.`
+  }
+  // memory forget (code se)
+  if (/(bhool jao|forget|memory.*(delete|hatao)|yaad.*hatao)/i.test(text)) {
+    const kw = (text.match(/[A-Z]{3,}\d+/)||[])[0] || ''
+    const n = kw ? forgetMemory(kw) : 0
+    extra += `\nMEMORY FORGET by code: ${n} entries removed${kw?` matching ${kw}`:''}. Confirm short, fake kabhi nahi.`
+  }
+  let actionDone = false
+  // File/document asal create chat se (Files workspace mein, fake path kabhi nahi)
+  if (/(file|document|doc|note)\b[^.]{0,40}(banao|bana do|create|likho|save karo)/i.test(text) || /(banao|create)[^.]{0,30}(file|document)/i.test(text)) {
+    try {
+      const nameM = text.match(/["“]([\w. -]+\.(?:txt|md|csv|json|html))["”]/i) || text.match(/([\w-]+\.(?:txt|md|csv|json|html))\b/i)
+      const fname = (nameM?.[1] || `nexora-document-${Date.now().toString(36)}.txt`).replace(/[^\w. -]/g,'').trim()
+      const quoted = [...text.matchAll(/["“]([^"”]{2,2000})["”]/g)].map(m=>m[1]).filter(q=>q!==fname)
+      const content = quoted[quoted.length-1] || text.split(/content\s*:\s*/i)[1] || text
+      const root = (process.env.HERMES_WORKSPACE_DIR || join(homedir(),'.hermes')).trim()
+      const dir = join(root,'nexora-documents'); mkdirSync(dir,{recursive:true})
+      writeFileSync(join(dir,fname), content.endsWith('\n')?content:content+'\n','utf8')
+      extra += `\nFILE CREATED by code (asal): path=nexora-documents/${fname} size=${content.length} chars. Owner ko yahi path batao, koi aur path invent mat karo. Files screen mein dikhegi.`
+    } catch(e:any){ extra += `\nFILE CREATE FAILED honestly: ${e.message}. Fake success mat bolo.` }
+    actionDone = true
+  }
+  // Gmail draft asal create/delete (draft manga ho to SEND kabhi nahi)
+  if (/gmail|email|mail/i.test(text) && /draft/i.test(text) && composioConfigured()) {
+    const perm = load().permissions['gmail']?.write || 'ask'
+    const isDelete = /delete|hatao|remove|mita/i.test(text)
+    const isCreate = /create|banao|bana do|likho|save/i.test(text)
+    if ((isDelete || isCreate) && perm !== 'allow') {
+      extra += `\nGMAIL DRAFT ${isDelete?'DELETE':'CREATE'} BLOCKED: write permission ${perm} hai, execute nahi kiya. Owner ko batao Connectors se Gmail write Allow karein to foran hoga. Email send bilkul nahi hoga.`
+      actionDone = true
+    } else if (isDelete) {
+      const did = text.match(/r-[A-Za-z0-9_-]{6,}/)?.[0] || text.match(/draft\s*id\s*[:=]?\s*([A-Za-z0-9_-]{8,})/i)?.[1] || ''
+      if (!did) extra += '\nGMAIL DRAFT DELETE: draft id nahi mila message mein, kuch delete nahi kiya. Owner se draft id mango.'
+      else try { const res:any = await composioExecute('GMAIL_DELETE_DRAFT',{draft_id:did},'gmail')
+        extra += `\nGMAIL DRAFT DELETED by code (permission Allow): draft_id=${did} result=${JSON.stringify(res).slice(0,600)}. Confirm karo id ke saath. Email send nahi hua.`
+      } catch(e:any){ extra += `\nGMAIL DRAFT DELETE FAILED: ${e.message}. Honestly batao.` }
+      actionDone = true
+    } else if (isCreate) {
+      const subj = text.match(/subject\s*[:=]\s*["“]([^"”]+)["”]/i)?.[1] || text.match(/subject\s*[:=]\s*([^\n.]+)/i)?.[1]?.trim() || 'Nexora draft'
+      const body = text.match(/body\s*[:=]\s*["“]([^"”]+)["”]/i)?.[1] || text.match(/body\s*[:=]\s*([^\n]+)/i)?.[1]?.trim() || text
+      let recipient = text.match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0] || ''
+      if (!recipient) try { const prof:any = await composioExecute('GMAIL_GET_PROFILE',{},'gmail'); recipient = (JSON.stringify(prof).match(/[\w.+-]+@[\w-]+\.[\w.]+/)||[''])[0] } catch {}
+      try { const res:any = await composioExecute('GMAIL_CREATE_EMAIL_DRAFT',{subject:subj,body,...(recipient?{recipient_email:recipient}:{})},'gmail')
+        const did = (JSON.stringify(res).match(/r-[A-Za-z0-9_-]{6,}/)||[])[0] || ''
+        extra += `\nGMAIL DRAFT CREATED by code (permission Allow, SEND nahi hua): draft_id=${did||'result mein dekho'} subject="${subj}" result=${JSON.stringify(res).slice(0,900)}. Owner ko draft_id lazmi batao.`
+      } catch(e:any){ extra += `\nGMAIL DRAFT CREATE FAILED: ${e.message}. Honestly batao, fake id mat do.` }
+      actionDone = true
+    }
   }
   // composio routes: known read direct, generic read/write loop with permission gate
-  const wantsData = /follower|following|dm|message|post|page|email|mail|profile|stats|kitne|kitny|check|batao|dikhao|connector|connected|connect hai|comment|insight|video|repo|issue|send|bhej|publish|upload|reply|create/i.test(text) || /connector|instagram/.test(prevText)
-  if (wantsData && composioConfigured()) {
-    const writeIntent = /\b(post|publish|send|bhej|bhejo|upload|reply|comment karo|create|bana do|dm karo|message karo|email karo|lagao|laga do)\b/i.test(text) && !/kitne|kitny|check|connected|status|dikhao|batao/i.test(text)
+  const wantsData = /follower|following|dm|message|post|page|email|mail|profile|stats|kitne|kitny|check|batao|dikhao|connector|connected|connect hai|comment|insight|video|repo|issue|send|bhej|publish|upload|reply|create|draft|allow/i.test(text) || /allow|haan kar do/i.test(text) && /post|draft|publish|send/i.test(prevText) || /connector|instagram/.test(prevText)
+  if (wantsData && composioConfigured() && !actionDone) {
+    let writeIntent = /\b(post|publish|send|bhej|bhejo|upload|reply|comment karo|create|bana do|banao|draft|delete|hatao|remove|update|likh do|save karo|dm karo|message karo|email karo|lagao|laga do)\b/i.test(text) && !/^(kitne|kitny|check|connected|status|dikhao|batao)\b/i.test(text.trim())
+    // Ask -> owner approval follow-up: "allow karo/haan kar do" pichli write
+    // request ko hi execute kare (deny phir bhi block). Asal request history se.
+    let approvedFollowUp = false; let effRaw = text
+    if (!writeIntent && /^(allow( karo| kar do)?|haan( kar do| karo)?|kar do|yes|ok kar do|theek hai kar do)[.!]?$/i.test(text.trim())) {
+      const prevUser = [...messages].slice(0,-1).reverse().find((m:any)=>m.role==='user' && typeof m.content==='string' && /\b(post|publish|send|bhej|upload|reply|draft|banao|lagao)\b/i.test(m.content))
+      if (prevUser) { approvedFollowUp = true; writeIntent = true
+        extra += `\nOWNER APPROVED pichli write request: "${String(prevUser.content).slice(0,300)}". Permission Ask thi, owner ne allow kar diya — ab execute hoga (Deny ho to phir bhi block).`
+        // effective text platform detection ke liye prev request use karo
+        effRaw = String(prevUser.content)
+      }
+    }
+    const effText = effRaw
     let routed = false
     if (!writeIntent) for (const [re,tool,args] of ROUTES) if (re.test(text)) {
       try { const res:any = await composioExecute(tool,args); extra += `\nCOMPOSIO TOOL RESULT ${tool} (real data, answer from this only): ${JSON.stringify(res).slice(0,3500)}`; routed = true }
@@ -160,7 +294,7 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
     }
     // Generic loop: koi bhi connected app, tool keyword-score se chuno.
     const PLATFORMS: Array<[RegExp,string]> = [[/instagram|insta|\big\b/i,'instagram'],[/facebook|\bfb\b/i,'facebook'],[/gmail|email|mail/i,'gmail'],[/tiktok/i,'tiktok'],[/github|repo/i,'github'],[/youtube/i,'youtube'],[/pinterest/i,'pinterest'],[/linkedin/i,'linkedin'],[/reddit/i,'reddit'],[/slack/i,'slack'],[/notion/i,'notion'],[/shopify/i,'shopify'],[/wordpress/i,'wordpress'],[/telegram/i,'telegram'],[/discord/i,'discord'],[/drive/i,'googledrive'],[/calendar/i,'googlecalendar'],[/sheets?/i,'googlesheets']]
-    const plat = PLATFORMS.find(([re])=>re.test(text))
+    const plat = PLATFORMS.find(([re])=>re.test(effText))
     if (plat && (writeIntent || !routed)) {
       const slug = plat[1]
       try {
@@ -173,18 +307,26 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
           const WRITE_RE = /CREATE|SEND|POST|PUBLISH|REPLY|UPLOAD|UPDATE|DELETE|ADD|SET/
           const scored = tools.map((t:any)=>{ const hay=(t.slug+' '+t.description).toLowerCase(); let sc=words.filter(w=>hay.includes(w)).length; if(writeIntent && WRITE_RE.test(t.slug)) sc+=3; if(!writeIntent && WRITE_RE.test(t.slug)) sc-=3; return {t,sc} }).sort((a:any,b:any)=>b.sc-a.sc)
           const pick = scored[0]?.t
+          if (writeIntent && !(pick && scored[0].sc > 0)) {
+            const perm = load().permissions[slug]?.write || 'ask'
+            if (perm === 'deny') extra += `\nWRITE BLOCKED: ${slug} write permission Deny hai. Execute bilkul nahi kiya. Owner ko batao.`
+            else if (perm === 'ask' && !approvedFollowUp) extra += `\nWRITE APPROVAL REQUIRED: ${slug} par write permission Ask hai. Execute nahi kiya. Exact content dikha kar poochho: "Allow karun to abhi kar dun?"`
+            else extra += `\nWRITE: ${slug} ka koi matching tool nahi mila. Honestly batao, fake success kabhi nahi.`
+          }
           if (pick && scored[0].sc > 0) {
             if (writeIntent) {
               const perm = load().permissions[slug]?.write || 'ask'
               if (perm === 'deny') extra += `\nWRITE BLOCKED: ${slug} write permission Deny hai. Execute bilkul nahi kiya. Owner ko batao permission Deny hai, Connectors page se Allow karein to hoga.`
-              else if (perm === 'ask') extra += `\nWRITE APPROVAL REQUIRED: tool ${pick.slug} ready hai lekin permission Ask hai. Execute nahi kiya. Owner se ek line mein poochho: "Allow karun to abhi ${slug} par ye kar dun?" Exact content jo bhejna/post karna hai wo dikhao.`
+              else if (perm === 'ask' && !approvedFollowUp) extra += `\nWRITE APPROVAL REQUIRED: tool ${pick.slug} ready hai lekin permission Ask hai. Execute nahi kiya. Owner se ek line mein poochho: "Allow karun to abhi ${slug} par ye kar dun?" Exact content jo bhejna/post karna hai wo dikhao.`
               else {
-                const quoted = text.match(/["“]([^"”]{2,500})["”]/)?.[1] || text.split(/:\s*/).slice(1).join(': ') || text
+                const quoted = effText.match(/["“]([^"”]{2,500})["”]/)?.[1] || effText.split(/:\s*/).slice(1).join(': ') || effText
                 const args:any = {}
                 for (const k of (pick.params||[])) {
-                  if (/text|message|content|caption|body|description|comment/.test(k)) args[k]=quoted
+                  if (k==='user_id' || k==='is_html') continue
+                  else if (/draft_id|_id$|^id$/.test(k)) { const m=effText.match(/r-[A-Za-z0-9_-]{6,}/)?.[0] || effText.match(/\bid\s*[:=]\s*([A-Za-z0-9_-]{6,})/i)?.[1]; if(m) args[k]=m }
+                  else if (/text|message|content|caption|body|description|comment/.test(k)) args[k]=quoted
                   else if (/title|subject|name/.test(k)) args[k]=quoted.slice(0,120)
-                  else if (/recipient|to|email|username|user_id|channel|page_id/.test(k)) { const m=text.match(/@[\w.]+|[\w.+-]+@[\w-]+\.[\w.]+/); if(m) args[k]=m[0] }
+                  else if (/recipient|to|email|username|user_id|channel|page_id/.test(k)) { const m=effText.match(/@[\w.]+|[\w.+-]+@[\w-]+\.[\w.]+/); if(m) args[k]=m[0] }
                   else if (/max_results|limit|count/.test(k)) args[k]=5
                 }
                 try { const res:any = await composioExecute(pick.slug, args, slug); extra += `\nWRITE EXECUTED ${pick.slug} (permission Allow): ${JSON.stringify(res).slice(0,2500)}. Result confirm karo link/id ke saath agar hai.` }
@@ -202,9 +344,14 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
     extra += '\nComposio key env mein nahi lagi abhi (setup_required). Honestly batao, fake data kabhi nahi.'
   }
   // internet (sub-agent task mein worker khud search karega, supervisor nahi)
-  if (!wantsSubAgents(text) && /search|internet|web|latest|news|trend|research|maloom|pata karo|price|rate/i.test(text)) {
-    const results = await webSearch(text.replace(/search karo|internet par|web par/gi,'').slice(0,160))
-    if (results.length) extra += `\nWEB SEARCH RESULTS (cite links): ${results.map((r:any)=>`${r.title}${r.snippet?': '+r.snippet:''} — ${r.url}`).join(' | ')}`
+  const affirmAfterOffer = text.trim().length<=20 && /^(acha|hn|haan|yes|ok|kar do|theek hai)[.!]?$/i.test(text.trim())
+    && /search|link|dhoond/i.test(messages.slice(-3).map((m:any)=>typeof m.content==='string'?m.content:'').join(' '))
+  if (!wantsSubAgents(text) && (/search|internet|web|latest|news|trend|research|maloom|pata karo|price|rate|link|website|official site|url/i.test(text) || affirmAfterOffer)) {
+    const prevUserQ = [...messages].slice(0,-1).reverse().find((m:any)=>m.role==='user' && typeof m.content==='string')?.content || text
+    const q = affirmAfterOffer ? String(prevUserQ) : text
+    const results = await webSearch(q.replace(/search karo|internet par|web par|link batao|sirf link do/gi,'').slice(0,160))
+    if (results.length) extra += `\nWEB SEARCH RESULTS (asal, report inhi se banao, har point par link cite karo): ${results.map((r:any)=>`${r.title}${r.snippet?': '+r.snippet:''} — ${r.url}`).join(' | ')}`
+    else extra += '\nWEB SEARCH: is dafa koi result nahi mila. Honestly bolo search result nahi aya, links/facts invent bilkul mat karo, dobara try ki peshkash karo.'
   }
   if (/bara task|carousel|slides|post tayyar|research karke|plan banao/i.test(text))
     extra += '\nBIG TASK: blank sub-agents banao (research, work, review), har ek ka role/goal/instructions likho internally, review karke final clean output do. Post lagana ho to exact content approval zaroor.'

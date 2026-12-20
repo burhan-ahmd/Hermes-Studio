@@ -92,6 +92,11 @@ export async function buildRequestBody(
   }
 }
 
+export function cleanModelText(t:string){ return t
+  .replace(/<tool_call>[\s\S]*?<\/tool_call>/g,'')
+  .replace(/<tool_call>[\s\S]*$/g,'')
+  .replace(/<function=[^>]*>[\s\S]*?<\/function>/g,'')
+  .replace(/<\/?tool_call>/g,'') }
 export type StreamChunkType = { type: 'content' | 'reasoning'; text: string }
 
 export async function* parseOpenAIStream(
@@ -207,8 +212,8 @@ export async function openaiChat(
         if (options.stream) return parseOpenAIStream(msRes)
         const data = (await msRes.json()) as any
         const msg = data.choices?.[0]?.message
-        const text = msg?.content || ''
-        if (text) return text
+        const text = cleanModelText(msg?.content || '')
+        if (text.trim()) return text.trim()
         logError('modelscope', 'empty content, Groq fallback')
       } else {
         const t = await msRes.text().catch(() => '')
@@ -230,7 +235,7 @@ export async function openaiChat(
       }
     }
     if (!response.ok && (peek.includes('model_not_found') || peek.includes('model_decommissioned'))) {
-      for (const vm of ['qwen/qwen3.8-27b','openai/gpt-oss-120b']) {
+      for (const vm of (hasImage ? ['meta-llama/llama-4-scout-17b-16e-instruct','meta-llama/llama-4-maverick-17b-128e-instruct'] : ['qwen/qwen3.8-27b','openai/gpt-oss-120b'])) {
         response = await fetch(`${HERMES_API}/v1/chat/completions`, { method: 'POST', headers,
           body: JSON.stringify({ ...(await buildRequestBody(finalMessages, options)), model: vm }), signal: options.signal })
         if (response.ok) break
@@ -259,5 +264,5 @@ export async function openaiChat(
   }
 
   const data = (await response.json()) as OpenAIChatCompletionResponse
-  return data.choices?.[0]?.message?.content ?? ''
+  return cleanModelText(data.choices?.[0]?.message?.content ?? '').trim() || 'Maazrat Ustad Ji, jawab saaf nahi aaya — dobara poochh lein.'
 }

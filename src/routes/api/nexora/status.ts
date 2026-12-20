@@ -1,12 +1,16 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { nexoraStatus, setPermission, addSchedule, composioConnectLink, writeAllowSelfTest } from '../../../server/nexora-brain'
+import { nexoraStatus, setPermission, addSchedule, deleteSchedule, forgetMemory, composioConnectLink, writeAllowSelfTest } from '../../../server/nexora-brain'
+import { isAuthenticated } from '../../../server/auth-middleware'
 export const Route = createFileRoute('/api/nexora/status')({
   server: { handlers: {
     GET: async () => Response.json(await nexoraStatus()),
     POST: async ({ request }) => {
+      if (!isAuthenticated(request)) return Response.json({ ok:false, error:'Unauthorized' }, { status:401 })
       const b: any = await request.json().catch(() => ({}))
       try {
-        if (b.action === 'permission') return Response.json({ ok: true, permissions: setPermission(b.toolkit, b.permission, b.value) })
+        if (b.action === 'permission') { if(!b.toolkit||!['allow','ask','deny'].includes(b.value)) return Response.json({ok:false,error:'toolkit + value allow/ask/deny required'},{status:400}); return Response.json({ ok: true, permissions: setPermission(b.toolkit, b.permission||'write', b.value) }) }
+        if (b.action === 'schedule-delete') { const gone=deleteSchedule(String(b.id||b.match||'')); return Response.json({ ok: Boolean(gone), deleted: gone }) }
+        if (b.action === 'memory-forget') return Response.json({ ok: true, removed: forgetMemory(String(b.match||'')) })
         if (b.action === 'write-allow-selftest') return Response.json(await writeAllowSelfTest())
         if (b.action === 'schedule') return Response.json({ ok: true, schedule: addSchedule(String(b.text || '')) })
         if (b.action === 'connect') return Response.json({ ok: true, ...(await composioConnectLink(String(b.toolkit || ''), b.callback_url)) })
