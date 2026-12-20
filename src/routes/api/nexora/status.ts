@@ -19,6 +19,15 @@ export const Route = createFileRoute('/api/nexora/status')({
           if (r.ok) return Response.json({ ok: true, configured: true, http: r.status, model: j.model || 'qwen-flash', reply: String(j.choices?.[0]?.message?.content || '').slice(0, 50), usage: j.usage || null })
           return Response.json({ ok: false, configured: true, http: r.status, error_code: j.error?.code || j.code || null, error: String(j.error?.message || j.message || JSON.stringify(j)).slice(0, 300) }, { status: 200 })
         }
+        if (b.action === 'modelscope-test') {
+          const key = process.env.MODELSCOPE_API_KEY
+          if (!key) return Response.json({ ok: false, configured: false, error: 'MODELSCOPE_API_KEY env not set' }, { status: 503 })
+          const model = 'Qwen/Qwen2.5-Coder-32B-Instruct'
+          const r = await fetch('https://api-inference.modelscope.ai/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Say hello in one word.' }], max_tokens: 16 }) })
+          const j: any = await r.json().catch(() => ({}))
+          if (r.ok) return Response.json({ ok: true, configured: true, provider: 'modelscope', http: r.status, model: j.model || model, reply: String(j.choices?.[0]?.message?.content || '').slice(0, 100), usage: j.usage || null })
+          return Response.json({ ok: false, configured: true, provider: 'modelscope', http: r.status, error_code: j.error?.code || j.code || null, error: String(j.error?.message || j.message || JSON.stringify(j)).slice(0, 300) }, { status: 200 })
+        }
         return Response.json({ ok: false, error: 'unknown action' }, { status: 400 })
       } catch (e: any) { return Response.json({ ok: false, error: e.message }, { status: 503 }) }
     },
