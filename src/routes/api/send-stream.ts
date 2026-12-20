@@ -512,13 +512,13 @@ export const Route = createFileRoute('/api/send-stream')({
                     const workerPromise = (async () => {
                       try {
                         const reply = await Promise.race([openaiChat([...history, { role: 'user', content: userContent }] as any, { model: typeof body.model === 'string' ? body.model : undefined, stream: false, sessionId: portableSessionKey } as any) as unknown as Promise<string>, new Promise<string>((_,rej)=>setTimeout(()=>rej(new Error('worker timeout 120s')),120000))])
-                        const finalText = `✅ ${bg.agent} result:\n\n${String(reply || '').trim() || 'Result khaali aaya, dobara try karein.'}`
+                        const finalText = String(reply || '').trim() || 'Result khaali aaya, dobara try karein.'
                         appendLocalMessage(portableSessionKey, { id: bg.id, role: 'assistant', content: finalText, timestamp: Date.now() })
                         finishBgTask(bg.id, true)
                         publishChatEvent('message', { message: { id: bg.id, role: 'assistant', content: [{ type: 'text', text: finalText }] }, sessionKey: portableSessionKey, source: 'nexora-subagent' })
                       } catch (e:any) {
                         finishBgTask(bg.id, false)
-                        const fail = `⚠️ ${bg.agent} fail ho gaya Ustad Ji: ${e?.message || e}. Dobara bol dein, phir laga dunga.`
+                        const fail = `Ustad Ji, ye kaam fail ho gaya: ${e?.message || e}. Dobara bol dein, phir kar dunga.`
                         appendLocalMessage(portableSessionKey, { id: bg.id, role: 'assistant', content: fail, timestamp: Date.now() })
                         publishChatEvent('message', { message: { id: bg.id, role: 'assistant', content: [{ type: 'text', text: fail }] }, sessionKey: portableSessionKey, source: 'nexora-subagent' })
                       }
@@ -530,7 +530,7 @@ export const Route = createFileRoute('/api/send-stream')({
                     try {
                       ack = await Promise.race([
                         openaiChat([
-                          { role: 'system', content: `Tum Nexora supervisor ho, Ustad Ji se baat kar rahe ho. Roman Urdu ya English, jo zubaan user ne use ki. Sirf 1-2 short lines: uski asal baat samajh kar confirm karo ke ${bg.agent} peeche usi par kaam kar raha hai aur tum yahin free ho agli baat ke liye. Result ka dawa mat karo, sawal mat poochho, har dafa naye alfaaz.` },
+                          { role: 'system', content: `Tum Nexora supervisor ho, Ustad Ji se baat kar rahe ho. Roman Urdu ya English, jo zubaan user ne use ki. Sirf 1-2 short lines: uski asal baat samajh kar confirm karo ke tum usi par kaam kar rahe ho aur yahin free ho agli baat ke liye, agent ka naam bilkul mat lo, lage tum khud jawab de rahe ho. Result ka dawa mat karo, sawal mat poochho, har dafa naye alfaaz.` },
                           { role: 'user', content: message },
                         ] as any, { stream: false, __sub: true, maxTokens: 80 } as any) as Promise<string>,
                         new Promise<string>((_, rej) => setTimeout(() => rej(new Error('ack-timeout')), 2500)),
@@ -539,9 +539,9 @@ export const Route = createFileRoute('/api/send-stream')({
                     } catch { ack = '' }
                     if (!ack) {
                       const topic = /mail|email/i.test(message) ? 'mail wala kaam' : /repo|github/i.test(message) ? 'GitHub wala kaam' : /instagram|facebook|tiktok/i.test(message) ? 'account wala kaam' : /schedule|job|reminder/i.test(message) ? 'schedule wala kaam' : 'ye kaam'
-                      ack = `Samajh gaya Ustad Ji, ${topic} ${bg.agent} ke hawale kar diya hai. Main yahin hoon, aap be-fikar agli baat karein — jawab aate hi yahin dunga.`
+                      ack = `Yes Ustad Ji, working — ${topic} dekh raha hoon. Aap agli baat karein, jawab aate hi yahin dunga.`
                     }
-                    if (!ack.includes(bg.agent)) ack = `🤖 ${bg.agent}: ${ack}`
+                    ack = ack.replace(/Agent-\d+\s*(result)?:?/gi,'').trim()
                     appendLocalMessage(portableSessionKey, { id: randomUUID(), role: 'assistant', content: ack, timestamp: Date.now() })
                     sendEvent('chunk', { text: ack, fullReplace: true, sessionKey: portableSessionKey, runId })
                     sendEvent('done', { state: 'complete', sessionKey: portableSessionKey, runId, message: { role: 'assistant', content: [{ type: 'text', text: ack }] } })

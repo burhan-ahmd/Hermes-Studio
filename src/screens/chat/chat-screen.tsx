@@ -646,7 +646,7 @@ export function ChatScreen({
   const handleClearChat = useCallback(() => {
     // Side chat Clear = sirf wahi side chat saaf (pehle hamesha main delete
     // hota tha, side messages server se wapas aa jate thay — Ustad Ji bug).
-    const target = activeFriendlyId && activeFriendlyId !== 'new' ? activeFriendlyId : 'main'
+    const target = activeFriendlyId || 'main'; if (target==='new') return
     markChatCleared(target)
     queryClient.setQueriesData(
       { queryKey: ['chat', 'history'], predicate: (q: any) => q.queryKey?.[2] === target || q.queryKey?.[3] === target },

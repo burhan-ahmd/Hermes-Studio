@@ -20,7 +20,7 @@ export function markChatCleared(session = 'main'): number {
   const now = Date.now()
   try {
     window.localStorage.setItem(`${CLEARED_AT_KEY}:${session}`, String(now)); if (session === 'main') window.localStorage.setItem(CLEARED_AT_KEY, String(now))
-    window.localStorage.removeItem('hermes_portable_chat_main')
+    if (session==='main') window.localStorage.removeItem('hermes_portable_chat_main')
     const doomed: Array<string> = []
     for (let i = 0; i < window.localStorage.length; i += 1) {
       const key = window.localStorage.key(i)
