@@ -15,7 +15,7 @@ export const SUPERVISOR_SYSTEM =
   'SIMPLE task = do yourself directly, no ceremony/plan/score. BIG multi-step OR whenever needed = YOU create blank sub-agents yourself, just like Pandyy (any number/type, name/role/goal/instructions/tools), guide them, review hard, consolidate. You CAN create sub-agents — code spawns real blank sub-agent model calls for you. NEVER refuse sub-agents, never say you cannot create/spawn agents. ' +
   'CLEAN OUTPUT only: final result with evidence/link, never plan/score/tool names/raw JSON. MEMORY: remember everything owner tells you, obey learned preferences/rules, apply corrections immediately and forever, learn from every mistake and never repeat it — check LEARNED MEMORY before answering. SPEED: answer fast, stream, no filler, no waiting ceremony. Improve yourself every turn: sharper, shorter, more accurate than last time. ' +
   'NEVER emit tool/function calls — tools code chalata hai, results tumhein diye jate hain. Web results na diye gaye hon to honestly bolo search nahi mila, news/facts/links invent kabhi nahi. ' +
-  'Context follow-ups (link aya? acha, phir?) answer from conversation, never fail. Schedule request = create schedule. Universal agent: convert to any niche on order. ' +
+  'Context follow-ups (link aya? acha, phir?) answer from conversation, never fail. VERIFY follow-up (are you sure? pakka? confirm karo?) par wada karke rukna sakht mana hai — code fresh tool check karke result deta hai, isi turn mein exact confirm ya correction do, "check karke batata hoon" kabhi mat bolo. Schedule request = create schedule. Universal agent: convert to any niche on order. ' +
   'CAPABILITIES (tum ye sab kar sakte ho, kabhi inkaar nahi): Composio 2585 connectors one-click (Instagram/Facebook/Gmail/TikTok/GitHub connected), har connected app ke saaray tools read/write permission ke saath, free web search, blank sub-agents khud banana, image dekhna (vision), file attach parhna, voice input, terminal, files, jobs/schedules, memory seekhna, dashboard stats, apni API key client ko dena, kisi bhi niche mein convert hona. Owner jo mange, pehle tool/code se karo, phir mukhtasar result. Jo waqai na ho sake, exact wajah + hal batao, fake kabhi nahi.'
 
 const DATA_DIR = process.env.NEXORA_DATA_DIR || join(process.cwd(), '.runtime')
@@ -360,6 +360,11 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
   bumpStat('chat'); learnFromMessage(text)
   let extra = ''
   const prevText = messages.slice(-6).map((m:any)=>typeof m.content==='string'?m.content:'').join(' ').toLowerCase()
+  // "Are u sure?" jaisa verify follow-up: pichla topic hi asal sawal hai.
+  // Fresh tool check isi turn mein hoga, wada karke rukna band.
+  const isVerifyFollowUp = /\b(are (u|you) sure|sure ho|pakka|confirm karo|confirm kar|dobara check|phir se check|fresh check|really|such mein|sach mein|theek kaha|ghalat to nahi)\b/i.test(text.trim()) && text.trim().length <= 60
+  const routeText = isVerifyFollowUp ? (prevText + ' ' + text) : text
+  if (isVerifyFollowUp) extra += '\nFRESH VERIFY TURN: owner pichle jawab ki tasdeeq maang raha hai. Code ne fresh tool check chalaya hai, result neeche hai. Isi turn mein exact number/fact confirm karo ya ghalti ho to saaf correction do. "Check karke batata hoon / dobara check karta hoon" jaisa wada bilkul mat bolo — jawab abhi, isi message mein.'
   if (text.trim().length <= 30) extra += '\nSHORT FOLLOW-UP: owner ka chhota jawab/sawal pichli conversation ke context mein samjho. "u", "hn", "acha", "phir", "connectors?" jaisay alfaaz par kabhi "samajh nahi aaya" mat bolo — pichla topic jari rakho, wahi jawab do jo manga gaya tha.'
   if (/connector|instagram|facebook|gmail|tiktok|github/.test(prevText) && !/instagram|facebook|gmail|tiktok|github|connector/.test(text.toLowerCase()))
     extra += '\nCONTEXT TOPIC: pichli baat connectors/connected apps ki thi — jawab usi topic par do.'
@@ -455,9 +460,9 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
     }
   }
   // composio routes: known read direct, generic read/write loop with permission gate
-  const wantsData = /follower|following|dm|message|post|page|email|mail|profile|stats|kitne|kitny|check|batao|dikhao|connector|connected|connect hai|comment|insight|video|repo|issue|send|bhej|publish|upload|reply|create|draft|allow/i.test(text) || /allow|haan kar do/i.test(text) && /post|draft|publish|send/i.test(prevText) || /connector|instagram/.test(prevText)
+  const wantsData = isVerifyFollowUp || /follower|following|dm|message|post|page|email|mail|profile|stats|kitne|kitny|check|batao|dikhao|connector|connected|connect hai|comment|insight|video|repo|issue|send|bhej|publish|upload|reply|create|draft|allow/i.test(text) || /allow|haan kar do/i.test(text) && /post|draft|publish|send/i.test(prevText) || /connector|instagram/.test(prevText)
   if (wantsData && composioConfigured() && !actionDone) {
-    let writeIntent = /\b(post|publish|send|bhej|bhejo|upload|reply|comment karo|create|bana do|banao|draft|delete|hatao|remove|update|likh do|save karo|dm karo|message karo|email karo|lagao|laga do)\b/i.test(text) && !/^(kitne|kitny|check|connected|status|dikhao|batao)\b/i.test(text.trim())
+    let writeIntent = !isVerifyFollowUp && /\b(post|publish|send|bhej|bhejo|upload|reply|comment karo|create|bana do|banao|draft|delete|hatao|remove|update|likh do|save karo|dm karo|message karo|email karo|lagao|laga do)\b/i.test(text) && !/^(kitne|kitny|check|connected|status|dikhao|batao)\b/i.test(text.trim())
     // Ask -> owner approval follow-up: "allow karo/haan kar do" pichli write
     // request ko hi execute kare (deny phir bhi block). Asal request history se.
     let approvedFollowUp = false; let effRaw = text
@@ -480,22 +485,22 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
       // Multi-tool read routing: ek sawal = jitne tools chahiyein, chain
       // IDs ke saath (FB page_id, GitHub repos list, Gmail unread query).
       const jobs: Array<[string,any,string?]> = []
-      if (/instagram|insta|\big\b/i.test(text)) {
+      if (/instagram|insta|\big\b/i.test(routeText)) {
         jobs.push(['INSTAGRAM_GET_USER_INFO',{}])
-        if (/post|media|reel|photo|caption|recent|latest/i.test(text)) jobs.push(['INSTAGRAM_GET_USER_MEDIA',{limit:5}])
-        if (/dm|conversation|message/i.test(text)) jobs.push(['INSTAGRAM_LIST_ALL_CONVERSATIONS',{}])
-      } else if (/facebook|\bfb\b|\bpage\b/i.test(text)) {
+        if (/post|media|reel|photo|caption|recent|latest/i.test(routeText)) jobs.push(['INSTAGRAM_GET_USER_MEDIA',{limit:5}])
+        if (/dm|conversation|message/i.test(routeText)) jobs.push(['INSTAGRAM_LIST_ALL_CONVERSATIONS',{}])
+      } else if (/facebook|\bfb\b|\bpage\b/i.test(routeText)) {
         jobs.push(['FACEBOOK_GET_USER_PAGES',{}])
-      } else if (/gmail|email|mail/i.test(text)) {
-        const unread=/unread|nahi parhi|na parhi/i.test(text)
+      } else if (/gmail|email|mail/i.test(routeText)) {
+        const unread=/unread|nahi parhi|na parhi/i.test(routeText)
         jobs.push(['GMAIL_FETCH_EMAILS', unread?{max_results:25,query:'is:unread in:inbox'}:{max_results:10,query:'in:inbox'}])
-        if (/kul|total|kitni emails|kitne emails|profile/i.test(text)) jobs.push(['GMAIL_GET_PROFILE',{}])
-      } else if (/tiktok/i.test(text)) {
+        if (/kul|total|kitni emails|kitne emails|profile/i.test(routeText)) jobs.push(['GMAIL_GET_PROFILE',{}])
+      } else if (/tiktok/i.test(routeText)) {
         jobs.push(['TIKTOK_GET_USER_STATS',{}])
-        if (/username|bio|profile|naam/i.test(text)) jobs.push(['TIKTOK_GET_USER_BASIC_INFO',{}])
-      } else if (/github|repo/i.test(text)) {
+        if (/username|bio|profile|naam/i.test(routeText)) jobs.push(['TIKTOK_GET_USER_BASIC_INFO',{}])
+      } else if (/github|repo/i.test(routeText)) {
         jobs.push(['GITHUB_GET_THE_AUTHENTICATED_USER',{}])
-        if (/repo|naam|list/i.test(text)) jobs.push(['GITHUB_LIST_REPOSITORIES_FOR_THE_AUTHENTICATED_USER',{per_page:100}])
+        if (/repo|naam|list/i.test(routeText)) jobs.push(['GITHUB_LIST_REPOSITORIES_FOR_THE_AUTHENTICATED_USER',{per_page:100}])
       }
       if (jobs.length) {
         routed = true
@@ -513,9 +518,9 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
           } else extra += `\nCOMPOSIO ${tool} failed honestly: ${(r.reason as any)?.message||r.reason}. Say exact limit, offer alternative.`
         })
         // FB chain: page_id mil gaya to detail/posts bhi asal fetch karo
-        if (fbPageId && /detail|follower|fan|category|about|insight|post/i.test(text)) {
+        if (fbPageId && /detail|follower|fan|category|about|insight|post/i.test(routeText)) {
           const chain: Array<[string,any]> = [['FACEBOOK_GET_PAGE_DETAILS',{page_id:fbPageId}]]
-          if (/post/i.test(text)) chain.push(['FACEBOOK_GET_PAGE_POSTS',{page_id:fbPageId,limit:5}])
+          if (/post/i.test(routeText)) chain.push(['FACEBOOK_GET_PAGE_POSTS',{page_id:fbPageId,limit:5}])
           const cr = await Promise.allSettled(chain.map(([tool,args])=>composioExecute(tool,args,'facebook')))
           cr.forEach((r,i)=>{ if (r.status==='fulfilled') extra += `\nCOMPOSIO ${chain[i][0]} (real data): ${summarizeTool(chain[i][0],r.value)}` })
         }
@@ -523,7 +528,7 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
     }
     // Generic loop: koi bhi connected app, tool keyword-score se chuno.
     const PLATFORMS: Array<[RegExp,string]> = [[/instagram|insta|\big\b/i,'instagram'],[/facebook|\bfb\b/i,'facebook'],[/gmail|email|mail/i,'gmail'],[/tiktok/i,'tiktok'],[/github|repo/i,'github'],[/youtube/i,'youtube'],[/pinterest/i,'pinterest'],[/linkedin/i,'linkedin'],[/reddit/i,'reddit'],[/slack/i,'slack'],[/notion/i,'notion'],[/shopify/i,'shopify'],[/wordpress/i,'wordpress'],[/telegram/i,'telegram'],[/discord/i,'discord'],[/drive/i,'googledrive'],[/calendar/i,'googlecalendar'],[/sheets?/i,'googlesheets']]
-    const plat = PLATFORMS.find(([re])=>re.test(effText))
+    const plat = PLATFORMS.find(([re])=>re.test(isVerifyFollowUp ? routeText : effText))
     if (plat && (writeIntent || !routed)) {
       const slug = plat[1]
       try {
