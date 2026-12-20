@@ -1,602 +1,214 @@
 import { HugeiconsIcon } from '@hugeicons/react'
-import {
-  ArrowDown01Icon,
-  ArrowUp01Icon,
-  BrainIcon,
-  PencilEdit02Icon,
-  Search01Icon,
-} from '@hugeicons/core-free-icons'
+import { BrainIcon, PencilEdit02Icon, Search01Icon } from '@hugeicons/core-free-icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { toast } from '@/components/ui/toast'
-import { cn } from '@/lib/utils'
-import { EmptyState } from '@/components/ds'
 
-type MemoryFileMeta = {
-  path: string
-  name: string
-  size: number
-  modified: string
+type Entry = { id: string; kind: string; text: string; at?: string; updated_at?: string }
+const KINDS = [
+  { id: 'all', label: 'All' },
+  { id: 'correction', label: 'Mistakes / Corrections' },
+  { id: 'rule', label: 'Rules' },
+  { id: 'like', label: 'Likes' },
+  { id: 'dislike', label: 'Dislikes' },
+  { id: 'fact', label: 'Facts' },
+  { id: 'preference', label: 'Preferences' },
+]
+const KIND_STYLE: Record<string, string> = {
+  correction: '#dc2626', rule: '#6d28d9', like: '#059669',
+  dislike: '#d97706', fact: '#2563eb', preference: '#0891b2',
 }
-
-type MemorySearchMatch = {
-  path: string
-  line: number
-  text: string
+async function api(url: string, init?: RequestInit) {
+  const r = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...init })
+  const d = await r.json().catch(() => ({}))
+  if (!r.ok || d.ok === false) throw new Error(d.error || `Request failed (${r.status})`)
+  return d
 }
-
-type ListResponse = { files?: Array<MemoryFileMeta> }
-type ReadResponse = { path?: string; content?: string }
-type SearchResponse = { results?: Array<MemorySearchMatch> }
-type WriteResponse = { success?: boolean; path?: string; error?: string }
-
-async function readJson<T>(url: string): Promise<T> {
-  const response = await fetch(url)
-  if (!response.ok) {
-    const text = await response.text().catch(() => '')
-    throw new Error(text || `Request failed (${response.status})`)
-  }
-  return (await response.json()) as T
-}
-
-function formatBytes(size: number): string {
-  if (size < 1024) return `${size} B`
-  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`
-  return `${(size / (1024 * 1024)).toFixed(1)} MB`
-}
-
-function formatModified(value: string): string {
-  const parsed = Date.parse(value)
-  if (Number.isNaN(parsed)) return value
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(parsed)
-}
-
-function isDailyMemoryPath(pathValue: string): boolean {
-  return /^memories?\/\d{4}-\d{2}-\d{2}\.md$/.test(pathValue)
-}
-
-function splitFiles(files: Array<MemoryFileMeta>) {
-  const rootMemory = files.find((file) => file.path === 'MEMORY.md') || null
-  const memoryFiles = files
-    .filter(
-      (file) =>
-        file.path.startsWith('memory/') || file.path.startsWith('memories/'),
-    )
-    .sort((a, b) => {
-      if (isDailyMemoryPath(a.path) && isDailyMemoryPath(b.path)) {
-        return b.path.localeCompare(a.path)
-      }
-      return (
-        Date.parse(b.modified) - Date.parse(a.modified) ||
-        a.path.localeCompare(b.path)
-      )
-    })
-
-  return { rootMemory, memoryFiles }
-}
-
-function highlightMatch(
-  text: string,
-  query: string,
-): Array<{ text: string; hit: boolean }> {
-  const needle = query.trim()
-  if (!needle) return [{ text, hit: false }]
-  const lower = text.toLowerCase()
-  const matchLower = needle.toLowerCase()
-  const parts: Array<{ text: string; hit: boolean }> = []
-  let cursor = 0
-  while (cursor < text.length) {
-    const index = lower.indexOf(matchLower, cursor)
-    if (index < 0) {
-      parts.push({ text: text.slice(cursor), hit: false })
-      break
-    }
-    if (index > cursor) {
-      parts.push({ text: text.slice(cursor, index), hit: false })
-    }
-    parts.push({ text: text.slice(index, index + needle.length), hit: true })
-    cursor = index + needle.length
-  }
-  return parts.length > 0 ? parts : [{ text, hit: false }]
-}
+const btn = 'rounded-xl px-3.5 py-2 text-[13px] font-semibold transition-all hover:opacity-85 active:scale-[.98] disabled:opacity-50'
+const card = { border: '1px solid var(--theme-border)', backgroundColor: 'var(--theme-card)', boxShadow: 'var(--theme-shadow-1)' } as const
+const input = { border: '1px solid var(--theme-border)', backgroundColor: 'var(--theme-card)', color: 'var(--theme-text)' } as const
 
 export function MemoryBrowserScreen() {
-  const [selectedPath, setSelectedPath] = useState<string | null>(null)
-  const [searchInput, setSearchInput] = useState('')
-  const deferredSearch = useDeferredValue(searchInput)
-  const [mobileFilesOpen, setMobileFilesOpen] = useState(true)
-  const [focusLine, setFocusLine] = useState<number | null>(null)
-  const [isEditing, setIsEditing] = useState(false)
-  const [draftContent, setDraftContent] = useState('')
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
-  const [isSaving, setIsSaving] = useState(false)
-  const lineRefs = useRef<Record<number, HTMLDivElement | null>>({})
-  const queryClient = useQueryClient()
-  const searchTerm = deferredSearch.trim()
+  const qc = useQueryClient()
+  const [kind, setKind] = useState('all')
+  const [search, setSearch] = useState('')
+  const [newText, setNewText] = useState('')
+  const [newKind, setNewKind] = useState('rule')
+  const [editId, setEditId] = useState<string | null>(null)
+  const [editText, setEditText] = useState('')
+  const [editKind, setEditKind] = useState('fact')
+  const [busy, setBusy] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
 
-  const filesQuery = useQuery({
-    queryKey: ['memory', 'list'],
-    queryFn: () => readJson<ListResponse>('/api/memory/list'),
-  })
+  const q = useQuery({ queryKey: ['memory', 'learned'], queryFn: () => api('/api/memory') })
+  const entries: Entry[] = q.data?.memory ?? []
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { all: entries.length }
+    for (const e of entries) c[e.kind] = (c[e.kind] || 0) + 1
+    return c
+  }, [entries])
+  const shown = entries.filter(e =>
+    (kind === 'all' || e.kind === kind) &&
+    (!search.trim() || e.text.toLowerCase().includes(search.trim().toLowerCase())))
+  const refresh = () => qc.invalidateQueries({ queryKey: ['memory'] })
 
-  const files = filesQuery.data?.files ?? []
-  const { rootMemory, memoryFiles } = useMemo(() => splitFiles(files), [files])
-
-  useEffect(() => {
-    if (selectedPath) return
-    if (rootMemory) {
-      setSelectedPath(rootMemory.path)
-      return
-    }
-    if (memoryFiles[0]) setSelectedPath(memoryFiles[0].path)
-  }, [selectedPath, rootMemory, memoryFiles])
-
-  const contentQuery = useQuery({
-    queryKey: ['memory', 'read', selectedPath],
-    queryFn: () =>
-      readJson<ReadResponse>(
-        `/api/memory/read?path=${encodeURIComponent(selectedPath || '')}`,
-      ),
-    enabled: Boolean(selectedPath),
-  })
-
-  const searchEnabled = searchTerm.length > 0
-  const searchQuery = useQuery({
-    queryKey: ['memory', 'search', searchTerm],
-    queryFn: () =>
-      readJson<SearchResponse>(
-        `/api/memory/search?q=${encodeURIComponent(searchTerm)}`,
-      ),
-    enabled: searchEnabled,
-  })
-
-  const content = contentQuery.data?.content || ''
-  const lines = useMemo(() => content.split(/\r?\n/), [content])
-
-  useEffect(() => {
-    if (isEditing) return
-    setDraftContent(content)
-    setHasUnsavedChanges(false)
-  }, [content, isEditing, selectedPath])
-
-  useEffect(() => {
-    if (!focusLine) return
-    const target = lineRefs.current[focusLine]
-    if (!target) return
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  }, [focusLine, lines, selectedPath])
-
-  const fileItems = useMemo(() => {
-    const items: Array<MemoryFileMeta> = []
-    if (rootMemory) items.push(rootMemory)
-    items.push(...memoryFiles)
-    return items
-  }, [rootMemory, memoryFiles])
-  const selectedFileMeta = useMemo(
-    () => fileItems.find((file) => file.path === selectedPath) ?? null,
-    [fileItems, selectedPath],
-  )
-
-  const searchResults = searchQuery.data?.results ?? []
-
-  function trySelectFile(nextPath: string, nextFocusLine?: number): boolean {
-    if (nextPath !== selectedPath && isEditing && hasUnsavedChanges) {
-      const confirmed =
-        typeof window === 'undefined'
-          ? true
-          : window.confirm(
-              'You have unsaved changes. Discard them and switch files?',
-            )
-      if (!confirmed) return false
-    }
-
-    if (nextPath !== selectedPath && isEditing) {
-      setIsEditing(false)
-      setHasUnsavedChanges(false)
-      setDraftContent('')
-    }
-
-    setSelectedPath(nextPath)
-    setFocusLine(nextFocusLine ?? null)
-    return true
+  async function run(fn: () => Promise<any>, ok: string) {
+    setBusy(true)
+    try { await fn(); await refresh(); toast(ok, { type: 'success' }) }
+    catch (e: any) { toast(e.message || 'Failed', { type: 'warning' }) }
+    finally { setBusy(false) }
   }
-
-  function handleStartEditing() {
-    setDraftContent(content)
-    setHasUnsavedChanges(false)
-    setIsEditing(true)
+  const add = () => newText.trim() && run(async () => {
+    await api('/api/memory', { method: 'POST', body: JSON.stringify({ text: newText.trim(), kind: newKind }) })
+    setNewText('')
+  }, 'Memory saved — Nexora ab ye yaad rakhega')
+  const saveEdit = () => editId && run(async () => {
+    await api('/api/memory', { method: 'PATCH', body: JSON.stringify({ id: editId, text: editText.trim(), kind: editKind }) })
+    setEditId(null)
+  }, 'Memory updated')
+  const remove = (e: Entry) => {
+    if (!window.confirm('Ye memory delete kar dein? Nexora ye bhool jayega.')) return
+    run(() => api('/api/memory', { method: 'DELETE', body: JSON.stringify({ id: e.id }) }), 'Memory deleted')
   }
-
-  function handleCancelEditing() {
-    setDraftContent(content)
-    setHasUnsavedChanges(false)
-    setIsEditing(false)
+  function exportMemory(format: 'json' | 'md') {
+    const data = format === 'json'
+      ? JSON.stringify({ exported_at: new Date().toISOString(), total: entries.length, memory: entries }, null, 2)
+      : `# Nexora Memory (${entries.length})\n\n` + entries.map(e => `- [${e.kind}] ${e.text}`).join('\n') + '\n'
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([data], { type: 'text/plain' }))
+    a.download = `nexora-memory-${new Date().toISOString().slice(0, 10)}.${format}`
+    a.click(); URL.revokeObjectURL(a.href)
+    toast('Memory exported', { type: 'success' })
   }
-
-  async function handleSaveEditing() {
-    if (!selectedPath || isSaving) return
-    setIsSaving(true)
+  async function importFile(file: File) {
+    const text = await file.text()
+    let list: any[] = []
     try {
-      const response = await fetch('/api/memory/write', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path: selectedPath, content: draftContent }),
-      })
-      const payload = (await response.json().catch(() => ({}))) as WriteResponse
-      if (!response.ok || !payload.success) {
-        throw new Error(payload.error || `Save failed (${response.status})`)
-      }
-
-      await queryClient.invalidateQueries({ queryKey: ['memory'] })
-      setIsEditing(false)
-      setHasUnsavedChanges(false)
-      toast('Saved ✓', { type: 'success' })
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : 'Failed to save file'
-      toast(message, { type: 'warning' })
-    } finally {
-      setIsSaving(false)
+      const parsed = JSON.parse(text)
+      list = Array.isArray(parsed) ? parsed : (parsed.memory || parsed.entries || [])
+    } catch {
+      list = text.split(/\r?\n/).map(l => l.replace(/^[-*#\s]+/, '').trim()).filter(l => l.length > 3)
+        .map(l => { const m = l.match(/^\[(rule|correction|like|dislike|fact|preference)\]\s*(.*)$/i)
+          return m ? { kind: m[1].toLowerCase(), text: m[2] } : { kind: 'fact', text: l } })
     }
+    if (!list.length) { toast('File mein memory nahi mili', { type: 'warning' }); return }
+    run(async () => {
+      const r = await api('/api/memory', { method: 'POST', body: JSON.stringify({ action: 'import', entries: list }) })
+      toast(`${r.added} memories imported, ${r.skipped} skipped`, { type: 'success' })
+    }, 'Import done')
   }
 
   return (
-    <div
-      className="flex h-full min-h-0 flex-col"
-      style={{ backgroundColor: 'var(--theme-bg)', color: 'var(--theme-text)' }}
-    >
-      <div
-        className="px-3 py-3 md:px-4"
-        style={{
-          borderBottom: '1px solid var(--theme-border)',
-          backgroundColor: 'var(--theme-bg)',
-        }}
-      >
-        <div className="flex items-center gap-3">
-          <div
-            className="inline-flex size-9 items-center justify-center rounded-xl"
-            style={{
-              border: '1px solid var(--theme-border)',
-              backgroundColor: 'var(--theme-card)',
-              color: 'var(--theme-text)',
-            }}
-          >
-            <HugeiconsIcon icon={BrainIcon} size={18} strokeWidth={1.6} />
+    <div className="h-full min-h-0 overflow-y-auto" style={{ backgroundColor: 'var(--theme-bg)', color: 'var(--theme-text)' }}>
+      <div className="mx-auto w-full max-w-3xl px-4 py-5 md:py-8">
+        <div className="flex items-start gap-3.5">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: 'var(--theme-grad)' }}>
+            <HugeiconsIcon icon={BrainIcon} size={22} strokeWidth={1.7} />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="relative">
-              <HugeiconsIcon
-                icon={Search01Icon}
-                size={16}
-                strokeWidth={1.7}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
-                style={{ color: 'var(--theme-muted)' }}
-              />
-              <input
-                value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Search memory files"
-                className="w-full rounded-xl py-2 pl-9 pr-3 text-sm outline-none transition-colors focus:border-accent-500"
-                style={{
-                  border: '1px solid var(--theme-border)',
-                  backgroundColor: 'var(--theme-card)',
-                  color: 'var(--theme-text)',
-                }}
-              />
-            </div>
+            <h1 className="text-xl font-bold tracking-tight">Memory</h1>
+            <p className="mt-0.5 text-[13px]" style={{ color: 'var(--theme-muted)' }}>
+              Jo Nexora ne aap se seekha hai — rules, pasand, aur mistakes jin se wo improve karta hai. Har chat mein ye memory istemal hoti hai.
+            </p>
+          </div>
+          <div className="shrink-0 rounded-2xl px-3.5 py-2 text-center" style={card}>
+            <div className="text-lg font-bold leading-none">{entries.length}</div>
+            <div className="mt-1 text-[10px] font-semibold uppercase tracking-wide" style={{ color: 'var(--theme-muted)' }}>Memories</div>
           </div>
         </div>
-      </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-3 md:grid-cols-3 md:p-4">
-        <aside className="flex min-h-0 flex-col rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-bg)]   md:col-span-1">
-          <button
-            type="button"
-            className="flex items-center justify-between px-3 py-2 text-left md:cursor-default"
-            onClick={() => setMobileFilesOpen((value) => !value)}
-          >
-            <span className="text-xs font-semibold uppercase tracking-wide text-[var(--theme-muted)] ">
-              Memory Files ({fileItems.length})
-            </span>
-            <span className="md:hidden text-[var(--theme-muted)] ">
-              <HugeiconsIcon
-                icon={mobileFilesOpen ? ArrowUp01Icon : ArrowDown01Icon}
-                size={16}
-                strokeWidth={1.7}
-              />
-            </span>
-          </button>
+        <div className="mt-5 rounded-2xl p-4" style={card}>
+          <div className="text-[13px] font-semibold">Add memory</div>
+          <textarea value={newText} onChange={e => setNewText(e.target.value)} rows={2}
+            placeholder="e.g. Hamesha Roman Urdu mein jawab do / Flagship model kabhi use mat karo"
+            className="mt-2.5 w-full resize-none rounded-xl px-3.5 py-2.5 text-sm outline-none transition-shadow focus:ring-2 focus:ring-violet-500/40" style={input} />
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <select value={newKind} onChange={e => setNewKind(e.target.value)}
+              className="rounded-xl px-3 py-2 text-[13px] font-medium outline-none" style={input}>
+              {KINDS.slice(1).map(k => <option key={k.id} value={k.id}>{k.label}</option>)}
+            </select>
+            <button disabled={busy || !newText.trim()} onClick={add} className={btn + ' text-white'} style={{ background: 'var(--theme-grad)' }}>Save memory</button>
+            <span className="mx-1 hidden h-5 w-px sm:block" style={{ backgroundColor: 'var(--theme-border)' }} />
+            <button disabled={busy} onClick={() => fileRef.current?.click()} className={btn} style={input}>Import</button>
+            <button disabled={!entries.length} onClick={() => exportMemory('json')} className={btn} style={input}>Export JSON</button>
+            <button disabled={!entries.length} onClick={() => exportMemory('md')} className={btn} style={input}>Export MD</button>
+            <input ref={fileRef} type="file" accept=".json,.md,.txt" className="hidden"
+              onChange={e => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = '' }} />
+          </div>
+        </div>
 
-          {searchEnabled ? (
-            <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-              <div className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--theme-muted)] ">
-                Search Results
-              </div>
-              <div className="space-y-1">
-                {searchQuery.isLoading ? (
-                  <div className="rounded-lg border border-[var(--theme-border)] bg-[var(--theme-panel)] px-3 py-2 text-xs text-[var(--theme-muted)]   ">
-                    Searching...
-                  </div>
-                ) : searchResults.length === 0 ? (
-                  <div className="rounded-lg border border-[var(--theme-border)] bg-[var(--theme-panel)] px-3 py-2 text-xs text-[var(--theme-muted)]   ">
-                    No matches
-                  </div>
-                ) : (
-                  searchResults.map((result, index) => (
-                    <button
-                      key={`${result.path}:${result.line}:${index}`}
-                      type="button"
-                      onClick={() => {
-                        if (trySelectFile(result.path, result.line)) {
-                          setMobileFilesOpen(false)
-                        }
-                      }}
-                      className="w-full rounded-lg border border-[var(--theme-border)] bg-[var(--theme-panel)] px-2.5 py-2 text-left hover:bg-[var(--theme-hover)]    "
-                    >
-                      <div className="truncate text-[11px] text-[var(--theme-muted)] ">
-                        {result.path}:{result.line}
-                      </div>
-                      <div className="mt-0.5 line-clamp-2 text-xs text-[var(--theme-text)] ">
-                        {highlightMatch(result.text, searchTerm).map(
-                          (part, partIndex) => (
-                            <span
-                              key={partIndex}
-                              className={
-                                part.hit
-                                  ? 'rounded bg-yellow-300/30 px-0.5 text-yellow-200'
-                                  : undefined
-                              }
-                            >
-                              {part.text || ' '}
-                            </span>
-                          ),
-                        )}
-                      </div>
-                    </button>
-                  ))
-                )}
-              </div>
+        <div className="relative mt-5">
+          <HugeiconsIcon icon={Search01Icon} size={16} strokeWidth={1.7}
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: 'var(--theme-muted)' }} />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search memory…"
+            className="w-full rounded-2xl py-2.5 pl-10 pr-3.5 text-sm outline-none transition-shadow focus:ring-2 focus:ring-violet-500/40" style={input} />
+        </div>
+
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {KINDS.map(k => (
+            <button key={k.id} onClick={() => setKind(k.id)}
+              className="rounded-full px-3 py-1.5 text-xs font-semibold transition-all active:scale-[.97]"
+              style={kind === k.id
+                ? { background: 'var(--theme-grad)', color: '#fff' }
+                : { ...input, color: 'var(--theme-muted)' }}>
+              {k.label} · {counts[k.id] || 0}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-4 space-y-2.5 pb-8">
+          {q.isLoading ? <div className="rounded-2xl p-8 text-center text-sm" style={{ ...card, color: 'var(--theme-muted)' }}>Loading memory…</div>
+          : q.error ? <div className="rounded-2xl p-8 text-center text-sm text-red-600" style={card}>{(q.error as Error).message}</div>
+          : shown.length === 0 ? (
+            <div className="rounded-2xl p-10 text-center" style={card}>
+              <div className="text-sm font-semibold">Abhi koi memory nahi</div>
+              <p className="mx-auto mt-1 max-w-sm text-[13px]" style={{ color: 'var(--theme-muted)' }}>
+                Chat mein "yaad rakho…" keh dein, ya upar se khud add karein. Correction dein ge to Nexora mistake yaad karke dobara nahi karega.
+              </p>
             </div>
-          ) : (
-            <div
-              className={cn(
-                'min-h-0 flex-1 px-2 pb-2',
-                !mobileFilesOpen && 'hidden md:block',
+          ) : shown.map(e => (
+            <div key={e.id} className="rounded-2xl p-4 transition-shadow hover:shadow-md" style={card}>
+              {editId === e.id ? (
+                <div>
+                  <textarea value={editText} onChange={ev => setEditText(ev.target.value)} rows={3} autoFocus
+                    className="w-full resize-none rounded-xl px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-violet-500/40" style={input} />
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    <select value={editKind} onChange={ev => setEditKind(ev.target.value)}
+                      className="rounded-xl px-3 py-2 text-[13px] font-medium outline-none" style={input}>
+                      {KINDS.slice(1).map(k => <option key={k.id} value={k.id}>{k.label}</option>)}
+                    </select>
+                    <button disabled={busy || !editText.trim()} onClick={saveEdit} className={btn + ' text-white'} style={{ background: 'var(--theme-grad)' }}>Save</button>
+                    <button disabled={busy} onClick={() => setEditId(null)} className={btn} style={input}>Cancel</button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-start gap-3">
+                  <span className="mt-0.5 shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white"
+                    style={{ backgroundColor: KIND_STYLE[e.kind] || '#6b7280' }}>
+                    {KINDS.find(k => k.id === e.kind)?.label.split(' ')[0] || e.kind}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm leading-relaxed">{e.text}</p>
+                    {e.at && <p className="mt-1 text-[11px]" style={{ color: 'var(--theme-muted)' }}>
+                      {new Date(e.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      {e.updated_at ? ' · edited' : ''}
+                    </p>}
+                  </div>
+                  <div className="flex shrink-0 gap-1">
+                    <button title="Edit" disabled={busy}
+                      onClick={() => { setEditId(e.id); setEditText(e.text); setEditKind(e.kind) }}
+                      className="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-[var(--theme-hover)]" style={{ color: 'var(--theme-muted)' }}>
+                      <HugeiconsIcon icon={PencilEdit02Icon} size={15} strokeWidth={1.7} />
+                    </button>
+                    <button title="Delete" disabled={busy} onClick={() => remove(e)}
+                      className="flex size-8 items-center justify-center rounded-lg text-base transition-colors hover:bg-red-50 hover:text-red-600" style={{ color: 'var(--theme-muted)' }}>×</button>
+                  </div>
+                </div>
               )}
-            >
-              <div className="max-h-72 space-y-1 overflow-y-auto pr-1 md:h-full md:max-h-none">
-                {rootMemory ? (
-                  <FileRow
-                    file={rootMemory}
-                    selected={selectedPath === rootMemory.path}
-                    onSelect={(pathValue) => {
-                      trySelectFile(pathValue)
-                    }}
-                  />
-                ) : null}
-
-                <div className="px-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--theme-muted)] ">
-                  memory/ or memories/
-                </div>
-                {memoryFiles.length === 0 ? (
-                  <div className="rounded-lg border border-[var(--theme-border)] bg-[var(--theme-panel)] px-3 py-2 text-xs text-[var(--theme-muted)]   ">
-                    No files in memory/ or memories/
-                  </div>
-                ) : (
-                  memoryFiles.map((file) => (
-                    <FileRow
-                      key={file.path}
-                      file={file}
-                      selected={selectedPath === file.path}
-                      onSelect={(pathValue) => {
-                        trySelectFile(pathValue)
-                      }}
-                    />
-                  ))
-                )}
-              </div>
             </div>
-          )}
-        </aside>
-
-        <section className="min-h-0 rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-bg)]   md:col-span-2">
-          <div className="flex items-center justify-between border-b border-[var(--theme-border)] px-3 py-2 ">
-            <div className="min-w-0">
-              <div className="truncate font-mono text-sm text-[var(--theme-text)] ">
-                {selectedPath || 'Select a file'}
-              </div>
-              {selectedPath ? (
-                <div className="text-xs text-[var(--theme-muted)] ">
-                  {selectedFileMeta?.size != null
-                    ? `${formatBytes(selectedFileMeta.size)} · ${formatModified(selectedFileMeta.modified)}`
-                    : 'Loading metadata...'}
-                </div>
-              ) : null}
-            </div>
-            {selectedPath ? (
-              <div className="ml-3 flex items-center gap-2">
-                {isEditing ? (
-                  <>
-                    <button
-                      type="button"
-                      disabled={isSaving}
-                      onClick={handleSaveEditing}
-                      className="rounded-md bg-[var(--theme-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--theme-text)] transition-colors hover:bg-accent-400 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {isSaving ? 'Saving...' : 'Save'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isSaving}
-                      onClick={handleCancelEditing}
-                      className="rounded-md border border-[var(--theme-border)] px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-[var(--theme-hover)] disabled:cursor-not-allowed disabled:opacity-50     "
-                    >
-                      Cancel
-                    </button>
-                    {hasUnsavedChanges ? (
-                      <span
-                        title="Unsaved changes"
-                        className="inline-block size-2 rounded-full bg-amber-400"
-                      />
-                    ) : null}
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleStartEditing}
-                    className="relative inline-flex items-center gap-1.5 rounded-md border border-[var(--theme-border)] px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-[var(--theme-hover)]     "
-                  >
-                    <HugeiconsIcon
-                      icon={PencilEdit02Icon}
-                      size={14}
-                      strokeWidth={1.7}
-                    />
-                    Edit
-                    {hasUnsavedChanges ? (
-                      <span className="absolute -right-1 -top-1 size-2 rounded-full bg-amber-400" />
-                    ) : null}
-                  </button>
-                )}
-              </div>
-            ) : null}
-          </div>
-
-          <div
-            className={cn(
-              'h-full p-2 md:p-3',
-              isEditing ? 'overflow-hidden' : 'overflow-auto',
-            )}
-          >
-            {filesQuery.isLoading ? (
-              <StateBox label="Loading memory files..." />
-            ) : filesQuery.error instanceof Error ? (
-              <StateBox label={filesQuery.error.message} error />
-            ) : !selectedPath ? (
-              <EmptyState
-                icon={<HugeiconsIcon icon={BrainIcon} size={36} />}
-                title="No memory files found"
-                description="Memory files will appear here when the agent creates them."
-              />
-            ) : contentQuery.isLoading ? (
-              <StateBox label="Loading file..." />
-            ) : contentQuery.error instanceof Error ? (
-              <StateBox label={contentQuery.error.message} error />
-            ) : isEditing ? (
-              <div
-                className="h-full rounded-xl p-2"
-                style={{
-                  border: '1px solid var(--theme-border)',
-                  backgroundColor: 'var(--theme-card)',
-                }}
-              >
-                <textarea
-                  value={draftContent}
-                  onChange={(event) => {
-                    const nextValue = event.target.value
-                    setDraftContent(nextValue)
-                    setHasUnsavedChanges(nextValue !== content)
-                  }}
-                  className="h-full w-full resize-none rounded-lg px-3 py-2 font-mono text-[13px] outline-none ring-0"
-                  style={{
-                    border: '1px solid var(--theme-border)',
-                    backgroundColor: 'var(--theme-bg)',
-                    color: 'var(--theme-text)',
-                  }}
-                  spellCheck={false}
-                />
-              </div>
-            ) : (
-              <div
-                className="rounded-xl"
-                style={{
-                  border: '1px solid var(--theme-border)',
-                  backgroundColor: 'var(--theme-card)',
-                }}
-              >
-                <div className="font-mono text-xs">
-                  {lines.map((line, index) => {
-                    const lineNumber = index + 1
-                    const highlighted = focusLine === lineNumber
-                    return (
-                      <div
-                        key={lineNumber}
-                        ref={(node) => {
-                          lineRefs.current[lineNumber] = node
-                        }}
-                        className={cn(
-                          'grid grid-cols-[56px_1fr] gap-0 border-b border-[var(--theme-border)]/80 last:border-b-0 dark:border-neutral-900/80',
-                          highlighted && 'bg-yellow-300/10',
-                        )}
-                      >
-                        <div
-                          className={cn(
-                            'select-none border-r border-[var(--theme-border)] px-2 py-0.5 text-right text-[var(--theme-muted)]  dark:text-neutral-600',
-                            highlighted && 'text-yellow-200',
-                          )}
-                        >
-                          {lineNumber}
-                        </div>
-                        <pre className="overflow-x-auto whitespace-pre-wrap break-words px-3 py-0.5 text-[var(--theme-text)] ">
-                          {line || ' '}
-                        </pre>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
+          ))}
+        </div>
       </div>
-    </div>
-  )
-}
-
-function FileRow({
-  file,
-  selected,
-  onSelect,
-}: {
-  file: MemoryFileMeta
-  selected: boolean
-  onSelect: (pathValue: string) => void
-}) {
-  return (
-    <button
-      type="button"
-      onClick={() => onSelect(file.path)}
-      className={cn(
-        'w-full rounded-lg border px-2.5 py-2 text-left transition-colors',
-        selected
-          ? 'border-accent-500/70 bg-[var(--theme-accent)]/10'
-          : 'border-[var(--theme-border)] bg-[var(--theme-panel)] hover:bg-[var(--theme-hover)]    ',
-      )}
-    >
-      <div className="truncate font-mono text-xs text-[var(--theme-text)] ">
-        {file.path}
-      </div>
-      <div className="mt-0.5 text-[11px] text-[var(--theme-muted)] ">
-        {formatBytes(file.size)} · {formatModified(file.modified)}
-      </div>
-    </button>
-  )
-}
-
-function StateBox({ label, error }: { label: string; error?: boolean }) {
-  return (
-    <div
-      className={cn(
-        'flex min-h-32 items-center justify-center rounded-xl border px-4 text-sm',
-        error
-          ? 'border-red-300 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/20 dark:text-red-300'
-          : 'border-[var(--theme-border)] bg-[var(--theme-bg)] text-[var(--theme-muted)]   ',
-      )}
-    >
-      {label}
     </div>
   )
 }

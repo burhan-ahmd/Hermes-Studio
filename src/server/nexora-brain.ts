@@ -62,8 +62,8 @@ export function learnFromMessage(msg: string) {
   // publish" dislike ban gaya tha). Sirf explicit yaad/remember par seekho.
   if (/\b(post|publish|draft|send|bhej|upload|reply|comment)\b/i.test(m) && !/yaad rakho|remember/i.test(m)) return
   if (/["“][^"”]*(do not|don't|mat karo)[^"”]*["”]/i.test(m)) return
-  const kinds: Array<[RegExp,string]> = [[/pasand|like|love|acha lag/i,'like'],[/napasand|dislike|mat karo|na karo|don't|do not/i,'dislike'],[/yaad rakho|remember|hamesha|always|kabhi nahi|never/i,'rule'],[/galat|wrong|correction|sahi ye|aise nahi|phir se|dobara mat|ye nahi/i,'correction']]
-  for (const [re,kind] of kinds) if (re.test(m)) { const s=load(); if(!s.memory.some(x=>x.text===m)){s.memory.push({kind,text:m.slice(0,300),at:new Date().toISOString()}); s.memory=s.memory.slice(-200); save(s)} return }
+  const kinds: Array<[RegExp,string]> = [[/galat|ghalat|wrong|correction|sahi ye|aise nahi|dobara mat|ye nahi|tumne.*(ghalat|galat)|mistake|bhool gaye/i,'correction'],[/yaad rakho|remember|hamesha|always|kabhi nahi|never|rule hai|order hai/i,'rule'],[/napasand|dislike|mat karo|na karo|don't|do not|zehar lagta/i,'dislike'],[/pasand|like|love|acha lag|bohat acha/i,'like'],[/mera naam|my name|main .* hoon|meri .* hai|my .* is/i,'fact']]
+  for (const [re,kind] of kinds) if (re.test(m)) { const s=load(); if(!s.memory.some(x=>x.text===m)){s.memory.push({id:'mem-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),kind,text:m.slice(0,300),at:new Date().toISOString()} as any); s.memory=s.memory.slice(-200); save(s)} return }
 }
 export function setPermission(toolkit:string, action:string, value:string){ const s=load(); s.permissions[toolkit]={...(s.permissions[toolkit]||{}),[action]:value}; save(s); return s.permissions }
 export function addSchedule(text:string, opts:{name?:string;schedule_display?:string}={}){ const s=load(); const parsed=parseSchedule(text); const sch={id:Date.now().toString(36)+Math.floor(Math.random()*999),text,name:opts.name||'',schedule_display:opts.schedule_display||'',created:new Date().toISOString(),active:true,next_run:parsed.next_run,recurring:parsed.recurring,interval_min:parsed.interval_min}; s.schedules.push(sch); save(s); return sch }
@@ -176,6 +176,33 @@ if (!(globalThis as any).__nexoraScheduleTicker) {
 
 export function forgetMemory(match:string){ const s=load(); const q=String(match||'').toLowerCase()
   const before=s.memory.length; s.memory=s.memory.filter((x:any)=>!x.text.toLowerCase().includes(q)); save(s); return before-s.memory.length }
+
+// ---- Actual learned memory CRUD (Memory page) ----
+export const MEMORY_KINDS = ['rule','correction','like','dislike','fact','preference']
+function ensureMemoryIds(s:any){ let changed=false
+  s.memory=(s.memory||[]).map((m:any,i:number)=>{ if(!m.id){m.id='mem-'+Date.parse(m.at||'')+'-'+i+'-'+Math.random().toString(36).slice(2,7); changed=true}
+    if(!MEMORY_KINDS.includes(m.kind)) m.kind='fact'; return m })
+  if(changed) save(s); return s.memory }
+export function listMemory(){ const s=load(); return [...ensureMemoryIds(s)].reverse() }
+export function addMemory(text:string, kind='fact'){ const t=String(text||'').trim().slice(0,1000); if(!t) return null
+  const s=load(); ensureMemoryIds(s)
+  const hit=s.memory.find((x:any)=>x.text.toLowerCase()===t.toLowerCase()); if(hit) return hit
+  const m={id:'mem-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),kind:MEMORY_KINDS.includes(kind)?kind:'fact',text:t,at:new Date().toISOString()}
+  s.memory.push(m); s.memory=s.memory.slice(-500); save(s); return m }
+export function updateMemory(id:string, patch:any){ const s=load(); ensureMemoryIds(s)
+  const m=s.memory.find((x:any)=>x.id===id); if(!m) return null
+  if(typeof patch?.text==='string'&&patch.text.trim()) m.text=patch.text.trim().slice(0,1000)
+  if(MEMORY_KINDS.includes(patch?.kind)) m.kind=patch.kind
+  m.updated_at=new Date().toISOString(); save(s); return m }
+export function deleteMemory(id:string){ const s=load(); ensureMemoryIds(s)
+  const before=s.memory.length; s.memory=s.memory.filter((x:any)=>x.id!==id); save(s); return before-s.memory.length }
+export function importMemory(entries:any[]){ let added=0, skipped=0
+  for(const e of (Array.isArray(entries)?entries:[]).slice(0,500)){
+    const text=typeof e==='string'?e:String(e?.text||e?.content||'').replace(/^\[(rule|correction|like|dislike|fact|preference)\]\s*/i,'').trim()
+    if(!text){skipped++;continue}
+    const before=listMemory().length; addMemory(text, e?.kind||'fact')
+    if(listMemory().length>before) added++; else skipped++ }
+  return {added,skipped,total:listMemory().length} }
 
 // ---- Composio hands ----
 const CBASE = (process.env.COMPOSIO_BASE_URL || 'https://backend.composio.dev/api/v3').replace(/\/$/,'')
@@ -369,7 +396,9 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
   if (/connector|instagram|facebook|gmail|tiktok|github/.test(prevText) && !/instagram|facebook|gmail|tiktok|github|connector/.test(text.toLowerCase()))
     extra += '\nCONTEXT TOPIC: pichli baat connectors/connected apps ki thi — jawab usi topic par do.'
   const s = load()
-  if (s.memory.length) extra += `\nLEARNED MEMORY (obey): ${s.memory.slice(-12).map(x=>`[${x.kind}] ${x.text}`).join(' | ')}`
+  if (s.memory.length) { const rank:any={correction:0,rule:1,dislike:2,like:3,preference:4,fact:5}
+    const picked=[...s.memory].sort((a:any,b:any)=>(rank[a.kind]??5)-(rank[b.kind]??5)).slice(0,20)
+    extra += `\nLEARNED MEMORY (obey, mistakes se seekho aur dobara mat karo): ${picked.map(x=>`[${x.kind}] ${x.text}`).join(' | ')}` }
   if (composioConfigured() && /connector|connected|instagram|facebook|gmail|tiktok|github|app/i.test(text+' '+prevText)) {
     try { const acc=await composioAccounts(); const on=acc.filter((a:any)=>a.status==='ACTIVE').map((a:any)=>a.toolkit)
       extra += `\nCONNECTED APPS (asal status, isi se jawab do): ${on.length} connected — ${on.join(', ')}. Catalog kul 2585 apps.` } catch(e:any){ logError('connectors', e.message) }
