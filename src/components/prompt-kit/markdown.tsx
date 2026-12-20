@@ -318,7 +318,10 @@ export const Markdown = memo(function MarkdownComponent({
     [components],
   )
 
-  const blocks = useMemo(() => parseMarkdownIntoBlocks(children), [children])
+  // Stray '$$$$' (khaali math delimiters) DOM mein literal reh jata tha.
+  const cleanChildren = useMemo(() => String(children || '')
+    .replace(/\$\$\s*\$\$/g, '').replace(/^\s*\$\$\s*$/gm, '').replace(/\$\$\$\$+/g, ''), [children])
+  const blocks = useMemo(() => parseMarkdownIntoBlocks(cleanChildren), [cleanChildren])
 
   return (
     <div id={id} className={cn('prose prose-primary max-w-none', className)}>
@@ -327,7 +330,7 @@ export const Markdown = memo(function MarkdownComponent({
         rehypePlugins={[rehypeKatex]}
         components={mergedComponents}
       >
-        {children}
+        {cleanChildren}
       </ReactMarkdown>
     </div>
   )

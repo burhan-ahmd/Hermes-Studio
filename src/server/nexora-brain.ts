@@ -1452,6 +1452,13 @@ export function needsBackgroundAgent(text:string, hasAttachment=false){
   // aur halki khairiyat (kaise hain) bhi direct hai, kaam nahi.
   const honorific = '(\\s+(ustad\\s*ji|ustad|sir|bhai|janab|pandyy|pandy|nexora))?'
   if (new RegExp(`^(hi|hello|hey|salaam|assalamualaikum|assalam o alaikum|aoa|acha|hn|haan|yes|no|nahi|ok|okay|theek hai|shukriya|thanks|thank you|good( morning| evening| night)?|subah bakhair|wah|zabardast|bye|allah hafiz)${honorific}([,.]?\\s+(theek hai|hn|haan|ok|acha|kaise hain|kaisay hain|kaise ho|kya haal hai|kya hal hai))?[.!? ]*$`,'i').test(t)) return false
+  // Pure arithmetic / code-recall follow-up = direct jawab, bg nahi:
+  // "code batao" mein batao par bg ack+filler phir doosra jawab aata tha
+  // (dual-answer). Platform/tool ka zikr ho to ye guard nahi lagta.
+  if (!/instagram|facebook|gmail|tiktok|github|connector|email|mail|post|story|reel|draft|file|schedule|reminder|job|search|web|account|profile|repo/i.test(t)
+      && (/\b(tripled|doubled|halved|divided|multiplied|plus|minus|add|subtract|multiply|divide|jama|ghata|taqseem|zarb)\b/i.test(t) && /\d/.test(t)
+          || /\bcode\b[^.]{0,40}\b(batao|bata|yaad|kya tha|repeat)\b/i.test(t)
+          || /\b(yaad hai|yaad karo|pichla jawab|previous answer|last answer)\b/i.test(t))) return false
   // Short action bhi asal kaam hai: "draft banao" / "story lagao" pehle
   // length<=12 par direct chala jata tha, supervisor block hota tha.
   // Action verb ho to hamesha bg, chahe message kitna hi chhota ho.
@@ -1770,13 +1777,15 @@ export async function composioTools(toolkit:string){
       if (!slug || seen.has(slug)) continue
       seen.add(slug)
       tools.push({ slug, name:t.name||slug,
-        description:String(t.description||'').slice(0,160),
+        description:String(t.description||'').slice(0,400),
         params:Object.keys(t.input_parameters?.properties||t.parameters?.properties||{}) })
     }
     cursor = d?.next_cursor || d?.nextCursor || d?.pagination?.next_cursor || d?.pagination?.cursor || null
     if (!cursor || batch.length < 500) break
   }
-  const out = { ok:true, toolkit, count:tools.length, tools }
+  // Sach label: page cap (20x500) par rukay to count asal kul nahi —
+  // truncated flag UI ko "capped" dikhata hai, 500 ko kul nahi kehta.
+  const out = { ok:true, toolkit, count:tools.length, tools, truncated: Boolean(cursor), page_cap: 500 }
   _toolsCache.set(toolkit, { at:Date.now(), data:out })
   return out
 }

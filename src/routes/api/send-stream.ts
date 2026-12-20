@@ -34,6 +34,18 @@ const SESSION_BOOTSTRAP_KEYS = new Set(['main', 'new'])
 // Ek query = ek pipeline: session+idempotencyKey par final jawab ka
 // promise; duplicate POST wahi await karta hai, doosra worker nahi.
 const inflightFinals = new Map<string, Promise<{ id: string; text: string; ts: number }>>()
+// Double-tap (nayi idempotency key, wahi text, 3s ke andar) = wahi ek
+// pipeline. Asal repeat (der baad wahi text) naya jawab payega.
+const recentContentFinals = new Map<string, { key: string; at: number }>()
+// Retry par history mein wahi prompt pehle se hota hai aur message dobara
+// judta tha — model ko prompt do dafa, jawab bhi do/contradictory.
+// Aakhri history entry wahi user text ho to hatao (ek prompt, ek dafa).
+export function stripTrailingDuplicatePrompt<T extends { role: string; content: unknown }>(history: Array<T>, message: string): Array<T> {
+  const out = [...history]
+  const norm = (v: unknown) => String(v ?? '').trim().replace(/\s+/g, ' ')
+  while (out.length && out[out.length - 1].role === 'user' && norm(out[out.length - 1].content) === norm(message) && norm(message)) out.pop()
+  return out
+}
 
 function readString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : ''
@@ -385,7 +397,7 @@ export const Route = createFileRoute('/api/send-stream')({
         const thinking =
           typeof body.thinking === 'string' ? body.thinking : undefined
         const attachments = normalizeAttachments(body.attachments)
-        const history = normalizePortableHistory(body.history)
+        const history = stripTrailingDuplicatePrompt(normalizePortableHistory(body.history), message)
         if (!message.trim() && (!attachments || attachments.length === 0)) {
           return new Response(
             JSON.stringify({ ok: false, error: 'message required' }),
@@ -526,6 +538,16 @@ export const Route = createFileRoute('/api/send-stream')({
                   closeStream()
                   return
                 }
+                const contentKey = `${portableSessionKey}:${message.trim().replace(/\s+/g, ' ').toLowerCase()}`
+                const recent = recentContentFinals.get(contentKey)
+                if (recent && Date.now() - recent.at < 3000 && inflightFinals.has(recent.key)) {
+                  const r = await inflightFinals.get(recent.key)!
+                  sendEvent('chunk', { text: r.text, fullReplace: true, sessionKey: portableSessionKey, runId })
+                  sendEvent('done', { state: 'complete', sessionKey: portableSessionKey, runId, message: { id: r.id, role: 'assistant', timestamp: r.ts, createdAt: new Date(r.ts).toISOString(), content: [{ type: 'text', text: r.text }] } })
+                  closeStream()
+                  return
+                }
+                recentContentFinals.set(contentKey, { key: dedupKey, at: Date.now() })
                 let resolveFinal!: (r: { id: string; text: string; ts: number }) => void
                 const finalPromise = new Promise<{ id: string; text: string; ts: number }>((r) => { resolveFinal = r })
                 inflightFinals.set(dedupKey, finalPromise)
@@ -677,7 +699,10 @@ export const Route = createFileRoute('/api/send-stream')({
                   resolveFinal({ id: replyId, text: accumulated, ts: replyTs })
                   closeStream()
                 } catch (err) {
-                  // Duplicate POST is promise par atka na rahe.
+                  // Duplicate POST is promise par atka na rahe; lekin error
+                  // cache na ho — manual retry asal mein dobara chale.
+                  inflightFinals.delete(dedupKey)
+                  recentContentFinals.delete(contentKey)
                   resolveFinal({ id: randomUUID(), text: 'Maazrat Ustad Ji, jawab nahi aa saka. Dobara try karein — error Activity mein save ho gaya hai.', ts: Date.now() })
                   logError('chat-stream', err instanceof Error ? err.message : String(err))
                   if (!streamClosed) {
@@ -1072,9 +1097,9 @@ export const Route = createFileRoute('/api/send-stream')({
               }
             }
           },
-          cancel() {
-            closeStream()
-          },
+          // cancel sirf ek (oopar wala): duplicate key ki wajah se doosra
+          // cancel jeet-ta tha aur client disconnect par generation abort
+          // ho jati thi — error/filler ke baad retry par doosra jawab.
         })
 
         return new Response(stream, {

@@ -83,11 +83,24 @@ export async function buildRequestBody(
 
 // Har path (direct stream, worker, ack, fallback) yahin se guzarta hai —
 // agent naam leak yahin rukta hai, sirf worker path par nahi.
-export function cleanModelText(t:string){ return stripAgentLeak(t
+// Stray '$$$$' band: model khaali math delimiters bhejta tha, KaTeX
+// render na karke literal DOM mein reh jata tha. Asal math ($$x^2$$) bachta hai.
+export function stripEmptyMathDelimiters(t:string){ return String(t||'')
+  .replace(/\$\$\s*\$\$/g,'')
+  .replace(/^\s*\$\$\s*$/gm,'')
+  .replace(/\$\$\$\$+/g,'') }
+// Ek prompt = ek jawab: wahi paragraph lagataar do dafa aaye to ek rakho.
+export function collapseRepeatedParagraphs(t:string){
+  const parts=String(t||'').split(/\n{2,}/); const out:Array<string>=[]
+  for(const part of parts){ const norm=part.trim().toLowerCase().replace(/\s+/g,' ')
+    if(norm && out.length && out[out.length-1].trim().toLowerCase().replace(/\s+/g,' ')===norm) continue
+    out.push(part) }
+  return out.join('\n\n') }
+export function cleanModelText(t:string){ return collapseRepeatedParagraphs(stripEmptyMathDelimiters(stripAgentLeak(t
   .replace(/<tool_call>[\s\S]*?<\/tool_call>/g,'')
   .replace(/<tool_call>[\s\S]*$/g,'')
   .replace(/<function=[^>]*>[\s\S]*?<\/function>/g,'')
-  .replace(/<\/?tool_call>/g,'')) }
+  .replace(/<\/?tool_call>/g,'')))) }
 // Caller signal + sakht cap: timeout par asal fetch abort hota hai,
 // peeche quota nahi kharch hota aur write baad mein execute nahi hota.
 export function deadlineSignal(caller: AbortSignal | undefined, capMs: number): AbortSignal {

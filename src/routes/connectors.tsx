@@ -31,6 +31,8 @@ export const Route = createFileRoute('/connectors')({
     const [msg, setMsg] = useState('')
     const [toolsFor, setToolsFor] = useState('')
     const [tools, setTools] = useState<Array<any>>([])
+    const [toolsMeta, setToolsMeta] = useState<{ count: number; truncated: boolean }>({ count: 0, truncated: false })
+    const [toolsShown, setToolsShown] = useState(25)
     const sentinel = useRef<HTMLDivElement>(null)
 
     const load = async (attempt = 0) => {
@@ -82,17 +84,18 @@ export const Route = createFileRoute('/connectors')({
     }
     const showTools = async (slug: string) => {
       if (toolsFor === slug) { setToolsFor(''); return }
-      setToolsFor(slug); setTools([])
+      setToolsFor(slug); setTools([]); setToolsShown(25); setToolsMeta({ count: 0, truncated: false })
       try {
         const r = await fetch(`/api/nexora/tools?toolkit=${encodeURIComponent(slug)}`)
         const d = await r.json(); setTools(d.tools || [])
+        setToolsMeta({ count: typeof d.count === 'number' ? d.count : (d.tools || []).length, truncated: Boolean(d.truncated) })
         if (!d.ok) setMsg(d.error || 'Tools load nahi hue')
       } catch { setMsg('Tools load nahi hue') }
     }
 
     const card = (a: App, i: number) => (
       <div key={a.slug}
-        className="relative flex h-full flex-col items-start gap-[5px] overflow-hidden rounded-2xl border p-[13px] transition duration-200 hover:-translate-y-[3px]"
+        className="relative flex h-full min-w-0 flex-col items-start gap-[5px] overflow-hidden rounded-2xl border p-[13px] transition duration-200 hover:-translate-y-[3px]"
         style={{
           animation: `nxCardIn .5s cubic-bezier(.22,.8,.3,1) ${Math.min(i, 24) * 28}ms both`,
           borderColor: a.connected ? '#86e3b4' : 'var(--theme-border)',
@@ -106,7 +109,7 @@ export const Route = createFileRoute('/connectors')({
             onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
           <span className="absolute inset-0 grid place-items-center">{a.name.slice(0, 1).toUpperCase()}</span>
         </span>
-        <b className="line-clamp-2 text-[15.5px] leading-tight" style={{ color: 'var(--theme-text)' }}>{a.name}</b>
+        <b className="line-clamp-2 max-w-full break-words text-[15.5px] leading-tight" style={{ color: 'var(--theme-text)' }}>{a.name}</b>
         <span className="line-clamp-2 text-[11.5px]" style={{ color: 'var(--theme-muted)' }}>
           {a.category}{a.tools_count ? ` · ${a.tools_count} tools` : ''}{a.managed_auth === false ? ' · own app needed' : ''}
         </span>
@@ -114,10 +117,27 @@ export const Route = createFileRoute('/connectors')({
           {a.description || 'One-click connect karein, supervisor is app ke tools use karega.'}
         </p>
         {toolsFor === a.slug && (
-          <div className="max-h-40 w-full overflow-y-auto rounded-xl p-2 text-[11px]" style={{ background: 'var(--theme-card2)', color: 'var(--theme-muted)' }}>
-            {tools.length === 0 ? 'Tools load ho rahe hain…' : <><div className="pb-1 font-semibold" style={{ color: 'var(--theme-text)' }}>{tools.length} tools listed</div>{tools.map((t: any) => (
-              <div key={t.slug} className="py-0.5"><span className="font-medium" style={{ color: 'var(--theme-text)' }}>{t.slug}</span>{t.description ? ` — ${t.description}` : ''}</div>
-            ))}</>}
+          <div className="max-h-56 w-full min-w-0 overflow-y-auto overflow-x-hidden rounded-xl p-2 text-[11px]" style={{ background: 'var(--theme-card2)', color: 'var(--theme-muted)' }}>
+            {tools.length === 0 ? 'Tools load ho rahe hain…' : <>
+              <div className="pb-1 font-semibold" style={{ color: 'var(--theme-text)' }}>
+                {toolsMeta.truncated
+                  ? `${toolsMeta.count}+ tools listed (list capped — asal kul is se zyada ho sakta hai)`
+                  : `${toolsMeta.count || tools.length} tools listed`}
+              </div>
+              {tools.slice(0, toolsShown).map((t: any) => (
+                <div key={t.slug} className="min-w-0 py-0.5">
+                  <span className="break-all font-medium" style={{ color: 'var(--theme-text)' }}>{t.name || t.slug}</span>
+                  {t.description ? <span className="break-words">{` — ${t.description}`}</span> : null}
+                </div>
+              ))}
+              {tools.length > toolsShown && (
+                <button onClick={() => setToolsShown(n => n + 25)}
+                  className="mt-1.5 min-h-[30px] rounded-full px-3 py-1 text-[11px] font-bold text-white active:scale-[.97]"
+                  style={{ background: GRAD, color: '#fff' }}>
+                  {`Show more tools (${tools.length - toolsShown} remaining)`}
+                </button>
+              )}
+            </>}
           </div>
         )}
         <div className="mt-auto flex w-full flex-col items-start gap-[7px] pt-2">
@@ -167,14 +187,14 @@ export const Route = createFileRoute('/connectors')({
               {setup && <div className="mb-2 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">{setup}</div>}
               <div className="flex items-center gap-2">
                 <input value={q} onChange={e => setQ(e.target.value)}
-                  placeholder={`Search ${total || ''} platforms… (facebook, gmail, shopify)`}
+                  placeholder="Search platforms…"
                   className="min-w-0 flex-1 rounded-[14px] border px-[15px] py-[13px] text-sm outline-none transition"
                   style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-card)', color: 'var(--theme-text)' }}
                   onFocus={e => { e.target.style.borderColor = '#6d28d9'; e.target.style.boxShadow = '0 0 0 4px rgba(109,40,217,.12)' }}
                   onBlur={e => { e.target.style.borderColor = 'var(--theme-border)'; e.target.style.boxShadow = 'none' }} />
                 <button onClick={() => load()}
                   className="shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold transition active:scale-[.97]"
-                  style={{ background: 'var(--theme-card2)', color: 'var(--theme-text)' }}>Refresh status</button>
+                  style={{ background: 'var(--theme-card2)', color: 'var(--theme-text)' }}><span className="sm:hidden">Refresh</span><span className="hidden sm:inline">Refresh status</span></button>
               </div>
               <div className="mt-2.5 flex gap-1.5 overflow-x-auto pb-1.5 [scrollbar-width:none]">
                 {['All', 'Popular', ...cats].map(c => (
@@ -186,7 +206,7 @@ export const Route = createFileRoute('/connectors')({
                 ))}
               </div>
               <p className="m-0 pb-1 text-xs" style={{ color: 'var(--theme-muted)' }}>
-                Showing {page.length} of {filtered.length} platforms{total ? ` · full Composio catalog: ${total}` : ''} · popular first
+                {`Showing ${page.length} of ${filtered.length} platforms${total ? ` · full Composio catalog: ${total}` : ''} · popular first`}
               </p>
               {msg && <p className="m-0 pb-1 text-sm" style={{ color: 'var(--theme-muted)' }}>{msg}</p>}
             </div>

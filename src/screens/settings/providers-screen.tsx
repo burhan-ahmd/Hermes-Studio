@@ -1626,7 +1626,7 @@ export function ProvidersScreen({ embedded = false }: ProvidersScreenProps) {
           >
             <TabsList
               variant="underline"
-              className="w-full flex-nowrap overflow-x-auto justify-start gap-2 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-card)] px-3 py-2"
+              className="w-full max-w-full flex-nowrap overflow-x-auto justify-start gap-2 rounded-xl border border-[var(--theme-border)] bg-[var(--theme-card)] px-3 py-2 [scrollbar-width:none]"
             >
               {TAB_ORDER.map((tab) => {
                 const count =
@@ -1637,7 +1637,7 @@ export function ProvidersScreen({ embedded = false }: ProvidersScreenProps) {
                   <TabsTrigger
                     key={tab.id}
                     value={tab.id}
-                    className="rounded-lg px-3 py-2 text-sm"
+                    className="shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm"
                   >
                     {tab.label}
                     <span className="ml-1 rounded-full bg-[var(--theme-panel)] px-1.5 py-0.5 text-[11px] text-[var(--theme-text)]">

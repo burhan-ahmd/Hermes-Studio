@@ -1759,7 +1759,7 @@ function HermesConfigSection({
   }
 
   const selectClassName =
-    'h-9 w-full rounded-lg border border-[var(--theme-border)] bg-[var(--theme-bg)] px-3 text-sm text-[var(--theme-text)] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary-400 md:max-w-sm'
+    'h-10 w-full min-w-0 max-w-full rounded-lg border border-[var(--theme-border)] bg-[var(--theme-bg)] px-2.5 text-[12px] text-[var(--theme-text)] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary-400 sm:px-3 sm:text-sm md:max-w-sm'
 
   const readNumber = (value: unknown, fallback: number) => {
     if (typeof value === 'number' && Number.isFinite(value)) return value
@@ -1873,28 +1873,28 @@ function HermesConfigSection({
         <div className="flex w-full flex-col gap-3">
           {selectMsg && <p className="rounded-xl border border-[var(--theme-border)] px-3 py-2 text-xs font-medium">{selectMsg}</p>}
           {actualSel?.fallback && (
-            <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+            <p className="break-words rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold leading-snug text-amber-800">
               ⚠ Fallback chal raha hai — asal mein abhi: {actualSel.label || actualSel.provider} · {actualSel.model} (selected: {activeSel?.label || activeSel?.provider} · {activeSel?.model})
             </p>
           )}
           {availableProviders.map((prov) => (
-            <div key={prov.id} className="rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-bg)] p-4">
+            <div key={prov.id} className="min-w-0 overflow-hidden rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-bg)] p-3 sm:p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-bold">{prov.label}</span>
-                <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${prov.connected ? 'bg-emerald-500/15 text-emerald-600' : 'bg-neutral-500/15 text-neutral-500'}`}>
+                <span className={`max-w-full break-words rounded-full px-2 py-0.5 text-left text-[11px] font-semibold leading-snug ${prov.connected ? 'bg-emerald-500/15 text-emerald-600' : 'bg-neutral-500/15 text-neutral-500'}`}>
                   {prov.connected ? '🟢 API key connected' : '⚪ Not connected'}
                 </span>
                 {activeSel?.provider === prov.id && (
-                  <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[11px] font-semibold text-indigo-600">
+                  <span className="max-w-full break-words rounded-full bg-indigo-500/15 px-2 py-0.5 text-left text-[11px] font-semibold leading-snug text-indigo-600">
                     {actualSel && !actualSel.fallback && actualSel.provider === prov.id ? '✓ Abhi ye chal raha hai' : actualSel?.fallback ? '✓ Selected (fallback chal raha hai)' : '✓ Selected — pehli call par confirm hoga'}
                   </span>
                 )}
                 {actualSel?.fallback && actualSel.provider === prov.id && (
-                  <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700">● Asal mein ye chal raha hai: {actualSel.model}</span>
+                  <span className="max-w-full break-all rounded-full bg-amber-500/15 px-2 py-0.5 text-left text-[11px] font-semibold leading-snug text-amber-700">● Asal mein ye chal raha hai: {actualSel.model}</span>
                 )}
               </div>
-              <p className="mt-1 font-mono text-[11px] opacity-60">{prov.base_url}</p>
-              <p className="mt-1 text-xs opacity-70">{prov.note}</p>
+              <p className="mt-1 break-all font-mono text-[11px] opacity-60">{prov.base_url}</p>
+              <p className="mt-1 break-words text-xs opacity-70">{prov.note}</p>
               {prov.models.length > 0 ? (
                 <div className="mt-3">
                   <label className="text-xs font-semibold">Model select karein</label>
@@ -1909,6 +1909,9 @@ function HermesConfigSection({
                       <option key={m.id} value={m.id}>{m.id}</option>
                     ))}
                   </select>
+                  {activeSel?.provider === prov.id && activeSel.model && (
+                    <p className="mt-1.5 break-all font-mono text-[11px] leading-snug opacity-70">Selected: {activeSel.model}</p>
+                  )}
                 </div>
               ) : (
                 <p className="mt-3 text-xs font-medium text-amber-600">Chat model available nahi — select band hai.</p>
