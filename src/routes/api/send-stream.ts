@@ -509,6 +509,20 @@ export const Route = createFileRoute('/api/send-stream')({
                   // kaam peeche, result khud chat mein follow-up message.
                   if (needsBackgroundAgent(message, Boolean(attachments?.length))) {
                     const bg = registerBgTask(message, portableSessionKey)
+                    const workerPromise = (async () => {
+                      try {
+                        const reply = await Promise.race([openaiChat([...history, { role: 'user', content: userContent }] as any, { model: typeof body.model === 'string' ? body.model : undefined, stream: false, sessionId: portableSessionKey } as any) as unknown as Promise<string>, new Promise<string>((_,rej)=>setTimeout(()=>rej(new Error('worker timeout 120s')),120000))])
+                        const finalText = `✅ ${bg.agent} result:\n\n${String(reply || '').trim() || 'Result khaali aaya, dobara try karein.'}`
+                        appendLocalMessage(portableSessionKey, { id: bg.id, role: 'assistant', content: finalText, timestamp: Date.now() })
+                        finishBgTask(bg.id, true)
+                        publishChatEvent('message', { message: { id: bg.id, role: 'assistant', content: [{ type: 'text', text: finalText }] }, sessionKey: portableSessionKey, source: 'nexora-subagent' })
+                      } catch (e:any) {
+                        finishBgTask(bg.id, false)
+                        const fail = `⚠️ ${bg.agent} fail ho gaya Ustad Ji: ${e?.message || e}. Dobara bol dein, phir laga dunga.`
+                        appendLocalMessage(portableSessionKey, { id: bg.id, role: 'assistant', content: fail, timestamp: Date.now() })
+                        publishChatEvent('message', { message: { id: bg.id, role: 'assistant', content: [{ type: 'text', text: fail }] }, sessionKey: portableSessionKey, source: 'nexora-subagent' })
+                      }
+                    })()
                     // Supervisor ack hardcoded nahi: task samajh kar apne
                     // alfaaz mein, user ki zubaan mein (halka model, 2.5s cap,
                     // fail ho to topic-wise mukhtalif fallback).
@@ -532,23 +546,7 @@ export const Route = createFileRoute('/api/send-stream')({
                     sendEvent('chunk', { text: ack, fullReplace: true, sessionKey: portableSessionKey, runId })
                     sendEvent('done', { state: 'complete', sessionKey: portableSessionKey, runId, message: { role: 'assistant', content: [{ type: 'text', text: ack }] } })
                     closeStream()
-                    // Background worker: tools/web/model asal kaam, supervisor nahi rukta.
-                    void (async () => {
-                      try {
-                        const reply = await openaiChat(
-                          [...history, { role: 'user', content: userContent }] as any,
-                          { model: typeof body.model === 'string' ? body.model : undefined, stream: false, sessionId: portableSessionKey } as any) as unknown as string
-                        const finalText = `✅ ${bg.agent} result:\n\n${String(reply || '').trim() || 'Result khaali aaya, dobara try karein.'}`
-                        appendLocalMessage(portableSessionKey, { id: bg.id, role: 'assistant', content: finalText, timestamp: Date.now() })
-                        finishBgTask(bg.id, true)
-                        publishChatEvent('message', { message: { id: bg.id, role: 'assistant', content: [{ type: 'text', text: finalText }] }, sessionKey: portableSessionKey, source: 'nexora-subagent' })
-                      } catch (e:any) {
-                        finishBgTask(bg.id, false)
-                        const fail = `⚠️ ${bg.agent} fail ho gaya Ustad Ji: ${e?.message || e}. Dobara bol dein, phir laga dunga.`
-                        appendLocalMessage(portableSessionKey, { id: bg.id, role: 'assistant', content: fail, timestamp: Date.now() })
-                        publishChatEvent('message', { message: { id: bg.id, role: 'assistant', content: [{ type: 'text', text: fail }] }, sessionKey: portableSessionKey, source: 'nexora-subagent' })
-                      }
-                    })()
+                    void workerPromise
                     return
                   }
                   const portableMessages: Array<OpenAICompatMessage> = [

@@ -252,6 +252,7 @@ export function appendHistoryMessage(
     friendlyId,
     sessionKey,
     function append(messages) {
+      if ((message as any).id && messages.some((m:any)=>m.id===(message as any).id)) return messages
       const replacedOptimistic = replaceMatchingOptimisticUserMessage(
         messages,
         message,

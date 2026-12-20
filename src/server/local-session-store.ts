@@ -346,7 +346,7 @@ export function toLocalChatMessage(
   }
 
   return {
-    id: `local-${msg.id}`,
+    id: msg.id,
     role: msg.role,
     content,
     text: msg.content || '',
