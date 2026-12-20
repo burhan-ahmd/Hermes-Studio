@@ -458,8 +458,11 @@ export async function writeAllowSelfTest(){
   const subject='Nexora write-allow selftest (delete me)'
   const findIds=(o:any,acc:string[]=[]):string[]=>{ if(!o||typeof o!=='object')return acc
     for(const [k,v] of Object.entries(o)){ if((k==='draft_id'||k==='id')&&typeof v==='string'&&v)acc.push(v); else findIds(v,acc) } return acc }
+  let recipient = ''
+  try { const prof:any = await composioExecute('GMAIL_GET_PROFILE', {}, 'gmail')
+    recipient = prof?.data?.emailAddress || prof?.data?.email || prof?.emailAddress || '' } catch {}
   const created:any = await composioExecute('GMAIL_CREATE_EMAIL_DRAFT',
-    { subject, body:'Nexora round4 safe write test draft. Ye draft foran delete hoga.' }, 'gmail')
+    { subject, body:'Nexora round4 safe write test draft. Ye draft foran delete hoga.', ...(recipient ? { recipient_email: recipient } : {}) }, 'gmail')
   let ids=findIds(created)
   // List drafts se subject match karke puranay selftest drafts bhi saaf karo
   try{ const list:any=await composioExecute('GMAIL_LIST_DRAFTS',{max_results:20},'gmail')
