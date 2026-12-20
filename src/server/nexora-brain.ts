@@ -304,6 +304,14 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
     const bare = text.replace(/["“][^"”]*["”]/g,' ') // subject/body ke andar ka delete/create intent nahi
     const isDelete = /(draft[^.]{0,20}(delete|hatao|remove|mita)|(delete|hatao|remove)[^.]{0,20}draft)/i.test(bare)
     const isCreate = /create|banao|bana do|likho|save/i.test(bare) && !isDelete
+    const isList = /list|dikhao|kitne|kaun se/i.test(bare) && !isDelete && !isCreate
+    if (isList) {
+      try { const res:any = await composioExecute('GMAIL_LIST_DRAFTS',{max_results:20,verbose:true},'gmail')
+        if (res?.successful === false || res?.error) throw new Error(String(res.error||res.message||'').slice(0,300))
+        extra += `\nGMAIL DRAFTS LIST (asal, ids EXACT copy karo hyphen samet): ${JSON.stringify(res).slice(0,3500)}`
+      } catch(e:any){ extra += `\nGMAIL DRAFTS LIST FAILED: ${e.message}. Honestly batao.` }
+      actionDone = true
+    } else
     if ((isDelete || isCreate) && perm !== 'allow') {
       extra += `\nGMAIL DRAFT ${isDelete?'DELETE':'CREATE'} BLOCKED: write permission ${perm} hai, execute nahi kiya. Owner ko batao Connectors se Gmail write Allow karein to foran hoga. Email send bilkul nahi hoga.`
       actionDone = true
