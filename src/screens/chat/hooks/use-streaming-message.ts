@@ -41,10 +41,10 @@ type PortableHistoryMessage = {
 }
 
 type UseStreamingMessageOptions = {
-  onStarted?: (payload: { runId: string | null }) => void
+  onStarted?: (payload: { runId: string | null; clientId?: string }) => void
   onChunk?: (text: string, fullText: string) => void
-  onComplete?: (message: ChatMessage) => void
-  onError?: (error: string) => void
+  onComplete?: (message: ChatMessage, clientId?: string) => void
+  onError?: (error: string, clientId?: string) => void
   onThinking?: (thinking: string) => void
   onTool?: (tool: unknown) => void
   onApprovalRequest?: (approval: Record<string, unknown>) => void
@@ -93,6 +93,34 @@ export function useStreamingMessage(options: UseStreamingMessageOptions = {}) {
   const lastActivityAtRef = useRef<number | null>(null)
   const handoffTimerRef = useRef<number | null>(null)
   const stepUsageRef = useRef<StepUsagePayload>({})
+  // Parallel sends: har run ka apna context, dusra send pehle ko abort
+  // nahi karta. UI state sirf latest run chalata hai, store events aur
+  // complete/error callbacks har run ke apne clientId ke saath jate hain.
+  type RunCtx = {
+    seq: number; clientId: string; abort: AbortController; finished: boolean
+    fullText: string; thinking: string; runId: string | null; sessionKey: string
+    lifecycle: StreamLifecyclePhase; acceptedAt: number | null; lastActivityAt: number | null
+    timer: number | null
+  }
+  const runsRef = useRef(new Map<number, RunCtx>())
+  const seqRef = useRef(0)
+  const uiGateRef = useRef(true)
+  const currentClientIdRef = useRef('')
+  const loadCtx = (ctx: RunCtx) => {
+    finishedRef.current = ctx.finished; fullTextRef.current = ctx.fullText
+    thinkingRef.current = ctx.thinking; activeRunIdRef.current = ctx.runId
+    activeSessionKeyRef.current = ctx.sessionKey; lifecyclePhaseRef.current = ctx.lifecycle
+    acceptedAtRef.current = ctx.acceptedAt; lastActivityAtRef.current = ctx.lastActivityAt
+    currentClientIdRef.current = ctx.clientId
+    uiGateRef.current = ctx.seq === seqRef.current
+  }
+  const saveCtx = (ctx: RunCtx) => {
+    ctx.finished = finishedRef.current; ctx.fullText = fullTextRef.current
+    ctx.thinking = thinkingRef.current; ctx.runId = activeRunIdRef.current
+    ctx.sessionKey = activeSessionKeyRef.current; ctx.lifecycle = lifecyclePhaseRef.current
+    ctx.acceptedAt = acceptedAtRef.current; ctx.lastActivityAt = lastActivityAtRef.current
+    if (ctx.finished) runsRef.current.delete(ctx.seq)
+  }
 
   const registerSendStreamRun = useChatStore((s) => s.registerSendStreamRun)
   const unregisterSendStreamRun = useChatStore((s) => s.unregisterSendStreamRun)
@@ -179,12 +207,12 @@ export function useStreamingMessage(options: UseStreamingMessageOptions = {}) {
       clearHandoffTimer()
       clearSendStreamRun()
       clearStreamingSession(activeSessionKeyRef.current)
-      setState((prev) => ({
+      if (uiGateRef.current) setState((prev) => ({
         ...prev,
         isStreaming: false,
         error: message,
       }))
-      onError?.(message)
+      onError?.(message, currentClientIdRef.current)
     },
     [
       clearHandoffTimer,
@@ -261,6 +289,8 @@ export function useStreamingMessage(options: UseStreamingMessageOptions = {}) {
   useEffect(
     function cleanupStreamingOnUnmount() {
       return function cleanup() {
+        for (const ctx of runsRef.current.values()) ctx.abort.abort()
+        runsRef.current.clear()
         if (eventSourceRef.current) {
           eventSourceRef.current.abort()
           eventSourceRef.current = null
@@ -276,6 +306,7 @@ export function useStreamingMessage(options: UseStreamingMessageOptions = {}) {
     (target: string) => {
       fullTextRef.current = target
       targetTextRef.current = target
+      if (!uiGateRef.current) { renderedTextRef.current = target; return }
 
       if (
         renderedTextRef.current.length > target.length ||
@@ -334,7 +365,7 @@ export function useStreamingMessage(options: UseStreamingMessageOptions = {}) {
       renderedTextRef.current = finalText
       targetTextRef.current = finalText
 
-      setState((prev) => ({
+      if (uiGateRef.current) setState((prev) => ({
         ...prev,
         isStreaming: false,
         streamingText: finalText,
@@ -352,7 +383,7 @@ export function useStreamingMessage(options: UseStreamingMessageOptions = {}) {
         ...(payload as Record<string, unknown>),
       }
 
-      onComplete?.(message)
+      onComplete?.(message, currentClientIdRef.current)
     },
     [clearHandoffTimer, clearSendStreamRun, onComplete, stopFrame],
   )
@@ -397,7 +428,7 @@ export function useStreamingMessage(options: UseStreamingMessageOptions = {}) {
             sessionKey: activeSessionKeyRef.current,
             transport: 'send-stream',
           })
-          onStarted?.({ runId: runId ?? null })
+          onStarted?.({ runId: runId ?? null, clientId: currentClientIdRef.current })
           break
         }
         case 'assistant': {
@@ -642,15 +673,20 @@ export function useStreamingMessage(options: UseStreamingMessageOptions = {}) {
       attachments?: Array<ChatAttachment>
       idempotencyKey?: string
     }) => {
-      if (eventSourceRef.current) {
-        eventSourceRef.current.abort()
-      }
-
+      // Parallel: pehla run abort NAHI hota, har send apna run hai.
       const abortController = new AbortController()
       eventSourceRef.current = abortController
-      finishedRef.current = false
+      const ctx: RunCtx = {
+        seq: ++seqRef.current, clientId: params.idempotencyKey ?? '',
+        abort: abortController, finished: false, fullText: '', thinking: '',
+        runId: null, sessionKey: params.sessionKey, lifecycle: 'requesting',
+        acceptedAt: null, lastActivityAt: null, timer: null,
+      }
+      runsRef.current.set(ctx.seq, ctx)
+      loadCtx(ctx)
       resetActiveStreamState(params.sessionKey)
       lifecyclePhaseRef.current = 'requesting'
+      saveCtx(ctx)
 
       const messageId = `streaming-${Date.now()}`
 
@@ -689,7 +725,8 @@ export function useStreamingMessage(options: UseStreamingMessageOptions = {}) {
         const resolvedFriendlyId =
           response.headers.get('x-hermes-friendly-id')?.trim() ||
           resolvedSessionKey
-        if (resolvedSessionKey !== activeSessionKeyRef.current) {
+        ctx.sessionKey = resolvedSessionKey
+        if (resolvedSessionKey !== params.sessionKey) {
           activeSessionKeyRef.current = resolvedSessionKey
           onSessionResolved?.({
             sessionKey: resolvedSessionKey,
@@ -697,8 +734,15 @@ export function useStreamingMessage(options: UseStreamingMessageOptions = {}) {
           })
         }
 
-        markAccepted()
-        schedulePostAcceptanceTimeout('accepted')
+        loadCtx(ctx); markAccepted(); saveCtx(ctx)
+        if (ctx.timer) window.clearTimeout(ctx.timer)
+        ctx.timer = window.setTimeout(() => {
+          if (ctx.finished) return
+          loadCtx(ctx)
+          if (lifecyclePhaseRef.current === 'accepted' || lifecyclePhaseRef.current === 'requesting')
+            markFailed('No activity received after message was accepted')
+          saveCtx(ctx)
+        }, ACCEPTED_NO_ACTIVITY_TIMEOUT_MS)
 
         // HTTP 200 — message accepted by Hermes. Clear optimistic "sending"
         // status so the Retry timer never fires. Hermes does NOT echo
@@ -747,21 +791,28 @@ export function useStreamingMessage(options: UseStreamingMessageOptions = {}) {
 
             if (!currentEvent || !currentData) continue
             try {
+              loadCtx(ctx)
               processEvent(currentEvent, JSON.parse(currentData))
+              saveCtx(ctx)
             } catch {
               // Ignore invalid SSE data.
             }
           }
         }
 
+        loadCtx(ctx)
         const lifecyclePhase = lifecyclePhaseRef.current as StreamLifecyclePhase
         if (!finishedRef.current && lifecyclePhase !== 'handoff') {
           finishStream()
         }
+        saveCtx(ctx)
       } catch (err) {
-        if ((err as Error).name === 'AbortError') return
+        if ((err as Error).name === 'AbortError') { runsRef.current.delete(ctx.seq); return }
         const errorMessage = err instanceof Error ? err.message : String(err)
-        markFailed(errorMessage)
+        loadCtx(ctx); markFailed(errorMessage); saveCtx(ctx)
+      } finally {
+        if (ctx.timer) window.clearTimeout(ctx.timer)
+        runsRef.current.delete(ctx.seq)
       }
     },
     [
@@ -777,6 +828,8 @@ export function useStreamingMessage(options: UseStreamingMessageOptions = {}) {
   )
 
   const cancelStreaming = useCallback(() => {
+    for (const ctx of runsRef.current.values()) ctx.abort.abort()
+    runsRef.current.clear()
     if (eventSourceRef.current) {
       eventSourceRef.current.abort()
       eventSourceRef.current = null

@@ -73,7 +73,8 @@ export function MemoryBrowserScreen() {
   function exportMemory(format: 'json' | 'md') {
     const data = format === 'json'
       ? JSON.stringify({ exported_at: new Date().toISOString(), total: entries.length, memory: entries }, null, 2)
-      : `# Nexora Memory (${entries.length})\n\n` + entries.map(e => `- [${e.kind}] ${e.text}`).join('\n') + '\n'
+      // Multiline text continuation indent se — roundtrip par bogus facts nahi bante.
+      : `# Nexora Memory (${entries.length})\n\n` + entries.map(e => `- [${e.kind}] ${e.text.replace(/\r?\n/g, '\n  ')}`).join('\n') + '\n'
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([data], { type: 'text/plain' }))
     a.download = `nexora-memory-${new Date().toISOString().slice(0, 10)}.${format}`
@@ -87,9 +88,18 @@ export function MemoryBrowserScreen() {
       const parsed = JSON.parse(text)
       list = Array.isArray(parsed) ? parsed : (parsed.memory || parsed.entries || [])
     } catch {
-      list = text.split(/\r?\n/).map(l => l.replace(/^[-*#\s]+/, '').trim()).filter(l => l.length > 3)
-        .map(l => { const m = l.match(/^\[(rule|correction|like|dislike|fact|preference)\]\s*(.*)$/i)
-          return m ? { kind: m[1].toLowerCase(), text: m[2] } : { kind: 'fact', text: l } })
+      // MD roundtrip: heading skip (bogus fact tha), '- [kind] text' asal entry,
+      // indent wali line pichli entry ki continuation, baqi plain lines fact.
+      list = []
+      for (const raw of text.split(/\r?\n/)) {
+        if (/^\s{2,}\S/.test(raw) && list.length) { list[list.length - 1].text += '\n' + raw.trim(); continue }
+        const line = raw.trim()
+        if (!line || /^#{1,6}\s/.test(line)) continue
+        const m = line.match(/^-\s+\[(rule|correction|like|dislike|fact|preference)\]\s*(.*)$/i)
+        if (m) { if (m[2].trim()) list.push({ kind: m[1].toLowerCase(), text: m[2].trim() }); continue }
+        const plain = line.replace(/^-\s+/, '').trim()
+        if (plain.length > 3 && !/^nexora memory \(\d+\)$/i.test(plain)) list.push({ kind: 'fact', text: plain })
+      }
     }
     if (!list.length) { toast('File mein memory nahi mili', { type: 'warning' }); return }
     run(async () => {

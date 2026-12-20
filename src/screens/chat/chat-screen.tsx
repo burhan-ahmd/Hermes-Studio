@@ -11,8 +11,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import {
   deriveFriendlyIdFromKey,
+  getMessageTimestampOrNull,
   isMissingAuth,
   readError,
+  sortMessagesChronologically,
   textFromMessage,
 } from './utils'
 import { createOptimisticMessage } from './chat-screen-utils'
@@ -344,28 +346,6 @@ function getMessageStatusValue(message: ChatMessage): string {
   return normalizeMessageValue((message as Record<string, unknown>).status)
 }
 
-function getMessageTimestampValue(message: ChatMessage): number | null {
-  const raw = message as Record<string, unknown>
-  const candidates = [
-    raw.timestamp,
-    raw.__createdAt,
-    raw.createdAt,
-    raw.created_at,
-  ]
-
-  for (const candidate of candidates) {
-    if (typeof candidate === 'number' && Number.isFinite(candidate)) {
-      return candidate < 1_000_000_000_000 ? candidate * 1000 : candidate
-    }
-    if (typeof candidate === 'string') {
-      const parsed = Date.parse(candidate)
-      if (!Number.isNaN(parsed)) return parsed
-    }
-  }
-
-  return null
-}
-
 function getMessageAttachmentSignature(message: ChatMessage): string {
   if (!Array.isArray(message.attachments) || message.attachments.length === 0) {
     return ''
@@ -390,39 +370,51 @@ function isOptimisticUserMessage(message: ChatMessage): boolean {
   const raw = message as Record<string, unknown>
   return (
     normalizeMessageValue(raw.__optimisticId).length > 0 ||
-    ['sending', 'sent', 'done'].includes(getMessageStatusValue(message))
+    ['sending', 'queued'].includes(getMessageStatusValue(message))
   )
 }
 
+function getServerMessageId(message: ChatMessage): string {
+  const raw = message as Record<string, unknown>
+  return (
+    normalizeMessageValue(raw.id) || normalizeMessageValue(raw.messageId)
+  )
+}
+
+// Asal repeat show hoga (SCREENING 3/5): text collapse sirf echo par —
+// user mein optimistic-vs-confirmed handoff, assistant mein bina-server-id
+// snapshot — aur waqt qareeb ho. Alag server ids = do asal messages,
+// chahe text ek ho aur 120s ke andar hi kyun na hon.
 function shouldCollapseTextDuplicate(
   existing: ChatMessage,
   candidate: ChatMessage,
 ): boolean {
   if (existing.role !== candidate.role) return false
-
-  if (candidate.role === 'assistant') {
-    return true
+  if (candidate.role !== 'user' && candidate.role !== 'assistant') {
+    return false
   }
 
-  if (candidate.role !== 'user') return false
+  const existingId = getServerMessageId(existing)
+  const candidateId = getServerMessageId(candidate)
+  if (existingId && candidateId && existingId !== candidateId) return false
 
-  const existingTs = getMessageTimestampValue(existing)
-  const candidateTs = getMessageTimestampValue(candidate)
-  if (existingTs !== null && candidateTs !== null) {
-    if (Math.abs(existingTs - candidateTs) > 120_000) return false
-  }
-
-  // Collapse same-turn user duplicates even after the optimistic marker has been
-  // cleared. The send path can leave us with an optimistic local message plus a
-  // confirmed/history copy after completion; requiring one side to still look
-  // optimistic misses that handoff and leaves both visible.
   const existingSig = getMessageAttachmentSignature(existing)
   const candidateSig = getMessageAttachmentSignature(candidate)
-  if (existingSig && candidateSig) {
-    return existingSig === candidateSig
+  if (existingSig && candidateSig && existingSig !== candidateSig) {
+    return false
   }
 
-  return true
+  const existingTs = getMessageTimestampOrNull(existing as any)
+  const candidateTs = getMessageTimestampOrNull(candidate as any)
+  if (existingTs === null || candidateTs === null) return false
+  if (Math.abs(existingTs - candidateTs) > 15_000) return false
+
+  if (candidate.role === 'assistant') {
+    return !existingId || !candidateId
+  }
+  return (
+    isOptimisticUserMessage(existing) !== isOptimisticUserMessage(candidate)
+  )
 }
 
 function stripQueuedWrapperFromUserMessage(message: ChatMessage): ChatMessage {
@@ -505,6 +497,17 @@ export function ChatScreen({
     friendlyId: string
     clientId: string
   } | null>(null)
+  // Parallel sends: ek boolean nahi, pending clientIds ka set. Dusra
+  // send pehle ko abort/overwrite nahi karta, waiting tab band hota hai
+  // jab sab pending khatam hon.
+  const pendingSendsRef = useRef(new Set<string>())
+  const settlePendingSend = useCallback((clientId?: string) => {
+    if (clientId) pendingSendsRef.current.delete(clientId)
+    const pending = pendingSendsRef.current.size > 0
+    setSending(pending)
+    if (!pending) { setWaitingForResponse(false); setPendingGeneration(false) }
+    return pending
+  }, [])
   const [fileExplorerCollapsed, setFileExplorerCollapsed] = useState(true)
   useEffect(() => {
     const stored = localStorage.getItem('hermes-file-explorer-collapsed')
@@ -621,12 +624,16 @@ export function ChatScreen({
         )) &&
       !isRedirecting,
     onUserMessage: useCallback((_msg: any, source?: string) => {
-      // Sub-agent result aaya = kaam khatam, thinking band (supervisor free).
-      // Pehle ye waiting ON kar deta tha aur Thinking 48s+ stuck rehta tha.
-      if (source === 'nexora-subagent') {
-        setWaitingForResponse(false)
-        setPendingGeneration(false)
-        setSending(false)
+      // Background result aaya (supervisor/sub-agent/schedule) = kaam
+      // khatam, thinking band. Pehle ye waiting ON kar deta tha aur
+      // Thinking 48s+ stuck rehta tha.
+      if (source === 'nexora-subagent' || source === 'nexora-supervisor' || source === 'nexora-schedule') {
+        // Parallel: ek result dusre pending send ki waiting band na kare.
+        if (pendingSendsRef.current.size === 0) {
+          setWaitingForResponse(false)
+          setPendingGeneration(false)
+          setSending(false)
+        }
         return
       }
       setWaitingForResponse(true)
@@ -1024,55 +1031,57 @@ export function ChatScreen({
       [activeFriendlyId, onSessionResolved],
     ),
     onStarted: useCallback(
-      ({ runId }: { runId: string | null }) => {
-        const activeSend = activeSendRef.current
-        if (!activeSend?.clientId) return
+      ({ runId, clientId }: { runId: string | null; clientId?: string }) => {
+        const sendClientId = clientId || activeSendRef.current?.clientId
+        if (!sendClientId) return
         updateHistoryMessageByClientIdEverywhere(
           queryClient,
-          activeSend.clientId,
+          sendClientId,
           (message) => ({
             ...message,
             status: 'sent',
             runId: runId ?? message.runId,
           }),
         )
-        setSending(false)
+        // Sending sirf tab band jab koi pending na bache (parallel).
+        setSending(pendingSendsRef.current.size > 1)
       },
       [queryClient],
     ),
-    onComplete: useCallback(() => {
-      const activeSend = activeSendRef.current
-      if (activeSend?.clientId) {
+    onComplete: useCallback((_msg: unknown, clientId?: string) => {
+      const sendClientId = clientId || activeSendRef.current?.clientId
+      if (sendClientId) {
         updateHistoryMessageByClientIdEverywhere(
           queryClient,
-          activeSend.clientId,
+          sendClientId,
           (message) => ({
             ...message,
             status: 'done',
           }),
         )
       }
-      activeSendRef.current = null
+      if (!clientId || activeSendRef.current?.clientId === clientId)
+        activeSendRef.current = null
       refreshHistoryRef.current()
-      setSending(false)
-      // Clear waitingForResponse so ThinkingBubble hides and message renders
-      streamFinish()
-    }, [queryClient, streamFinish]),
+      // Waiting sirf sab pending khatam honay par band (parallel sends).
+      if (!settlePendingSend(sendClientId)) streamFinish()
+    }, [queryClient, streamFinish, settlePendingSend]),
     onError: useCallback(
-      (messageText: string) => {
-        const activeSend = activeSendRef.current
-        if (activeSend?.clientId && !isMissingAuth(messageText)) {
+      (messageText: string, clientId?: string) => {
+        const sendClientId = clientId || activeSendRef.current?.clientId
+        if (sendClientId && !isMissingAuth(messageText)) {
           updateHistoryMessageByClientIdEverywhere(
             queryClient,
-            activeSend.clientId,
+            sendClientId,
             (message) => ({
               ...message,
               status: 'error',
             }),
           )
         }
-        activeSendRef.current = null
-        setSending(false)
+        if (!clientId || activeSendRef.current?.clientId === clientId)
+          activeSendRef.current = null
+        settlePendingSend(sendClientId)
         if (isMissingAuth(messageText)) {
           try {
             navigate({ to: '/', replace: true })
@@ -1085,10 +1094,12 @@ export function ChatScreen({
         setError(errorMessage)
         toast('Failed to send message', { type: 'error' })
         showErrorToast(messageText)
-        setPendingGeneration(false)
-        setWaitingForResponse(false)
+        if (pendingSendsRef.current.size === 0) {
+          setPendingGeneration(false)
+          setWaitingForResponse(false)
+        }
       },
-      [navigate, queryClient],
+      [navigate, queryClient, settlePendingSend],
     ),
     onMessageAccepted: useCallback(
       (_sessionKey: string, friendlyId: string, clientId: string) => {
@@ -1169,7 +1180,7 @@ export function ChatScreen({
     })
 
     const seen = new Set<string>()
-    const seenByText = new Map<string, ChatMessage>()
+    const seenByText = new Map<string, Array<ChatMessage>>()
     const dedupedSet = new Set<ChatMessage>()
     for (const msg of sortedForDedup) {
       const raw = msg as Record<string, unknown>
@@ -1193,22 +1204,28 @@ export function ChatScreen({
           ? `${msg.role}:id:${idCandidates[0]}`
           : `${msg.role}:fallback:${messageFallbackSignature(msg)}`
 
-      if (seen.has(primaryKey)) continue
+      if (
+        seen.has(primaryKey) ||
+        idCandidates.some((candidate) =>
+          seen.has(`${msg.role}:id:${candidate}`),
+        )
+      ) {
+        continue
+      }
 
       const text = stripQueuedWrapper(textFromMessage(msg)).trim()
       if (text.length > 0) {
         const normalizedText = text.replace(/\s+/g, ' ')
         const textKey = `${msg.role}:text:${normalizedText}`
-        const existingTextMatch = seenByText.get(textKey)
+        const existingTextMatches = seenByText.get(textKey) ?? []
         if (
-          existingTextMatch &&
-          shouldCollapseTextDuplicate(existingTextMatch, msg)
+          existingTextMatches.some((existing) =>
+            shouldCollapseTextDuplicate(existing, msg),
+          )
         ) {
           continue
         }
-        if (!existingTextMatch) {
-          seenByText.set(textKey, msg)
-        }
+        seenByText.set(textKey, [...existingTextMatches, msg])
       }
 
       seen.add(primaryKey)
@@ -1218,10 +1235,11 @@ export function ChatScreen({
       dedupedSet.add(msg)
     }
 
-    const deduped = filtered
-      .filter((msg) => dedupedSet.has(msg))
-      .map((msg) => stripQueuedWrapperFromUserMessage(msg))
-      .sort((a:any,b:any)=>{const ta=Date.parse(a.createdAt||'')||a.timestamp||a.__receiveTime||Number.MAX_SAFE_INTEGER;const tb=Date.parse(b.createdAt||'')||b.timestamp||b.__receiveTime||Number.MAX_SAFE_INTEGER;return ta-tb})
+    const deduped = sortMessagesChronologically(
+      filtered
+        .filter((msg) => dedupedSet.has(msg))
+        .map((msg) => stripQueuedWrapperFromUserMessage(msg)),
+    )
 
     if (!activeIsRealtimeStreaming) {
       return deduped
@@ -1734,6 +1752,7 @@ export function ChatScreen({
       setError(null)
       clearCompletedStreaming()
       setWaitingForResponse(true)
+      if (optimisticClientId) pendingSendsRef.current.add(optimisticClientId)
       activeSendRef.current = {
         sessionKey,
         friendlyId,
@@ -2211,9 +2230,9 @@ export function ChatScreen({
       )
 
       if (isNewChat) {
-        // In portable mode, use 'main' — no server-side sessions exist.
-        // In enhanced mode, create a UUID thread for the sessions API.
-        const threadId = isPortableMode ? 'main' : crypto.randomUUID()
+        // New chat hamesha asal alag thread hai — portable mein bhi 'main'
+        // kabhi nahi (panel new-chat Main ko pollute kar deta tha).
+        const threadId = `side-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
         const { optimisticMessage } = createOptimisticMessage(
           trimmedBody,
           attachmentPayload,
@@ -2246,12 +2265,17 @@ export function ChatScreen({
             ? optimisticMessage.clientId
             : '',
         )
-        // In portable mode, navigate to /chat/main instead of UUID
-        navigate({
-          to: '/chat/$sessionKey',
-          params: { sessionKey: threadId },
-          replace: true,
-        })
+        // Panel (compact) mein route change nahi — panel khud session
+        // switch karega. Full screen par naye thread par jao.
+        if (compact && onSessionResolved) {
+          onSessionResolved({ friendlyId: threadId, sessionKey: threadId })
+        } else {
+          navigate({
+            to: '/chat/$sessionKey',
+            params: { sessionKey: threadId },
+            replace: true,
+          })
+        }
         return
       }
 
@@ -2269,6 +2293,7 @@ export function ChatScreen({
     [
       activeFriendlyId,
       activeSessionKey,
+      compact,
       createSessionForMessage,
       forcedSessionKey,
       isNewChat,
@@ -2500,6 +2525,9 @@ export function ChatScreen({
                 // Main chat ka naam hamesha Main Chat — pehla message kabhi nahi.
                 if (!activeFriendlyId || activeFriendlyId === 'main') return 'Main Chat'
                 if (isNewChat) return 'New side chat'
+                // Manual rename header mein dikhe — pehle first message hamesha jeet-ta tha.
+                const named = (activeSession?.label || activeSession?.title || '').trim()
+                if (named && !/^(side chat|main chat|new session)$/i.test(named)) return named.length > 42 ? named.slice(0, 42) + '…' : named
                 const first = historyMessages.find((m: any) => m.role === 'user')
                 const t = first ? textFromMessage(first).trim().replace(/\s+/g, ' ') : ''
                 if (!t) return 'Side chat'
@@ -2611,7 +2639,7 @@ export function ChatScreen({
               onSubmit={send}
               onAbort={handleAbortStreaming}
               isLoading={sending || waitingForResponse}
-              disabled={sending || hideUi}
+              disabled={hideUi}
               sessionKey={
                 isNewChat
                   ? undefined

@@ -118,8 +118,6 @@ type ModelSwitchNotice = {
   retryProvider?: string
 }
 
-const HERMES_API_URL = process.env.HERMES_API_URL || 'http://127.0.0.1:8642'
-
 function readModelText(value: unknown): string {
   return typeof value === 'string' ? value.trim() : ''
 }
@@ -159,172 +157,32 @@ async function fetchModels(): Promise<{
   providerLabels?: Record<string, string>
   providers?: Array<HermesProviderOption>
 }> {
-  // Prefer Nexora' current provider models; fetch other providers lazily if needed.
-  try {
-    const richRes = await fetch('/api/hermes-proxy/api/available-models')
-    if (richRes.ok) {
-      const richData = (await richRes.json()) as HermesAvailableModelsResponse
-      const authenticatedProviders = (richData.providers || []).filter(
-        (p) => p.authenticated,
-      )
-      const configuredProviders = authenticatedProviders.map((p) => p.id)
-      const providerLabels = authenticatedProviders.reduce<
-        Record<string, string>
-      >((acc, provider) => {
-        acc[provider.id] = provider.label || provider.id
-        return acc
-      }, {})
-      const currentProvider = readModelText(richData.provider)
-      let models = (richData.models || []).map((model) => ({
-        id: model.id,
-        name: model.id,
-        provider:
-          ((model as Record<string, unknown>).provider as string) ||
-          currentProvider ||
-          undefined,
-      }))
-
-      // If gateway returns no models, try /v1/models as fallback
-      if (models.length === 0) {
-        try {
-          const fallbackRes = await fetch('/api/hermes-proxy/v1/models')
-          if (fallbackRes.ok) {
-            const fallbackData = (await fallbackRes.json()) as {
-              data?: Array<Record<string, unknown>>
-              models?: Array<Record<string, unknown>>
-            }
-            const rawFallback = Array.isArray(fallbackData.data)
-              ? fallbackData.data
-              : Array.isArray(fallbackData.models)
-                ? fallbackData.models
-                : []
-            models = rawFallback.map((m) => ({
-              id: readModelText(m.id) || readModelText(m.model) || 'unknown',
-              name: readModelText(m.id) || readModelText(m.model) || 'unknown',
-              provider: currentProvider || undefined,
-            }))
-          }
-        } catch {
-          /* ignore fallback failure */
-        }
-      }
-
-      // Always include current configured model so it appears in the list
-      if (currentProvider && models.length === 0) {
-        // Fetch current model from config
-        try {
-          const cfgRes = await fetch('/api/hermes-proxy/api/config')
-          if (cfgRes.ok) {
-            const cfg = (await cfgRes.json()) as Record<string, unknown>
-            const cfgModel = readModelText(cfg.model)
-            if (cfgModel) {
-              models = [
-                { id: cfgModel, name: cfgModel, provider: currentProvider },
-              ]
-            }
-          }
-        } catch {
-          /* ignore */
-        }
-      }
-
-      return {
-        ok: true,
-        models,
-        configuredProviders,
-        currentProvider,
-        providerLabels,
-        providers: authenticatedProviders,
-      }
-    }
-  } catch {
-    // Fall back to /v1/models
-  }
-
-  const response = await fetch(`${HERMES_API_URL}/v1/models`)
-  if (!response.ok) {
-    throw new Error(`Nexora models request failed (${response.status})`)
-  }
-
-  const payload = (await response.json()) as
-    | Array<unknown>
-    | {
-        data?: Array<Record<string, unknown>>
-        models?: Array<Record<string, unknown>>
-      }
-  const rawModels = Array.isArray(payload)
-    ? payload
-    : Array.isArray(payload.data)
-      ? payload.data
-      : Array.isArray(payload.models)
-        ? payload.models
-        : []
-
-  const models = rawModels
-    .map((entry) => {
-      if (typeof entry === 'string') return entry
-      if (!entry || typeof entry !== 'object') return null
-      const record = entry as Record<string, unknown>
-      const id =
-        readModelText(record.id) ||
-        readModelText(record.name) ||
-        readModelText(record.model)
-      if (!id) return null
-      const provider =
-        readModelText(record.provider) ||
-        readModelText(record.owned_by) ||
-        (id.includes('/') ? id.split('/')[0] : 'hermes-agent')
-
-      return {
-        ...record,
-        id,
-        provider,
-        name:
-          readModelText(record.name) ||
-          readModelText(record.display_name) ||
-          readModelText(record.label) ||
-          id,
-      }
-    })
-    .filter(isHermesCatalogEntry)
-
-  const configuredProviders = Array.from(
-    new Set(
-      models.flatMap((entry) => {
-        if (typeof entry === 'string') return []
-        return typeof entry.provider === 'string' && entry.provider
-          ? [entry.provider]
-          : []
-      }),
-    ),
-  )
-
+  // EK hi system: Settings/dialog/composer sab /api/nexora/providers
+  // (model-selection) — purana gateway catalog be-asar select deta tha.
+  const res = await fetch('/api/nexora/providers')
+  if (!res.ok) throw new Error(`Models request failed (${res.status})`)
+  const d: any = await res.json()
+  const providers = (d.providers || []).filter((p: any) => p.connected && p.models?.length)
+  const currentProvider = d.active?.provider || ''
+  const cur = providers.find((p: any) => p.id === currentProvider) || providers[0]
   return {
     ok: true,
-    models: models as Array<ModelCatalogEntry>,
-    configuredProviders,
+    models: (cur?.models || []).map((m: any) => ({ id: m.id, name: m.id, provider: cur.id })),
+    configuredProviders: providers.map((p: any) => p.id),
+    currentProvider: cur?.id || currentProvider,
+    providerLabels: Object.fromEntries(providers.map((p: any) => [p.id, p.label || p.id])),
+    providers: providers.map((p: any) => ({ id: p.id, label: p.label || p.id, authenticated: true })),
   }
 }
 
 async function fetchModelsForProvider(
   provider: string,
 ): Promise<Array<ModelCatalogEntry>> {
-  const normalizedProvider = provider.trim()
-  if (!normalizedProvider) return []
-
-  const response = await fetch(
-    `/api/hermes-proxy/api/available-models?provider=${encodeURIComponent(normalizedProvider)}`,
-  )
-  if (!response.ok) {
-    throw new Error(`Nexora models request failed (${response.status})`)
-  }
-
-  const payload = (await response.json()) as HermesAvailableModelsResponse
-  return (payload.models || []).map((model) => ({
-    id: model.id,
-    name: model.id,
-    provider: normalizedProvider,
-  }))
+  const res = await fetch('/api/nexora/providers')
+  if (!res.ok) throw new Error(`Models request failed (${res.status})`)
+  const d: any = await res.json()
+  const prov = (d.providers || []).find((p: any) => p.id === provider)
+  return (prov?.models || []).map((m: any) => ({ id: m.id, name: m.id, provider }))
 }
 
 async function switchModel(
@@ -332,35 +190,21 @@ async function switchModel(
   provider?: string,
   _sessionKey?: string,
 ): Promise<ModelSwitchResponse> {
+  // Select asal brain par: model-selection single source.
   const modelId = model.trim()
-  const modelProvider =
-    typeof provider === 'string' && provider.trim()
-      ? provider.trim()
-      : modelId.includes('/')
-        ? modelId.split('/')[0]
-        : undefined
-
-  // Write the model change to ~/.hermes/config.yaml via the webapi
-  const patch: Record<string, string> = { model: modelId }
-  if (modelProvider) patch.provider = modelProvider
-
-  const response = await fetch('/api/hermes-proxy/api/config', {
-    method: 'PATCH',
+  let modelProvider = typeof provider === 'string' ? provider.trim() : ''
+  if (!modelProvider) {
+    const d: any = await (await fetch('/api/nexora/providers')).json().catch(() => ({}))
+    modelProvider = (d.providers || []).find((p: any) => (p.models || []).some((m: any) => m.id === modelId))?.id || d.active?.provider || ''
+  }
+  const response = await fetch('/api/nexora/providers', {
+    method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(patch),
+    body: JSON.stringify({ action: 'select', provider: modelProvider, model: modelId }),
   })
-
-  if (!response.ok) {
-    throw new Error(await readResponseError(response))
-  }
-
-  return {
-    ok: true,
-    resolved: {
-      modelProvider: modelProvider || 'hermes-agent',
-      model: modelId,
-    },
-  }
+  if (!response.ok) throw new Error(await readResponseError(response))
+  const d: any = await response.json().catch(() => ({}))
+  return { ok: true, resolved: { modelProvider: d.active?.provider || modelProvider, model: d.active?.model || modelId } }
 }
 
 /** Maximum file size accepted from picker/drop before processing (50MB). */
@@ -1974,7 +1818,7 @@ function ChatComposerComponent({
 
               {/* Right side: stop / send / mic */}
               <div className="shrink-0">
-                {isLoading ? (
+                {isLoading && !hasDraft ? (
                   <button
                     type="button"
                     onClick={handleAbort}
@@ -2131,7 +1975,7 @@ function ChatComposerComponent({
                           </span>
                         </button>
 
-                        {hasDraft && !isLoading ? (
+                        {hasDraft ? (
                           <button
                             type="button"
                             onClick={() => {
@@ -2714,7 +2558,7 @@ function ChatComposerComponent({
                     </Button>
                   </PromptInputAction>
                 ) : null}
-                {isLoading ? (
+                {isLoading && !hasDraft ? (
                   <PromptInputAction tooltip="Stop generation">
                     <Button
                       onClick={handleAbort}

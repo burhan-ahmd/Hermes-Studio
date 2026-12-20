@@ -55,7 +55,7 @@ export const Route = createFileRoute('/api/auth')({
             const result = await signup(email, password, name)
             if (!result.ok) return json({ ok: false, error: result.error }, { status: 400 })
             const token = generateSessionToken()
-            storeSessionToken(token, result.account.id)
+            storeSessionToken(token, result.account.id, result.account.role)
             return json(
               { ok: true, user: publicAccount(result.account) },
               { headers: { 'Set-Cookie': createSessionCookie(token) } },
@@ -68,8 +68,10 @@ export const Route = createFileRoute('/api/auth')({
               await new Promise((r) => setTimeout(r, 600))
               return json({ ok: false, error: result.error }, { status: 401 })
             }
+            if (result.account.role !== 'owner')
+              return json({ ok: false, error: 'Ye account owner nahi hai, access band hai' }, { status: 403 })
             const token = generateSessionToken()
-            storeSessionToken(token, result.account.id)
+            storeSessionToken(token, result.account.id, result.account.role)
             return json(
               { ok: true, user: publicAccount(result.account) },
               { headers: { 'Set-Cookie': createSessionCookie(token) } },

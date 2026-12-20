@@ -13,6 +13,10 @@ import {
   getCapabilities,
   probeGateway,
 } from './gateway-capabilities'
+import {
+  normalizeMessageTimestamp,
+  safeIsoTimestamp,
+} from '../lib/message-time'
 
 const _authHeaders = (): Record<string, string> =>
   BEARER_TOKEN ? { Authorization: `Bearer ${BEARER_TOKEN}` } : {}
@@ -250,10 +254,10 @@ export function toChatMessage(
     role: msg.role,
     content,
     text: msg.content || '',
-    timestamp: msg.timestamp ? msg.timestamp * 1000 : Date.now(),
-    createdAt: msg.timestamp
-      ? new Date(msg.timestamp * 1000).toISOString()
-      : undefined,
+    // Seconds/ms dono normalize; invalid/huge par bina-time, kabhi
+    // RangeError ya Date.now() jump nahi (sort position rakhega).
+    timestamp: normalizeMessageTimestamp(msg.timestamp) ?? undefined,
+    createdAt: safeIsoTimestamp(msg.timestamp),
     sessionKey: msg.session_id,
     ...(typeof options?.historyIndex === 'number'
       ? { __historyIndex: options.historyIndex }

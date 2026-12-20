@@ -22,17 +22,26 @@ export const PROVIDERS: ProviderDef[] = [
 export const providerById = (id: string) => PROVIDERS.find((p) => p.id === String(id || '').toLowerCase())
 export const isConnected = (p: ProviderDef) => Boolean(process.env[p.envKey])
 
-export type Selection = { provider: string; model: string }
+export type Selection = { provider: string; model: string; label?: string; base_url?: string }
+export type ActualModel = { provider: string; model: string; label?: string; at: string; fallback: boolean }
 export const DEFAULT_SELECTION: Selection = { provider: 'modelscope', model: 'deepseek-ai/DeepSeek-V4.1-Flash-1017' }
 
 function valid(sel: any): sel is Selection {
+  if (sel?.provider === 'manual') return Boolean(sel.model && /^https:\/\//.test(sel.base_url || ''))
   const p = sel && providerById(sel.provider)
   return Boolean(p && p.chatModels.includes(sel.model) && isConnected(p))
 }
+// Manual provider ki API key sirf server par (alag PG key), client ko kabhi nahi.
+let manualKey = ''
+export const getManualKey = () => manualKey
 let cache: Selection | null = null
+let actual: ActualModel | null = null
 export async function getSelection(): Promise<Selection> {
   if (cache) return cache
-  try { const saved = await pgGet('model-selection'); if (valid(saved)) { cache = saved; return cache } } catch {}
+  try { const saved = await pgGet('model-selection')
+    if (valid(saved)) { cache = saved
+      if (saved.provider === 'manual' && !manualKey) { const mk = await pgGet('model-selection-manual-key').catch(() => null); if (typeof mk === 'string') manualKey = mk }
+      return cache } } catch {}
   cache = valid(DEFAULT_SELECTION) ? DEFAULT_SELECTION
     : { provider: 'groq', model: 'openai/gpt-oss-20b' }
   return cache
@@ -41,6 +50,31 @@ export async function setSelection(provider: string, model: string): Promise<Sel
   const sel = { provider: String(provider).toLowerCase(), model }
   if (!valid(sel)) throw new Error('Ye model is provider ke connected chat models mein nahi hai')
   await pgSet('model-selection', sel).catch(() => {})
-  cache = sel
+  cache = sel; actual = null; void pgSet('model-actual', null).catch(() => {}) // purana actual ab sach nahi, pehli call par naya record hoga
   return sel
+}
+export async function setManualSelection(input: { name?: string; base_url: string; api_key?: string; model: string }): Promise<Selection> {
+  const base = String(input.base_url || '').trim().replace(/\/$/, '')
+  const model = String(input.model || '').trim()
+  if (!/^https:\/\//.test(base)) throw new Error('Manual provider ke liye Base URL https:// se shuru hona chahiye')
+  if (!model) throw new Error('Model select karein')
+  const sel: Selection = { provider: 'manual', model, label: String(input.name || 'Custom').trim().slice(0, 60) || 'Custom', base_url: base }
+  manualKey = String(input.api_key || '')
+  await pgSet('model-selection', sel).catch(() => {})
+  await pgSet('model-selection-manual-key', manualKey).catch(() => {})
+  cache = sel; actual = null; void pgSet('model-actual', null).catch(() => {})
+  return sel
+}
+// Asal chal raha model (badge sach): har kamyab brain call record hoti hai,
+// fallback par bhi — selected badge kabhi jhoot nahi bolega.
+export function recordActual(provider: string, model: string, label?: string) {
+  const sel = cache
+  actual = { provider, model, label, at: new Date().toISOString(),
+    fallback: Boolean(sel && (sel.provider !== provider || sel.model !== model)) }
+  void pgSet('model-actual', actual).catch(() => {})
+}
+export async function getActual(): Promise<ActualModel | null> {
+  if (actual) return actual
+  try { const saved = await pgGet('model-actual'); if (saved?.provider && saved?.model) actual = saved } catch {}
+  return actual
 }

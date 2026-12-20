@@ -115,9 +115,9 @@ export const Route = createFileRoute('/connectors')({
         </p>
         {toolsFor === a.slug && (
           <div className="max-h-40 w-full overflow-y-auto rounded-xl p-2 text-[11px]" style={{ background: 'var(--theme-card2)', color: 'var(--theme-muted)' }}>
-            {tools.length === 0 ? 'Tools load ho rahe hain…' : tools.map((t: any) => (
+            {tools.length === 0 ? 'Tools load ho rahe hain…' : <><div className="pb-1 font-semibold" style={{ color: 'var(--theme-text)' }}>{tools.length} tools listed</div>{tools.map((t: any) => (
               <div key={t.slug} className="py-0.5"><span className="font-medium" style={{ color: 'var(--theme-text)' }}>{t.slug}</span>{t.description ? ` — ${t.description}` : ''}</div>
-            ))}
+            ))}</>}
           </div>
         )}
         <div className="mt-auto flex w-full flex-col items-start gap-[7px] pt-2">

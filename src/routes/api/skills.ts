@@ -196,7 +196,7 @@ function categoryFromDir(dirName: string): string {
 
 const NEXORA_BUILTIN_SKILLS: Array<SkillSummary> = [
  ['web-research','Web Research','Internet search karke links ke saath jawab','Search & Research'],
- ['composio-connectors','Composio Connectors','2585 apps one-click connect, tools chalao','AI & LLMs'],
+ ['composio-connectors','Composio Connectors','apps one-click connect, tools chalao','AI & LLMs'],
  ['sub-agents','Blank Sub-Agents','Supervisor khud sub-agents bana kar review kare','AI & LLMs'],
  ['memory-learning','Memory & Learning','Pasand, rules, corrections yaad rakho, galti na dohrao','Productivity'],
  ['schedules','Schedules & Reminders','Rozana kaam aur yaad-dihani schedule karo','Productivity'],

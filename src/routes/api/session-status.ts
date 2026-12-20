@@ -21,14 +21,22 @@ export const Route = createFileRoute('/api/session-status')({
         try {
           const capabilities = getGatewayCapabilities()
           if (!capabilities.sessions) {
+            const { getSelection, getActual } = await import('../../server/model-selection')
+            const sel = await getSelection().catch(() => null)
+            const act = await getActual().catch(() => null)
             return json({
               ok: true,
               payload: {
                 status: 'idle',
                 sessionKey: 'new',
                 sessionLabel: '',
-                model: '',
-                modelProvider: '',
+                // Badge sach: asal chal raha model, na ho to selected.
+                model: act?.model || sel?.model || '',
+                modelProvider: act?.provider || sel?.provider || '',
+                selectedModel: sel?.model || '',
+                selectedProvider: sel?.provider || '',
+                actualModel: act?.model || '',
+                fallback: act?.fallback ?? false,
                 inputTokens: 0,
                 outputTokens: 0,
                 totalTokens: 0,

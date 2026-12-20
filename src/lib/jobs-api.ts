@@ -110,7 +110,14 @@ export async function fetchJobOutput(
 ): Promise<Array<JobOutput>> {
   const res = await fetch(`${HERMES_API}/${jobId}?action=output&limit=${limit}`)
   if (!res.ok) throw new Error(`Failed to fetch output: ${res.status}`)
-  return (await res.json()).outputs ?? []
+  const outputs = (await res.json()).outputs
+  if (!Array.isArray(outputs)) return []
+  return outputs.map((o: any, i: number) => ({
+    filename: String(o?.filename || `run-${i + 1}.txt`),
+    timestamp: String(o?.timestamp || o?.ran_at || ''),
+    content: String(o?.content ?? o?.result ?? ''),
+    size: Number(o?.size ?? String(o?.content ?? '').length) || 0,
+  }))
 }
 
 export type RunEvent = {

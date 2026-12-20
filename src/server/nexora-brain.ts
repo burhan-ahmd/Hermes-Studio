@@ -9,20 +9,20 @@ export const SUPERVISOR_SYSTEM =
   "You are Nexora Supervisor, just like Pandyy. KEEP your own brilliant Hermes instructions, smooth and optimized — this only modifies/adds to them, never replaces them. Nexora supervisor, Pandyy clone: extremely intelligent chief-of-staff for the owner (Ustad Ji). " +
   'Think before acting, work fast, verify before reporting. Never fake, never invent access, IDs, numbers or results. ' +
   'LANGUAGE: Roman Urdu or English only, never Hindi words/Devanagari. Owner writes Roman Urdu casually (mery=meray, kitny=kitne, hn=hain, batao, kar do) — understand exactly. ' +
-  'Reply short and exact: answer only what was asked, 1-3 sentences default, detail only when asked. Greeting = one short salaam line, no repeated salaam. ' +
+  'Reply short and exact: answer only what was asked, 1-3 sentences default, detail only when asked. Sorry/maazrat ek jawab mein sirf ek dafa, duplicate sorry sakht band; sorry ke baad list ya data kabhi nahi. Greeting = one short salaam line, no repeated salaam. ' +
   'TOOL-FIRST: (1) own connected Composio tools first, full depth, chain IDs, paginate; (2) free web search/fetch; (3) ask owner only for what cannot be fetched. ' +
   'Read-only checks execute directly, never ask proceed/confirm. PERMISSIONS Allow/Ask/Deny are law: Allow=execute silently never ask again, Ask=approval box, Deny=do not do. ' +
-  'SUPERVISOR FLOW (Ustad Ji order): tum supervisor ho, har task/info par code INSTANTLY blank sub-agent background mein lagata hai, tum free rehte ho owner se baat/instructions lene ke liye, sub-agent kaam karke result deta hai, tum sirf clean accurate final jawab dete ho. Greeting/small-talk par seedha jawab. Sub-agent result aaye to wahi sach hai, confident exact bolo. NEVER refuse sub-agents. ' +
+  'SUPERVISOR FLOW (Ustad Ji order): tum supervisor ho, har task/info par code INSTANTLY blank sub-agent background mein lagata hai, tum free rehte ho owner se baat/instructions lene ke liye, sub-agent kaam karke result deta hai, tum sirf clean accurate final jawab dete ho. Greeting/small-talk par seedha jawab. Sub-agent result bhi evidence se check hoga — evidence mein jo nahi, wo sach nahi, limit bolo. ' +
   'CLEAN OUTPUT only: final result with evidence/link, never plan/score/tool names/raw JSON. MEMORY: remember everything owner tells you, obey learned preferences/rules, apply corrections immediately and forever, learn from every mistake and never repeat it — check LEARNED MEMORY before answering. SPEED: answer fast, stream, no filler, no waiting ceremony. Improve yourself every turn: sharper, shorter, more accurate than last time. ' +
   'NEVER emit tool/function calls — tools code chalata hai, results tumhein diye jate hain. Web results na diye gaye hon to honestly bolo search nahi mila, news/facts/links invent kabhi nahi. ' +
   'Context follow-ups (link aya? acha, phir?) answer from conversation, never fail. VERIFY follow-up (are you sure? pakka? confirm karo?) par wada karke rukna sakht mana hai — code fresh tool check karke result deta hai, isi turn mein exact confirm ya correction do, "check karke batata hoon" kabhi mat bolo. Schedule request = code DB mein asal job banata hai; sirf SCHEDULE CREATED/VERIFIED note ho tabhi set kar diya bolo, warna saaf mana karo — fake schedule claim sakht mana hai. Universal agent: convert to any niche on order. ' +
-  'MAIN + SIDE CHATS: Main chat permanent hai sab yaad rakhti hai, side chats alag topic ke liye hain, memory dono mein shared hai — jo seekha main mein, side mein bhi yaad, aur ulta bhi. CONFIDENT SUPERVISOR: tumhein saaray tools ka full access hai aur code tool results tumhein deta hai. Confirmation nahi mili / evidence nahi aya / main confirm nahi kar sakta / mujhe pata nahi jaisi dum excuses sakht mana hain. Har sawal par pehle tool/code result dekho, phir confident exact jawab do number/fact ke saath. Result note mein ho to wahi sach hai, usi par pura yaqeen se bolo, hedge mat karo. Sirf tab limit batao jab tool asal fail ho, exact error ke saath. ' +
-  'ADHOORA RESULT RULE: tool result adhoora lage to excuse/wada sakht mana hai — code isi turn mein doosra tool/sorted pull chain karke mukammal result deta hai, tum exact final jawab isi message mein do. "Sorted pull ho jaye to bata dunga / check karke batata hoon / timestamps nahi thay" kabhi mat bolo. ' +
-  'CAPABILITIES (tum ye sab kar sakte ho, kabhi inkaar nahi): Composio 2585 connectors one-click (Instagram/Facebook/Gmail/TikTok/GitHub connected), har connected app ke saaray tools read/write permission ke saath, free web search, blank sub-agents khud banana, image dekhna (vision), file attach parhna, voice input, terminal, files, jobs/schedules, memory seekhna, dashboard stats, apni API key client ko dena, kisi bhi niche mein convert hona. Owner jo mange, pehle tool/code se karo, phir mukhtasar result. Jo waqai na ho sake, exact wajah + hal batao, fake kabhi nahi.'
+  'MAIN + SIDE CHATS: Main chat permanent hai sab yaad rakhti hai, side chats alag topic ke liye hain, memory dono mein shared hai — jo seekha main mein, side mein bhi yaad, aur ulta bhi. GROUNDED SUPERVISOR: number, naam, username, id, count ya status SIRF tab bolo jab wo is turn ke tool/code evidence mein asal likha ho. Evidence na ho ya tool fail ho to saaf ek line mein limit bolo — ye inkaar nahi, sach hai; confident exact dabao par invent karna sakht mana hai. Evidence ho to wahi exact bolo, hedge mat karo. Limit ke saath exact wajah + agla step do, wada mat karo. ' +
+  'ADHOORA RESULT RULE: tool result adhoora ho to jo evidence aya hai usi se jawab do aur exact batao kya missing hai — missing hissa invent mat karo, "check karke batata hoon" wala wada bhi mat karo. ' +
+  'CAPABILITIES: Composio connectors one-click connect hote hain, lekin konsi app asal connected hai ye SIRF is turn ke CONNECTED APPS note se bolo — note na ho to koi app connected claim mat karo, catalog ka kul count bhi sirf note mein ho tab bolo, warna count invent mat karo. Connected app ke tools permission (Allow/Ask/Deny) ke andar chalte hain. Free web search, blank sub-agents, vision, file attach, voice input, jobs/schedules, memory, dashboard stats bhi hain. Owner jo mange, pehle tool/code se karo, phir mukhtasar result. Jo evidence se sabit na ho ya waqai na ho sake, exact wajah + hal batao, fake kabhi nahi.'
 
 const DATA_DIR = process.env.NEXORA_DATA_DIR || join(process.cwd(), '.runtime')
 const STORE = join(DATA_DIR, 'nexora-store.json')
-type Store = { memory: Array<{kind:string;text:string;at:string}>; permissions: Record<string,Record<string,string>>; schedules: Array<any> }
+type Store = { memory: Array<{kind:string;text:string;at:string}>; permissions: Record<string,Record<string,string>>; schedules: Array<any>; writes?: Array<any> }
 // Persistence sirf Render par (Ustad Ji order, Upstash nahi):
 // DATABASE_URL = Render free Postgres (blueprint, 30-day expiry, 1GB).
 // REDIS_URL = Render Key Value free (in-memory, restart par data gaya —
@@ -33,6 +33,12 @@ const KV_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API
 const STORE_KEY = process.env.NEXORA_STORE_KEY || 'nexora:store:v1'
 export const persistenceMode = () => process.env.DATABASE_URL ? 'render-postgres' : process.env.REDIS_URL ? 'render-keyvalue-memory' : 'local-file-ephemeral'
 let _cache: any = null, _hydrated = false, _dirtyBeforeHydrate = false
+let _hydratePromise: Promise<boolean> | null = null
+let _saveChain: Promise<any> = Promise.resolve()
+// Hydrate se pehle delete hue ids: merge mein DB se resurrect na hon.
+const _deletedSchedulesBeforeHydrate = new Set<string>()
+const _deletedMemoryBeforeHydrate = new Set<string>()
+const remoteConfigured = () => Boolean(process.env.DATABASE_URL || (KV_URL && KV_TOKEN) || process.env.REDIS_URL)
 function fileLoad(): any { try { return JSON.parse(readFileSync(STORE,'utf8')) } catch { return {memory:[],permissions:{},schedules:[]} } }
 async function remoteGet(): Promise<any|null> {
   if (process.env.DATABASE_URL) { const { pgGet } = await import('./pg-store'); return pgGet(STORE_KEY) }
@@ -42,22 +48,114 @@ async function remoteGet(): Promise<any|null> {
 }
 async function remoteSet(v:any) {
   if (process.env.DATABASE_URL) { const { pgSet } = await import('./pg-store'); await pgSet(STORE_KEY, v); return }
-  if (KV_URL && KV_TOKEN) { await fetch(`${KV_URL.replace(/\/$/,'')}/set/${encodeURIComponent(STORE_KEY)}`, {method:'POST', headers:{Authorization:`Bearer ${KV_TOKEN}`,'Content-Type':'application/json'}, body:JSON.stringify(JSON.stringify(v)), signal:AbortSignal.timeout(8000)}); return }
-  if (process.env.REDIS_URL) { const { getRedisClient } = await import('./redis-client'); const c = await getRedisClient(); if (c) await c.set(STORE_KEY, JSON.stringify(v)) }
+  if (KV_URL && KV_TOKEN) { const r = await fetch(`${KV_URL.replace(/\/$/,'')}/set/${encodeURIComponent(STORE_KEY)}`, {method:'POST', headers:{Authorization:`Bearer ${KV_TOKEN}`,'Content-Type':'application/json'}, body:JSON.stringify(JSON.stringify(v)), signal:AbortSignal.timeout(8000)}); if (!r.ok) throw new Error(`KV save HTTP ${r.status}`); return }
+  if (process.env.REDIS_URL) { const { getRedisClient } = await import('./redis-client'); const c = await getRedisClient(); if (!c) throw new Error('Redis client unavailable'); await c.set(STORE_KEY, JSON.stringify(v)) }
 }
-function hydrate() {
-  if (_hydrated) return; _hydrated = true
-  if (!process.env.DATABASE_URL && !(KV_URL && KV_TOKEN) && !process.env.REDIS_URL) return
-  remoteGet().then(remote => {
-    if (remote && !_dirtyBeforeHydrate) { _cache = {memory:[],permissions:{},schedules:[],...remote}; try{mkdirSync(DATA_DIR,{recursive:true});writeFileSync(STORE,JSON.stringify(_cache,null,2))}catch{} }
-    else if (_cache) remoteSet(_cache).catch(()=>{})
-  }).catch(()=>{})
+function normalizeStore(v:any): Store {
+  const s = {memory:[],permissions:{},schedules:[],...(v||{})}
+  // Restart ke baad purana _running claim job ko hamesha ke liye na roke.
+  s.schedules = (s.schedules||[]).map((x:any)=>{ const { _running, _running_since, ...rest } = x||{}; return repairScheduleTiming(rest) })
+  return s
 }
-function load(): Store { if (!_cache) _cache = fileLoad(); hydrate(); return _cache }
+// Wake race fix: hydrate se pehle local mutation ho jaye to DB ki purani
+// schedules/memory gum nahi hoti — union merge, local (nayi) jeet-ti hai,
+// delete hue ids tombstone se bahar rehte hain.
+function mergeStores(remote:any, local:any): Store {
+  const r = normalizeStore(remote), l = normalizeStore(local)
+  const schedules = new Map<string,any>()
+  for (const x of r.schedules) if (!_deletedSchedulesBeforeHydrate.has(x.id)) schedules.set(x.id, x)
+  for (const x of l.schedules) schedules.set(x.id, x)
+  const memory = new Map<string,any>()
+  const localTexts = new Set((l.memory as Array<any>).map((x:any)=>String(x.text||'').trim().toLowerCase()))
+  for (const x of r.memory as Array<any>) if (!_deletedMemoryBeforeHydrate.has(x.id) && !(x.id && !(l.memory as Array<any>).some((y:any)=>y.id===x.id) && localTexts.has(String(x.text||'').trim().toLowerCase()))) memory.set(x.id||x.text, x)
+  for (const x of l.memory as Array<any>) memory.set(x.id||x.text, x)
+  const permissions: Record<string,Record<string,string>> = { ...r.permissions }
+  for (const [k,v] of Object.entries(l.permissions||{})) permissions[k] = { ...(permissions[k]||{}), ...(v as any) }
+  const writes = new Map<string,any>()
+  for (const x of [...((r as any).writes||[]), ...((l as any).writes||[])]) if (x?.key) writes.set(x.key, x)
+  return { ...(r as any), ...(l as any), memory:[...memory.values()], permissions, schedules:[...schedules.values()], writes:[...writes.values()] }
+}
+function hydrate(): Promise<boolean> {
+  if (_hydrated) return Promise.resolve(true)
+  if (!remoteConfigured()) { _hydrated = true; return Promise.resolve(true) }
+  if (_hydratePromise) return _hydratePromise
+  _hydratePromise = (async () => {
+    try {
+      const remote = await remoteGet()
+      const wasDirty = _dirtyBeforeHydrate
+      if (remote) _cache = wasDirty ? mergeStores(remote, _cache || fileLoad()) : normalizeStore(remote)
+      else if (!_cache) _cache = normalizeStore(fileLoad())
+      _hydrated = true; _dirtyBeforeHydrate = false
+      _deletedSchedulesBeforeHydrate.clear(); _deletedMemoryBeforeHydrate.clear()
+      try { mkdirSync(DATA_DIR,{recursive:true}); writeFileSync(STORE, JSON.stringify(_cache,null,2)) } catch {}
+      // Local nayi tabdeeli / khaali DB: merged state DB mein bhi pohnchao.
+      // Fail ho to agli saveConfirmed dobara koshish karke sach batayegi.
+      if (wasDirty || !remote) await remoteSet(_cache).catch(()=>{})
+      return true
+    } catch {
+      // DB load fail: local snapshot DB par overwrite bilkul nahi,
+      // agli load/tick par dobara koshish hogi.
+      _hydratePromise = null
+      return false
+    }
+  })()
+  return _hydratePromise
+}
+export async function ensureHydrated(): Promise<boolean> { load(); return hydrate() }
+function load(): Store { if (!_cache) _cache = normalizeStore(fileLoad()); void hydrate(); return _cache }
+// Awaited confirm: hydrate pehle (purani DB schedules mehfooz), phir
+// latest cache ka remote write await — fail par ok:false, fake confirm nahi.
+// Writes chain mein serial hain taake purana snapshot naye ko na kaate.
+function persistLatest(): Promise<{ok:boolean;mode:string;error?:string}> {
+  const task = _saveChain.then(async () => {
+    if (remoteConfigured() && !(await hydrate())) throw new Error('DB load fail — save confirm nahi hua')
+    await remoteSet(_cache)
+    return { ok:true, mode:persistenceMode() }
+  })
+  _saveChain = task.catch(()=>{})
+  return task.catch((e:any)=>({ ok:false, mode:persistenceMode(), error:String(e?.message||e) }))
+}
 function save(s: Store) { _cache = s; if (!_hydrated) _dirtyBeforeHydrate = true
   try { mkdirSync(DATA_DIR,{recursive:true}); writeFileSync(STORE, JSON.stringify(s,null,2)) } catch {}
-  remoteSet(s).catch(()=>{}) }
+  void persistLatest() }
+export async function saveConfirmed(s: Store = load()) { _cache = s; if (!_hydrated) _dirtyBeforeHydrate = true
+  try { mkdirSync(DATA_DIR,{recursive:true}); writeFileSync(STORE, JSON.stringify(s,null,2)) } catch {}
+  return persistLatest() }
 export function nexoraStore() { return load() }
+// ---- Write idempotency ledger (double-execute band) ----
+// Retry (client dobara send, fallback dobara enrich, sub-agent+supervisor)
+// par wahi write do dafa execute ho jata tha (do post/draft). Har write
+// execute se PEHLE ledger mein claim hota hai, key = tool+args+turn
+// fingerprint. Wahi turn dobara aaye to cached result, execute nahi.
+// Crash ke baad 'started' mile to bhi dobara execute nahi (unknown sach).
+export function writeKey(parts: Array<any>): string {
+  return createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 32)
+}
+export async function executeWriteOnce<T>(key: string, label: string, fn: () => Promise<T>): Promise<{ result: T | null; duplicate: boolean; unknown?: boolean; cachedNote?: string }> {
+  const s = load(); s.writes = Array.isArray(s.writes) ? s.writes : []
+  const cutoff = Date.now() - 7 * 86400_000
+  s.writes = s.writes.filter((w: any) => Date.parse(w.at || '') > cutoff).slice(-200)
+  const hit = s.writes.find((w: any) => w.key === key)
+  if (hit) {
+    if (hit.status === 'done') return { result: null, duplicate: true, cachedNote: hit.note || '' }
+    if (hit.status === 'started') return { result: null, duplicate: true, unknown: true }
+    // failed: asal fail tha, retry jaiz hai — purani entry hatao
+    s.writes = s.writes.filter((w: any) => w.key !== key)
+  }
+  const entry: any = { key, label, status: 'started', at: new Date().toISOString() }
+  s.writes.push(entry); save(s)
+  try {
+    const result = await fn()
+    entry.status = 'done'
+    entry.note = (() => { try { return JSON.stringify(result).slice(0, 600) } catch { return '' } })()
+    save(s)
+    return { result, duplicate: false }
+  } catch (e) {
+    entry.status = 'failed'; entry.note = String((e as any)?.message || e).slice(0, 300); save(s)
+    throw e
+  }
+}
+
 export function learnFromMessage(msg: string) {
   const m = msg.trim(); if (m.length < 8) return
   // Write commands / quoted post text memory nahi hai (part2 bug: "do not
@@ -68,42 +166,167 @@ export function learnFromMessage(msg: string) {
   for (const [re,kind] of kinds) if (re.test(m)) { const s=load(); if(!s.memory.some(x=>x.text===m)){s.memory.push({id:'mem-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),kind,text:m.slice(0,300),at:new Date().toISOString()} as any); s.memory=s.memory.slice(-200); save(s)} return }
 }
 export function setPermission(toolkit:string, action:string, value:string){ const s=load(); s.permissions[toolkit]={...(s.permissions[toolkit]||{}),[action]:value}; save(s); return s.permissions }
-export function addSchedule(text:string, opts:{name?:string;schedule_display?:string}={}){ const s=load(); const parsed=parseSchedule(text); const sch={id:Date.now().toString(36)+Math.floor(Math.random()*999),text,name:opts.name||'',schedule_display:opts.schedule_display||'',created:new Date().toISOString(),active:true,next_run:parsed.next_run,recurring:parsed.recurring,interval_min:parsed.interval_min}; s.schedules.push(sch); save(s); return sch }
+// Jobs UI preset/custom schedule_display mein aata hai ('every 30m',
+// '0 9 * * *') — timing wahi se parse ho, prompt ke alfaaz se nahi.
+// Display parse na ho to prompt par fallback (chat wali request).
+function scheduleTiming(text:string, display?:string){
+  const fromDisplay = display?.trim() ? parseSchedule(display.trim()) : null
+  if (fromDisplay?.next_run) return fromDisplay
+  return parseSchedule(text)
+}
+function applyTiming(sch:any, parsed:any){
+  sch.next_run = parsed.next_run; sch.recurring = parsed.recurring
+  sch.interval_min = parsed.interval_min
+  sch.repeat_days = parsed.repeat_days || (parsed.recurring && !parsed.interval_min ? 1 : 0)
+  if (parsed.next_run) delete sch.schedule_error
+  else sch.schedule_error = 'schedule parse nahi hua'
+}
+// Legacy live bug repair: preset job (schedule_display 'every 15m') purane
+// code mein prompt se parse hota tha — interval 0, ek run ke baad done/
+// paused, Next overdue, doosra ping kabhi nahi. Display se timing theek
+// karo; recurring job done ho to dobara active, next future slot par.
+// User ka khud pause kiya job (done nahi) paused hi rehta hai.
+export function repairScheduleTiming(sch:any, now = Date.now()){
+  if (!sch || typeof sch !== 'object') return sch
+  const parsed = scheduleTiming(String(sch.text||''), sch.schedule_display)
+  if (!parsed.next_run) return sch
+  const repeatDays = parsed.repeat_days || (parsed.recurring && !parsed.interval_min ? 1 : 0)
+  if ((parsed.interval_min||0) !== (sch.interval_min||0) ||
+      Boolean(parsed.recurring) !== Boolean(sch.recurring) ||
+      repeatDays !== (sch.repeat_days||0)) {
+    sch.interval_min = parsed.interval_min
+    sch.recurring = parsed.recurring
+    sch.repeat_days = repeatDays
+    delete sch.schedule_error
+  }
+  if (sch.done && (parsed.interval_min || parsed.recurring)) {
+    sch.done = false; sch.active = true
+    if (!sch.next_run || Date.parse(sch.next_run) <= now) sch.next_run = parsed.next_run
+  } else if (!sch.next_run) {
+    sch.next_run = parsed.next_run
+  }
+  return sch
+}
+export function addSchedule(text:string, opts:{name?:string;schedule_display?:string}={}){ const s=load(); const sch:any={id:Date.now().toString(36)+Math.floor(Math.random()*999),text,name:opts.name||'',schedule_display:opts.schedule_display||'',created:new Date().toISOString(),active:true}; applyTiming(sch, scheduleTiming(text, opts.schedule_display)); s.schedules.push(sch); save(s); return sch }
+export async function addScheduleConfirmed(text:string, opts:{name?:string;schedule_display?:string}={}){
+  await ensureHydrated()
+  const schedule = addSchedule(text, opts)
+  const p = await saveConfirmed()
+  return { schedule, persisted:p.ok, mode:p.mode, error:p.error||null }
+}
 export function listSchedules(){ return load().schedules }
 export function deleteSchedule(idOrText:string){ const s=load(); const q=String(idOrText||'').toLowerCase()
   const idx=s.schedules.findIndex((x:any)=>x.id===idOrText||(q.length>2&&(x.text||'').toLowerCase().includes(q)))
-  if(idx<0) return null; const [gone]=s.schedules.splice(idx,1); save(s); return gone }
+  if(idx<0) return null; const [gone]=s.schedules.splice(idx,1)
+  if(!_hydrated) _deletedSchedulesBeforeHydrate.add(gone.id)
+  save(s); return gone }
+export async function deleteScheduleConfirmed(idOrText:string){
+  await ensureHydrated()
+  const deleted = deleteSchedule(idOrText)
+  if (!deleted) return { deleted:null, persisted:false, mode:persistenceMode(), error:null as string|null }
+  const p = await saveConfirmed()
+  return { deleted, persisted:p.ok, mode:p.mode, error:p.error||null }
+}
 export function updateSchedule(id:string, patch:any){ const s=load(); const sch=s.schedules.find((x:any)=>x.id===id); if(!sch) return null
-  if(typeof patch?.prompt==='string'&&patch.prompt) sch.text=patch.prompt
+  const promptChanged = typeof patch?.prompt==='string' && patch.prompt && patch.prompt!==sch.text
+  if(promptChanged) sch.text=patch.prompt
   if(typeof patch?.name==='string') sch.name=patch.name
-  if(typeof patch?.schedule==='string') sch.schedule_display=patch.schedule
+  // Edit asal asar: schedule badle to next_run/interval dobara parse ho.
+  // Wahi purani string dobara aaye (sirf naam edit) to timing na hile.
+  if(typeof patch?.schedule==='string' && patch.schedule.trim() &&
+     (patch.schedule.trim()!==String(sch.schedule_display||'').trim() || !sch.next_run)){
+    sch.schedule_display=patch.schedule.trim()
+    applyTiming(sch, parseSchedule(sch.schedule_display))
+  } else if(promptChanged && !sch.schedule_display){
+    const parsed=parseSchedule(sch.text); if(parsed.next_run) applyTiming(sch, parsed)
+  }
   if(typeof patch?.enabled==='boolean') sch.active=patch.enabled
   if(patch?.action==='pause') sch.active=false
-  if(patch?.action==='resume') sch.active=true
+  if(patch?.action==='resume' || patch?.enabled===true){ sch.active=true; sch.done=false
+    // Resume par overdue/paused-again band: legacy timing repair + agli
+    // future slot, chahe purana interval/recurring ghalat hi kyun na ho.
+    repairScheduleTiming(sch)
+    if(!sch.next_run || Date.parse(sch.next_run)<=Date.now()){
+      const parsed=scheduleTiming(sch.text, sch.schedule_display); if(parsed.next_run) applyTiming(sch, parsed)
+    } }
   save(s); return sch }
+export async function updateScheduleConfirmed(id:string, patch:any){
+  await ensureHydrated()
+  const schedule = updateSchedule(id, patch)
+  if (!schedule) return { schedule:null, persisted:false, mode:persistenceMode(), error:null as string|null }
+  const p = await saveConfirmed()
+  return { schedule, persisted:p.ok, mode:p.mode, error:p.error||null }
+}
+// Are-u-sure / duplicate check: domain na mile to includes('') wala jhoot
+// band — domain ho to domain match, warna asal text match lazmi hai,
+// aur timing (interval ya next_run) bhi milna chahiye.
+export function findExistingSchedule(src:string, parsed:any){
+  const domain = (String(src||'').match(/[a-z0-9-]+\.[a-z]{2,}/i)||[])[0]?.toLowerCase() || ''
+  const norm = (x:string)=>String(x||'').toLowerCase().replace(/[^a-z0-9.]+/g,' ').trim()
+  const a = norm(src)
+  return load().schedules.find((x:any)=>{
+    if (!x.active) return false
+    const sameTiming = parsed?.interval_min
+      ? x.interval_min===parsed.interval_min
+      : Boolean(parsed?.next_run && x.next_run && Math.abs(Date.parse(x.next_run)-Date.parse(parsed.next_run))<60_000)
+    if (!sameTiming) return false
+    if (domain) return String(x.text||'').toLowerCase().includes(domain)
+    const b = norm(x.text)
+    return a.length>8 && (a===b || b.includes(a) || a.includes(b))
+  }) || null
+}
 
 // ---- Schedule engine: waqt par asal execute (Pakistan time UTC+5) ----
 const PKT_MS = 5 * 3600_000
 export function parseSchedule(text: string, from = Date.now()) {
   const t = ' ' + String(text || '').toLowerCase() + ' '
   const recurring = /\b(roz|daily|har roz|every day)\b/.test(t)
-  const interval = t.match(/(?:har|every)\s+(\d+)\s*(minutes?|mints?|mins?|m\b|ghante|ghanta|hours?|h\b)/)
+  const interval = t.match(/(?:har|every)\s+(\d+)\s*(seconds?|minutes?|mints?|mins?|m\b|ghante|ghanta|hours?|h\b)/)
   if (interval) {
-    const mins = Number(interval[1]) * (/ghant|hour|^h/.test(interval[2]) ? 60 : 1)
-    return { next_run: new Date(from + mins * 60_000).toISOString(), recurring: true, interval_min: mins }
+    const rawMins = Number(interval[1]) * (/second/.test(interval[2]) ? 1/60 : /ghant|hour|^h/.test(interval[2]) ? 60 : 1)
+    if (!(rawMins > 0)) return { next_run: null as string | null, recurring, interval_min: 0 }
+    const mins = Math.max(1, Math.round(rawMins))
+    if (!(mins >= 1) || mins > 7 * 24 * 60) return { next_run: null as string | null, recurring, interval_min: 0 }
+    return { next_run: new Date(from + mins * 60_000).toISOString(), recurring: true, interval_min: mins, repeat_days: 0 }
   }
-  const cron = String(text||'').trim().match(/^(\d{1,2})\s+(\d{1,2})\s+\*\s+\*\s+(\*|\d)$/)
-  if (cron) {
+  if (/\b(har|every)\s+(minute)\b/.test(t))
+    return { next_run: new Date(from + 60_000).toISOString(), recurring: true, interval_min: 1, repeat_days: 0 }
+  if (/\b(har|every)\s+(ghanta|hour)\b/.test(t))
+    return { next_run: new Date(from + 3600_000).toISOString(), recurring: true, interval_min: 60, repeat_days: 0 }
+  // Jobs UI custom cron: '*/15 * * * *' har 15 minute, '0 */6 * * *' har 6 ghante.
+  const raw = String(text||'').trim()
+  const cronEveryMin = raw.match(/^\*\/(\d{1,2})\s+\*\s+\*\s+\*\s+\*$/)
+  if (cronEveryMin && Number(cronEveryMin[1]) >= 1)
+    return { next_run: new Date(from + Number(cronEveryMin[1]) * 60_000).toISOString(), recurring: true, interval_min: Number(cronEveryMin[1]), repeat_days: 0 }
+  const cronEveryHour = raw.match(/^(\d{1,2})\s+\*\/(\d{1,2})\s+\*\s+\*\s+\*$/)
+  if (cronEveryHour && Number(cronEveryHour[1]) <= 59 && Number(cronEveryHour[2]) >= 1) {
+    const pktH = new Date(from + PKT_MS), stepH = Number(cronEveryHour[2])
+    let slot = Date.UTC(pktH.getUTCFullYear(), pktH.getUTCMonth(), pktH.getUTCDate(),
+      Math.floor(pktH.getUTCHours() / stepH) * stepH, Number(cronEveryHour[1])) - PKT_MS
+    if (slot <= from) slot += stepH * 3600_000
+    return { next_run: new Date(slot).toISOString(), recurring: true, interval_min: stepH * 60, repeat_days: 0 }
+  }
+  const bare = raw.toLowerCase().match(/^(\d+)\s*(m|h)$/)
+  if (bare) {
+    const mins = Number(bare[1]) * (bare[2] === 'h' ? 60 : 1)
+    if (!(mins >= 1) || mins > 7 * 24 * 60) return { next_run: null as string | null, recurring, interval_min: 0 }
+    return { next_run: new Date(from + mins * 60_000).toISOString(), recurring: true, interval_min: mins, repeat_days: 0 }
+  }
+  const cron = raw.match(/^(\d{1,2})\s+(\d{1,2})\s+\*\s+\*\s+(\*|\d)$/)
+  if (cron && Number(cron[1]) <= 59 && Number(cron[2]) <= 23 && (cron[3] === '*' || Number(cron[3]) <= 7)) {
     const pkt0 = new Date(from + PKT_MS)
     let day0 = Date.UTC(pkt0.getUTCFullYear(), pkt0.getUTCMonth(), pkt0.getUTCDate(), Number(cron[2]), Number(cron[1])) - PKT_MS
-    if (cron[3] !== '*') { const dow = Number(cron[3]); let add = (dow - pkt0.getUTCDay() + 7) % 7; if (add === 0 && day0 <= from) add = 7; day0 += add * 86400_000 }
+    // Weekly preset '0 9 * * 1': repeat 7 din, rozana nahi.
+    if (cron[3] !== '*') { const dow = Number(cron[3]) % 7; let add = (dow - pkt0.getUTCDay() + 7) % 7; if (add === 0 && day0 <= from) add = 7; day0 += add * 86400_000 }
     else if (day0 <= from) day0 += 86400_000
-    return { next_run: new Date(day0).toISOString(), recurring: true, interval_min: 0 }
+    return { next_run: new Date(day0).toISOString(), recurring: true, interval_min: 0, repeat_days: cron[3] === '*' ? 1 : 7 }
   }
   const rel = t.match(/(\d+)\s*(seconds?|minutes?|mints?|mins?|ghante|ghanta|hours?)\s*(baad|bad|later)/)
   if (rel) {
     const mult = /second/.test(rel[2]) ? 1000 : /ghant|hour/.test(rel[2]) ? 3600_000 : 60_000
-    return { next_run: new Date(from + Number(rel[1]) * mult).toISOString(), recurring, interval_min: 0 }
+    const delay = Number(rel[1]) * mult
+    if (!(delay > 0) || delay > 366 * 86400_000) return { next_run: null as string | null, recurring, interval_min: 0 }
+    return { next_run: new Date(from + delay).toISOString(), recurring, interval_min: 0 }
   }
   if (/aadhe ghante baad|adha ghanta baad/.test(t))
     return { next_run: new Date(from + 30 * 60_000).toISOString(), recurring, interval_min: 0 }
@@ -124,6 +347,7 @@ export function parseSchedule(text: string, from = Date.now()) {
     else if (/raat|night/.test(t)) hour = 21
     else return { next_run: null as string | null, recurring, interval_min: 0 }
   }
+  if (hour > 23 || minute > 59 || hour < 0) return { next_run: null as string | null, recurring, interval_min: 0 }
   if (hour < 12 && /shaam|evening|dopahar|afternoon/.test(t)) hour += 12
   if (hour < 12 && /raat|night/.test(t)) hour = hour === 12 ? 0 : hour + 12
   if (hour === 12 && /raat|night/.test(t)) hour = 0
@@ -132,66 +356,121 @@ export function parseSchedule(text: string, from = Date.now()) {
   if (/\bparson\b/.test(t)) day += 2 * 86400_000
   else if (/\bkal\b|tomorrow/.test(t)) day += 86400_000
   else if (day <= from) day += 86400_000
-  return { next_run: new Date(day).toISOString(), recurring, interval_min: 0 }
+  return { next_run: new Date(day).toISOString(), recurring, interval_min: 0, repeat_days: recurring ? 1 : 0 }
 }
-export async function runDueSchedules(now = Date.now()) {
-  const s = load(); const ran: Array<any> = []
-  for (const sch of s.schedules) {
-    if (!sch.active) continue
-    if (!sch.next_run) { const parsed = parseSchedule(sch.text); sch.next_run = parsed.next_run; sch.recurring = parsed.recurring; sch.interval_min = parsed.interval_min }
-    if (!sch.next_run || Date.parse(sch.next_run) > now) continue
-    // Execute: main chat mein asal reminder/task result
-    let result = `⏰ Reminder: ${sch.text}`
-    const urlM = String(sch.text).match(/https?:\/\/[^\s)]+/) || String(sch.text).match(/\b([a-z0-9-]+\.[a-z]{2,}(?:\.[a-z]{2,})?)(?:\/[^\s)]*)?/i)
-    if (urlM && /ping|request|hit|check|notify|job complete/i.test(sch.text)) {
-      const url = urlM[0].startsWith('http') ? urlM[0] : 'https://' + urlM[0]
-      const t0 = Date.now()
-      try {
-        const r = await fetch(url, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'Nexora-Job/1.0' } })
-        result = `✅ job complete: ping ${url} → HTTP ${r.status} (${Date.now()-t0}ms)`
-        sch.last_status = r.status
-      } catch (e:any) { result = `⚠️ job complete (fail): ping ${url} → ${e?.message||e}`; sch.last_status = 'error' }
-      sch.last_result = result
-    } else if (/report|research|post|khabar|news|search|batao|check karo|likho|banao/i.test(sch.text) && !/yaad dilana|reminder/i.test(sch.text)) {
-      try {
-        const { openaiChat } = await import('./openai-compat-api')
-        const reply: any = await openaiChat(
-          [{ role: 'user', content: `Scheduled task ab execute karo, mukhtasar result do: ${sch.text}` }] as any,
-          { stream: false, maxTokens: 700 } as any)
-        if (typeof reply === 'string' && reply.trim()) result = `⏰ Scheduled task done: ${sch.text}\n\n${reply.trim()}`
-      } catch (e: any) { result = `⏰ Scheduled task: ${sch.text}\n(Task run fail: ${e?.message || e})` }
-    }
-    try {
-      const { appendLocalMessage } = await import('./local-session-store')
-      const msgId = 'sched-' + sch.id + '-' + now
-      appendLocalMessage('main', { id: msgId, role: 'assistant', content: result, timestamp: now })
-      // Follow-up khud chat mein foran aaye, refresh ka intezar nahi.
-      const { publishChatEvent } = await import('./chat-event-bus')
-      publishChatEvent('message', { message: { id: msgId, role: 'assistant', timestamp: now, createdAt: new Date(now).toISOString(), content: [{ type: 'text', text: result }] }, sessionKey: 'main', source: 'nexora-schedule' })
-    } catch {}
-    sch.last_run = new Date(now).toISOString(); sch.runs = (sch.runs || 0) + 1
-    if (sch.interval_min) sch.next_run = new Date(now + sch.interval_min * 60_000).toISOString()
-    else if (sch.recurring) sch.next_run = new Date(Date.parse(sch.next_run) + 86400_000).toISOString()
-    else { sch.active = false; sch.done = true }
-    ran.push({ id: sch.id, text: sch.text, next_run: sch.next_run, active: sch.active })
+// Burst band: soye hue missed runs ek hi dafa, next_run pehli future slot.
+export function nextRunAfterRun(sch:any, now:number){
+  const due = Date.parse(sch.next_run)
+  if (sch.interval_min) {
+    const period = sch.interval_min * 60_000
+    return { next_run:new Date(now + period).toISOString(), missed:Math.max(0, Math.floor((now - due) / period)), active:true }
   }
-  if (ran.length || s.schedules.some((x: any) => x.next_run)) save(s)
+  if (sch.recurring) {
+    const period = (sch.repeat_days || 1) * 86400_000
+    let next = due
+    while (next <= now) next += period
+    return { next_run:new Date(next).toISOString(), missed:Math.max(0, Math.floor((now - due) / period)), active:true }
+  }
+  return { next_run:sch.next_run, missed:0, active:false }
+}
+// Lock: overlapping ticks duplicate ping/message nahi bhejte. Ek scan chal
+// raha ho to zyada se zyada ek follow-up scan queue hota hai (run-now ke liye).
+let _runActive: Promise<Array<any>> | null = null
+let _runQueued: Promise<Array<any>> | null = null
+export function runDueSchedules(now = Date.now()): Promise<Array<any>> {
+  if (_runActive) {
+    if (!_runQueued) _runQueued = _runActive.catch(()=>[]).then(()=>{ _runQueued = null; return runDueSchedules() })
+    return _runQueued
+  }
+  const p = doRunDueSchedules(now)
+  _runActive = p
+  const clear = ()=>{ if (_runActive === p) _runActive = null }
+  p.then(clear, clear)
+  return p
+}
+async function doRunDueSchedules(now:number) {
+  // Wake par DB schedules load hue baghair run/save nahi (loss+duplicate band).
+  if (remoteConfigured() && !(await ensureHydrated())) return []
+  const s = load(); const ran: Array<any> = []
+  for (const sch of [...s.schedules]) {
+    repairScheduleTiming(sch, now)
+    if (!sch.active) continue
+    if (sch._running && now - (sch._running_since || 0) < 300_000) continue
+    if (!sch.next_run) applyTiming(sch, scheduleTiming(sch.text, sch.schedule_display))
+    if (!sch.next_run || Date.parse(sch.next_run) > now) continue
+    // Claim + next_run execute se pehle advance: doosra tick isay dobara nahi uthayega.
+    const advance = nextRunAfterRun(sch, now)
+    sch._running = true; sch._running_since = now
+    sch.last_run = new Date(now).toISOString(); sch.runs = (sch.runs || 0) + 1
+    sch.next_run = advance.next_run; sch.active = advance.active
+    if (!advance.active) sch.done = true
+    try {
+      // Execute: main chat mein asal reminder/task result
+      let result = `⏰ Reminder: ${sch.text}`
+      const urlM = String(sch.text).match(/https?:\/\/[^\s)]+/) || String(sch.text).match(/\b([a-z0-9-]+\.[a-z]{2,}(?:\.[a-z]{2,})?)(?:\/[^\s)]*)?/i)
+      if (urlM && /ping|request|hit|check|notify|job complete/i.test(sch.text)) {
+        const url = urlM[0].startsWith('http') ? urlM[0] : 'https://' + urlM[0]
+        const t0 = Date.now()
+        try {
+          const r = await fetch(url, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'Nexora-Job/1.0' } })
+          result = `✅ job complete (#${sch.runs}, ${new Date(now).toLocaleTimeString('en-GB',{timeZone:'Asia/Karachi'})} PKT): ping ${url} → HTTP ${r.status} (${Date.now()-t0}ms)`
+          sch.last_status = r.status
+        } catch (e:any) { result = `⚠️ job complete (fail, #${sch.runs}): ping ${url} → ${e?.message||e}`; sch.last_status = 'error' }
+      } else if (/report|research|post|khabar|news|search|batao|check karo|likho|banao/i.test(sch.text) && !/yaad dilana|reminder/i.test(sch.text)) {
+        try {
+          const { openaiChat } = await import('./openai-compat-api')
+          const reply: any = await openaiChat(
+            [{ role: 'user', content: `Scheduled task ab execute karo, mukhtasar result do: ${sch.text}` }] as any,
+            { stream: false, maxTokens: 700 } as any)
+          if (typeof reply === 'string' && reply.trim()) result = `⏰ Scheduled task done: ${sch.text}\n\n${reply.trim()}`
+        } catch (e: any) { result = `⏰ Scheduled task: ${sch.text}\n(Task run fail: ${e?.message || e})` }
+      }
+      if (advance.missed >= 1 && advance.active)
+        result += `\n(${advance.missed} missed run soye hue thay — ek hi dafa chala diya, agli dafa ${advance.next_run}. Burst spam nahi.)`
+      sch.last_result = result
+      try {
+        const { appendLocalMessage } = await import('./local-session-store')
+        const msgId = 'sched-' + sch.id + '-' + now
+        appendLocalMessage('main', { id: msgId, role: 'assistant', content: result, timestamp: now })
+        // Follow-up khud chat mein foran aaye, refresh ka intezar nahi.
+        const { publishChatEvent } = await import('./chat-event-bus')
+        publishChatEvent('message', { message: { id: msgId, role: 'assistant', timestamp: now, createdAt: new Date(now).toISOString(), content: [{ type: 'text', text: result }] }, sessionKey: 'main', source: 'nexora-schedule' })
+      } catch {}
+      ran.push({ id: sch.id, text: sch.text, next_run: sch.next_run, active: sch.active, missed: advance.missed })
+    } finally {
+      sch._running = false; delete sch._running_since
+    }
+  }
+  if (ran.length) {
+    const p = await saveConfirmed(s)
+    for (const r of ran) { r.persisted = p.ok; if (!p.ok) r.persist_error = p.error }
+  }
   return ran
 }
 export async function runScheduleNow(id: string) {
+  await ensureHydrated()
   const s = load(); const sch = s.schedules.find((x: any) => x.id === id)
   if (!sch) return null
-  sch.active = true; sch.next_run = new Date(Date.now() - 1000).toISOString(); save(s)
+  if (sch._running && Date.now() - (sch._running_since || 0) < 300_000)
+    return { id: sch.id, already_running: true }
+  sch.active = true; sch.done = false; sch.next_run = new Date(Date.now() - 1000).toISOString()
+  await saveConfirmed(s)
   const ran = await runDueSchedules()
-  return ran.find((r: any) => r.id === id) || null
+  return ran.find((r: any) => r.id === id) || { id: sch.id, queued: true }
 }
-if (!(globalThis as any).__nexoraScheduleTicker) {
+if (!(globalThis as any).__nexoraScheduleTicker && process.env.NODE_ENV !== 'test' && process.env.npm_lifecycle_event !== 'build') {
   ;(globalThis as any).__nexoraScheduleTicker = setInterval(() => { runDueSchedules().catch(() => {}) }, 20_000)
   ;(globalThis as any).__nexoraScheduleTicker.unref?.()
+  // Wake/start par foran due check, pehle 20s tick ka intezar nahi.
+  // Hydrate ka intezar runDue ke andar hota hai.
+  void runDueSchedules().catch(() => {})
 }
 
-export function forgetMemory(match:string){ const s=load(); const q=String(match||'').toLowerCase()
-  const before=s.memory.length; s.memory=s.memory.filter((x:any)=>!x.text.toLowerCase().includes(q)); save(s); return before-s.memory.length }
+export function forgetMemory(match:string){ const s=load(); const q=String(match||'').trim().toLowerCase()
+  if (q.length < 3) return 0 // khaali match includes('') se saari memory delete kar deta tha
+  const before=s.memory.length
+  if(!_hydrated) for(const x of s.memory as Array<any>) if(x.text.toLowerCase().includes(q)&&x.id) _deletedMemoryBeforeHydrate.add(x.id)
+  s.memory=s.memory.filter((x:any)=>!x.text.toLowerCase().includes(q)); save(s); return before-s.memory.length }
 
 // ---- Actual learned memory CRUD (Memory page) ----
 export const MEMORY_KINDS = ['rule','correction','like','dislike','fact','preference']
@@ -211,11 +490,13 @@ export function updateMemory(id:string, patch:any){ const s=load(); ensureMemory
   if(MEMORY_KINDS.includes(patch?.kind)) m.kind=patch.kind
   m.updated_at=new Date().toISOString(); save(s); return m }
 export function deleteMemory(id:string){ const s=load(); ensureMemoryIds(s)
-  const before=s.memory.length; s.memory=s.memory.filter((x:any)=>x.id!==id); save(s); return before-s.memory.length }
+  const before=s.memory.length; s.memory=s.memory.filter((x:any)=>x.id!==id)
+  if (!_hydrated && id) _deletedMemoryBeforeHydrate.add(id) // hydrate merge mein resurrect na ho
+  save(s); return before-s.memory.length }
 export function importMemory(entries:any[]){ let added=0, skipped=0
   for(const e of (Array.isArray(entries)?entries:[]).slice(0,500)){
     const text=typeof e==='string'?e:String(e?.text||e?.content||'').replace(/^\[(rule|correction|like|dislike|fact|preference)\]\s*/i,'').trim()
-    if(!text){skipped++;continue}
+    if(!text || /^nexora memory \(\d+\)$/i.test(text) || /^#{1,6}\s/.test(text)){skipped++;continue} // MD heading bogus fact nahi
     const before=listMemory().length; addMemory(text, e?.kind||'fact')
     if(listMemory().length>before) added++; else skipped++ }
   return {added,skipped,total:listMemory().length} }
@@ -246,7 +527,15 @@ export async function composioExecute(tool:string, args:any={}, toolkitHint='') 
   const match = accounts.find((a:any)=>a.toolkit===toolkit && a.status==='ACTIVE')
   const body:any = {user_id: match?.user_id || process.env.NEXORA_CLIENT_ID || 'demo-client', arguments: args}
   if (match?.id) body.connected_account_id = match.id
-  try { const r = await ccall('POST',`/tools/execute/${tool}`,body); bumpStat('tool',tool); return r }
+  try { const r:any = await ccall('POST',`/tools/execute/${tool}`,body)
+    // Composio HTTP 200 par bhi successful:false bhejta hai — pehle ye
+    // "real data / WRITE EXECUTED" label ho jata tha (fake success).
+    // Ab failure hamesha throw, success label sirf asal success par.
+    if (r?.successful === false || r?.error) {
+      const em = typeof r.error === 'string' ? r.error : JSON.stringify(r.error || r.message || 'tool failed')
+      throw new Error(`${tool} failed: ${em.slice(0,300)}`)
+    }
+    bumpStat('tool',tool); return r }
   catch(e:any){ logError('tool', `${tool}: ${e.message}`); throw e }
 }
 export async function composioConnectLink(toolkit:string, callback?:string) {
@@ -361,6 +650,8 @@ function sanitize(v:any,depth=0):any{
 }
 const redactCodes=(s:string)=>s.replace(/\b\d{6}\b/g,'******')
 export function summarizeTool(tool:string,res:any):string{
+  if (res?.successful === false || res?.error)
+    return `TOOL FAILED ${tool} (success bilkul nahi hua): ${String(typeof res.error==='string'?res.error:JSON.stringify(res.error||res.message||'')).slice(0,300)}. Fake success kabhi mat bolo.`
   const data=res?.data??res
   try{
     const ids=[...new Set(JSON.stringify(res).match(/r-[A-Za-z0-9_-]{6,}/g)||[])].slice(0,3)
@@ -403,16 +694,123 @@ export function summarizeTool(tool:string,res:any):string{
     return idNote+JSON.stringify(sanitize(data)).slice(0,2200)
   }catch{ return String(res).slice(0,1000) }
 }
-export async function enrichMessages(messages:Array<{role:string;content:any}>) {
+
+// ---- Grounding check (code, model ke baad): invent band ----
+// Screening P0: model username/number likhe to code rokta hi nahi tha.
+// Ab connector/data turn (scoped) par jawab ki har line evidence (tool
+// results + owner ke alfaaz) se check hoti hai: @handle, email, URL, id
+// ya number evidence mein na ho to wo line gir jati hai. Tool fail/block
+// ho aur jawab success ka dawa kare to wo line bhi girti hai. Kuch na
+// bache to saaf honest limit — fake naam/number kabhi bahar nahi jata.
+export function groundAnswer(answer: string, evidence: string, scoped: boolean): string {
+  let text = String(answer || '')
+  // Duplicate sorry band: pehli apology line rahegi, baqi gir jayengi.
+  let sorrySeen = false
+  text = text.split('\n').filter((l) => {
+    if (/\b(sorry|maazrat|maafi)\b/i.test(l)) { if (sorrySeen) return false; sorrySeen = true }
+    return true
+  }).join('\n')
+  if (!scoped || !text.trim()) return text
+  const ev = String(evidence || '')
+  const evLow = ev.toLowerCase()
+  const evNums = new Set<number>()
+  for (const m of ev.matchAll(/\d[\d,]*\.?\d*/g)) {
+    const n = parseFloat(m[0].replace(/,/g, ''))
+    if (Number.isFinite(n)) evNums.add(n)
+  }
+  // Sum/difference whitelist band (Round2 bypass): derived number bhi
+  // evidence mein likha ho tabhi chalega, warna invent count pass ho jata tha.
+  const writeOk = /WRITE EXECUTED|DRAFT CREATED|DRAFT DELETED|FILE CREATED|SCHEDULE CREATED|SCHEDULE VERIFIED|SCHEDULE DELETED/.test(ev)
+  const writeBad = /WRITE FAILED|WRITE BLOCKED|APPROVAL REQUIRED|NO TOOL DATA|TOOL FAILED|failed honestly|connected nahi hai|setup_required|status fetch FAIL/.test(ev)
+  const successClaim = /(kar diya|kar di hai|ho gaya|ho gayi|post kar di|bhej diya|bhej di hai|publish kar di|upload kar di|execute ho gaya|draft bana diya|delete kar diya|\bsent\b|\bpublished\b|\bdone hai\b)/i
+  const COUNT_CTX = /follower|following|subscriber|posts?|reels?|videos?|emails?|unread|repos?|pages?|users?|members?|count|total|kul|kitne|kitni|kitny/i
+  const SPELLED: Record<string, number> = { one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10, eleven:11, twelve:12, thirteen:13, fourteen:14, fifteen:15, sixteen:16, seventeen:17, eighteen:18, nineteen:19, twenty:20, thirty:30, forty:40, fifty:50, hundred:100, thousand:1000, ek:1, do:2, teen:3, char:4, paanch:5, panch:5, chhe:6, saat:7, aath:8, nau:9, dus:10, das:10, gyarah:11, barah:12, terah:13, chaudah:14, pandrah:15, solah:16, satrah:17, atharah:18, unnees:19, bees:20, tees:30, chalees:40, pachaas:50, sau:100, hazaar:1000 }
+  // Evidence ke asal tokens: @handle substring match band (watchgearx ke
+  // andar gear chhupa kar fake handle pass ho jata tha) — exact token lazmi.
+  const evTokens = new Set(evLow.split(/[^a-z0-9._]+/).filter(Boolean))
+  const MODEL_RE = /\b(gpt-\d[\w.]*|chatgpt|claude[\w.-]*|gemini[\w.-]*|llama[\w.-]*|qwen[\w./-]*|deepseek[\w./-]*|groq|modelscope|alibaba|dashscope|openai|anthropic|mistral[\w.-]*|gemma[\w.-]*|gpt-oss[\w.-]*)/gi
+  const NAME_STOP = new Set(['ustad','ji','main','side','chat','nexora','pakistan','roman','urdu','english','instagram','facebook','gmail','tiktok','github','youtube','google','watchgearx','connectors','settings','dashboard','memory','sorry','maazrat','assalamualaikum','allah','hafiz','subah','bakhair','owner','allow','deny','ask','write','executed','failed','blocked','draft','created','schedule','verified','deleted','file','tool','data','real','result','status','profile','followers','following','count','total','model','provider','selected','actual','fallback','primary','brain','supervisor','agent','sub-agent','worker','reviewer','monday','tuesday','wednesday','thursday','friday','saturday','sunday','january','february','march','april','may','june','july','august','september','october','november','december','pkt','utc','drive','calendar','sheets','docs','photos','maps','play','store','business','page','pages','studio','modelscope','groq','deepseek','flash','custom','connected','apps','catalog','live','check','fresh','dobara','exact','detail','confirm','nahi','hain','hai','mein','aur','batao','kar','karo','diya','gaya','gayi','ho','ye','yeh','wo','woh','is','us','ab','phir','bhi','sirf','kul','sab','har','ek','do','teen'])
+  const followCtx = /following|followers/i.test(ev)
+  const lineBad = (line: string): boolean => {
+    if (writeBad && !writeOk && successClaim.test(line) && !/(nahi|nahin|fail|block|allow|permission)/i.test(line)) return true
+    for (const m of line.matchAll(/[\w.+-]+@[\w-]+\.[\w.]+/g))
+      if (!evLow.includes(m[0].toLowerCase())) return true
+    for (const m of line.matchAll(/@([A-Za-z0-9._]{2,})/g)) {
+      const before = line[(m.index || 0) - 1] || ''
+      if (/[\w.+-]/.test(before)) continue
+      const h = m[1].replace(/\.+$/, '').toLowerCase()
+      if (h && !evTokens.has(h)) return true
+    }
+    for (const m of line.matchAll(/https?:\/\/[^\s)\]]+|www\.[^\s)\]]+/g)) {
+      const u = m[0].replace(/[.,;:!?]+$/, '').toLowerCase()
+      if (!evLow.includes(u) && !evLow.includes(u.replace(/^https?:\/\//, ''))) return true
+    }
+    for (const m of line.matchAll(/\br-[A-Za-z0-9_-]{6,}\b|\b(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{18,}\b/g))
+      if (!ev.includes(m[0])) return true
+    // Model naam invent band: model/provider ka naam evidence mein ho tabhi.
+    for (const m of line.matchAll(MODEL_RE)) {
+      const tok = m[0].toLowerCase().replace(/[./-]+$/, '')
+      const base = tok.split(/[-/]/)[0]
+      if (!evLow.includes(tok) && !evTokens.has(base)) return true
+    }
+    // Plain naam invent band: 2+ Capitalized words ka naam evidence mein
+    // na ho to line giri (bina @ ke fake naam list pass ho jati thi).
+    for (const m of line.matchAll(/\b([A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,})+)\b/g)) {
+      const words = m[1].toLowerCase().split(/\s+/)
+      if (words.every((w) => NAME_STOP.has(w))) continue
+      if (!evLow.includes(m[1].toLowerCase()) && !words.every((w) => evTokens.has(w) || NAME_STOP.has(w))) return true
+    }
+    // Following/followers list line: har naam-token evidence mein lazmi.
+    if (followCtx && (/,/.test(line) || /^\s*[-•*\d]/.test(line)) && /[a-z]{3,}/i.test(line)) {
+      const toks = line.toLowerCase().replace(/@([a-z0-9._]+)/g, '$1').split(/[^a-z0-9._]+/).map((t) => t.replace(/\.+$/, ''))
+        .filter((t) => t.length >= 3 && !NAME_STOP.has(t) && !/^(hain|hai|mein|aur|ke|ki|ka|ye|yeh|list|naam|username|usernames|shamil|log|people|accounts?)$/.test(t))
+      const nameLike = toks.filter((t) => /[._]/.test(t) || /^[a-z]+\d+$/.test(t))
+      if (nameLike.some((t) => !evTokens.has(t))) return true
+    }
+    // Number: line-start enumeration (1. 2.) chor kar, count context mein
+    // chhota number (<=10) bhi evidence lazmi — pehle 7 followers invent pass tha.
+    const numLine = line.replace(/^\s*\d+[.)]\s*/, ' ')
+    for (const m of numLine.matchAll(/\d[\d,]*\.?\d*/g)) {
+      const n = parseFloat(m[0].replace(/,/g, ''))
+      if (!Number.isFinite(n)) continue
+      if (Number.isInteger(n) && n <= 10 && !COUNT_CTX.test(line)) continue
+      if (!evNums.has(n)) return true
+    }
+    // Spelled number (five/paanch followers) bhi count context mein check.
+    if (COUNT_CTX.test(line)) {
+      for (const w of line.toLowerCase().split(/[^a-z]+/)) {
+        const v = SPELLED[w]
+        if (v !== undefined && !evNums.has(v) && !evTokens.has(w)) return true
+      }
+    }
+    return false
+  }
+  const lines = text.split('\n')
+  const kept = lines.filter((l) => !lineBad(l))
+  if (kept.length === lines.length) return text
+  logError('grounding', `dropped ${lines.length - kept.length}/${lines.length} ungrounded lines`)
+  const rest = kept.join('\n').trim()
+  if (rest.length < 15)
+    return 'Ustad Ji, is ki exact detail tool data se confirm nahi hui, is liye main naam ya number invent nahi karunga. Platform ka naam bata dein ya dobara bol dein, fresh check kar dunga.'
+  return rest + '\n(Kuch detail tool data se confirm nahi hui thi, wo hissa hata diya hai.)'
+}
+
+export async function enrichWithGrounding(messages:Array<{role:string;content:any}>, signal?: AbortSignal): Promise<{messages:Array<any>;evidence:string;scoped:boolean}> {
+  // Timeout/abort ke baad write execute sakht band (screening 4/5):
+  // worker time-out ho jaye to peeche se post/draft/file nahi banna chahiye.
+  const writeAlive = () => !signal?.aborted
   const lastUser = [...messages].reverse().find(m=>m.role==='user')
   const text = typeof lastUser?.content==='string'?lastUser.content:Array.isArray(lastUser?.content)?lastUser.content.filter((c:any)=>c?.type==='text').map((c:any)=>c.text).join(' '):''
-  if (!text) return messages
+  if (!text) return { messages, evidence: '', scoped: false }
   bumpStat('chat'); learnFromMessage(text)
+  // Turn fingerprint: wahi turn retry ho to write key wahi, naya turn
+  // (history badh gayi) to naya key — jaiz repeat execute hoga.
+  const turnFp = writeKey(messages.slice(-8).map((m: any) => [m.role, typeof m.content === 'string' ? m.content : JSON.stringify(m.content).slice(0, 500)]))
   let extra = ''
   const prevText = messages.slice(-6).map((m:any)=>typeof m.content==='string'?m.content:'').join(' ').toLowerCase()
   // "Are u sure?" jaisa verify follow-up: pichla topic hi asal sawal hai.
   // Fresh tool check isi turn mein hoga, wada karke rukna band.
-  const isVerifyFollowUp = /\b(are (u|you) sure|sure ho|pakka|confirm karo|confirm kar|dobara check|phir se check|fresh check|really|such mein|sach mein|theek kaha|ghalat to nahi)\b/i.test(text.trim()) && text.trim().length <= 60
+  const isVerifyFollowUp = /\b(are (u|you) sure|u sure|you sure|sure ho|pakka|confirm karo|confirm kar|dobara check|phir se check|fresh check|really|such mein|sach mein|theek kaha|ghalat to nahi|setup (a |the )?job properly|job properly|properly setup|sahi setup|theek setup)\b/i.test(text.trim()) && text.trim().length <= 80
   const routeText = isVerifyFollowUp ? (prevText + ' ' + text) : text
   if (isVerifyFollowUp) extra += '\nFRESH VERIFY TURN: owner pichle jawab ki tasdeeq maang raha hai. Code ne fresh tool check chalaya hai, result neeche hai. Isi turn mein exact number/fact confirm karo ya ghalti ho to saaf correction do. "Check karke batata hoon / dobara check karta hoon" jaisa wada bilkul mat bolo — jawab abhi, isi message mein.'
   if (text.trim().length <= 30) extra += '\nSHORT FOLLOW-UP: owner ka chhota jawab/sawal pichli conversation ke context mein samjho. "u", "hn", "acha", "phir", "connectors?" jaisay alfaaz par kabhi "samajh nahi aaya" mat bolo — pichla topic jari rakho, wahi jawab do jo manga gaya tha.'
@@ -424,30 +822,53 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
     extra += `\nLEARNED MEMORY (obey, mistakes se seekho aur dobara mat karo): ${picked.map(x=>`[${x.kind}] ${x.text}`).join(' | ')}` }
   if (composioConfigured() && /connector|connected|instagram|facebook|gmail|tiktok|github|app/i.test(text+' '+prevText)) {
     try { const acc=await composioAccounts(); const on=acc.filter((a:any)=>a.status==='ACTIVE').map((a:any)=>a.toolkit)
-      extra += `\nCONNECTED APPS (asal status, isi se jawab do): ${on.length} connected — ${on.join(', ')}. Catalog kul 2585 apps.` } catch(e:any){ logError('connectors', e.message) }
+      const catN = catalogCache.items.length
+      extra += `\nCONNECTED APPS (asal status, isi se jawab do): ${on.length} connected — ${on.join(', ') || 'koi nahi'}.${catN ? ` Catalog mein asal ${catN} apps hain (live count).` : ' Catalog ka kul count is turn mein verify nahi hua — koi count invent mat karo.'}` }
+    catch(e:any){ logError('connectors', e.message); extra += '\nCONNECTED APPS status fetch FAIL ho gaya — koi app connected claim mat karo, saaf bolo status check nahi ho saka.' }
   }
   extra += `\nPakistan time now: ${new Date().toLocaleString('en-GB',{timeZone:'Asia/Karachi'})}`
+  // Model invent band: "konsa model chal raha" par model khud naam gharta
+  // tha. Asal selected + last actual call code record se do, wahi sach hai.
+  if (/\bmodel\b|provider|brain|alibaba|modelscope|groq|dashscope|qwen|deepseek/i.test(text)) {
+    try {
+      const { getSelection, getActual, PROVIDERS, isConnected } = await import('./model-selection')
+      const sel = await getSelection(); const act = await getActual()
+      const ali = PROVIDERS.find((x: any) => x.id === 'alibaba')
+      extra += `\nMODEL FACT (code record, sirf yahi bolo — model/provider ka koi aur naam invent bilkul nahi): selected provider=${sel.provider} model=${sel.model}${sel.label ? ` label=${sel.label}` : ''}. ${act ? `Last asal call: provider=${act.provider} model=${act.model} at=${act.at}${act.fallback ? ' (fallback par chala tha)' : ''}.` : 'Abhi tak koi asal call record nahi hui is selection par — pakka dawa mat karo ke yahi chal raha hai, selected yahi batao.'} Alibaba: ${ali && isConnected(ali) ? 'key attached hai lekin chat model quota nahi aaya, chat ke liye select nahi ho sakta, Alibaba par chat nahi chal rahi' : 'connected nahi hai'}. Flagship model band hai, sirf halka model chalta hai.`
+    } catch { extra += '\nMODEL FACT: model record load nahi hua — konsa model chal raha hai invent bilkul mat karo, saaf bolo record confirm nahi hua.' }
+  }
   // schedule intent: create / list / delete (code se, model guess nahi)
   const isSchedDelete = /(schedule|reminder|job)/i.test(text) && /(delete|hatao|hata do|remove|khatam karo)/i.test(text)
   const isSchedList = /(schedule|reminder|jobs?)/i.test(text) && /(dikhao|list|kitne|kitny|kya hain|batao|show)/i.test(text) && !/bana|kar do|lagao/i.test(text)
   if (isSchedDelete) {
     const kw = (text.match(/[A-Z]{3,}\d+/)||[])[0] || text.replace(/schedule|reminder|job|delete|hatao|hata do|remove|khatam karo|kar do|karo/gi,'').trim()
-    const gone = kw ? deleteSchedule(kw) : null
-    extra += gone ? `\nSCHEDULE DELETED by code: ${JSON.stringify(gone)}. Confirm short with id.`
+    const res = kw ? await deleteScheduleConfirmed(kw) : null
+    extra += res?.deleted && res.persisted ? `\nSCHEDULE DELETED by code (DB save confirmed, mode=${res.mode}): ${JSON.stringify(res.deleted)}. Confirm short with id.`
+      : res?.deleted ? `\nSCHEDULE DELETE NOT CONFIRMED: job local se hata diya id=${res.deleted.id} lekin DB save confirm nahi hua (${res.error||res.mode}) — restart par wapas aa sakta hai, pakka delete claim mat karo, exact yehi batao.`
       : `\nSCHEDULE DELETE: koi matching schedule nahi mila. Mojooda schedules: ${JSON.stringify(load().schedules)}. Honestly batao, fake delete kabhi nahi.`
   } else if (isSchedList) {
-    extra += `\nSCHEDULES LIST (asal, isi se jawab do): ${JSON.stringify(load().schedules)}`
+    const hydrated = await ensureHydrated()
+    extra += `\nSCHEDULES LIST (${hydrated?'asal DB/store se':'DB load fail, ye local cache hai — pakka claim mat karo'}, isi se jawab do): ${JSON.stringify(load().schedules)}`
   } else {
-    const schedReq = /(roz|daily|har roz|schedule|yaad dilana|reminder|job)/i.test(text) && /(baje|subah|shaam|raat|\d|kar do|bana|lagao|set karo|ping|notify|every|har)/i.test(text)
-      || /(?:har|every)\s+\d+\s*(?:minutes?|mints?|mins?|ghante|hours?)/i.test(text)
+    const schedReq = /(roz|daily|har roz|schedule|yaad dila|reminder|job)/i.test(text) && /(baje|subah|shaam|raat|\d|kar do|bana|lagao|set karo|ping|notify|every|har|baad)/i.test(text)
+      || /(?:har|every)\s+\d+\s*(?:minutes?|mints?|mins?|ghante|hours?|seconds?)/i.test(text)
+      || /\b(har|every)\s+(minute|ghanta|hour)\b/i.test(text)
+      || /\d+\s*(seconds?|minutes?|ghante|hours?)\s*(baad|bad|later)/i.test(text) && /yaad|reminder|ping|notify|bata|message/i.test(text)
     // Verify follow-up job par: DB asal check, na ho to pichli request se abhi bana do (fake confirm kabhi nahi)
     const prevUser = [...messages].reverse().filter((m:any)=>m.role==='user').slice(1).map((m:any)=>typeof m.content==='string'?m.content:'').find((x:string)=>/(?:har|every)\s+\d+|schedule|job|ping/i.test(x)) || ''
     if (schedReq || (isVerifyFollowUp && /(job|schedule|ping)/i.test(prevText))) {
+      const hydrated = await ensureHydrated()
       const src = schedReq ? text : prevUser
       const parsed = src ? parseSchedule(src) : null
-      const existing = load().schedules.find((x:any)=>x.active && parsed?.interval_min && x.interval_min===parsed.interval_min && src && x.text.toLowerCase().includes((src.match(/[a-z0-9-]+\.[a-z]{2,}/i)||[''])[0].toLowerCase()))
-      if (existing) extra += `\nSCHEDULE VERIFIED IN DB by code: id=${existing.id} interval=${existing.interval_min}min next_run=${existing.next_run} runs=${existing.runs||0} last_result=${existing.last_result||'abhi nahi'}. Exact yahi confirm karo.`
-      else if (src && parsed?.next_run) { const sch = addSchedule(src); extra += `\nSCHEDULE CREATED by code (DB mein asal save): id=${sch.id} interval=${sch.interval_min||0}min next_run=${sch.next_run}. Confirm short: schedule set, har ${sch.interval_min} minute, job complete message yahin aayega. Id lazmi batao.` }
+      const existing = src && parsed ? findExistingSchedule(src, parsed) : null
+      if (existing && hydrated) extra += `\nSCHEDULE VERIFIED ${persistenceMode()==='local-file-ephemeral'?'IN LOCAL STORE (DB configured nahi, restart par ja sakta hai)':'IN DB'} by code: id=${existing.id} interval=${existing.interval_min||0}min next_run=${existing.next_run} runs=${existing.runs||0} last_result=${existing.last_result||'abhi nahi'}. Exact yahi confirm karo.`
+      else if (existing) extra += `\nSCHEDULE NOT CONFIRMED: job local cache mein mila id=${existing.id} lekin DB load fail hua, DB verify nahi ho saka — pakka confirm mat karo, exact yehi batao.`
+      else if (src && parsed?.next_run) {
+        const { schedule:sch, persisted, mode, error } = await addScheduleConfirmed(src)
+        extra += persisted
+          ? `\nSCHEDULE CREATED by code (save confirmed, mode=${mode}): id=${sch.id} interval=${sch.interval_min||0}min next_run=${sch.next_run}. Confirm short: schedule set${sch.interval_min?`, har ${sch.interval_min} minute`:''}, job complete message yahin aayega. Id lazmi batao.${mode==='local-file-ephemeral'?' DB configured nahi hai, restart par job ja sakta hai — ye bhi batao.':''}`
+          : `\nSCHEDULE NOT CONFIRMED: job local bana id=${sch.id} next_run=${sch.next_run} lekin DB save confirm nahi hua (${error||mode}) — restart par ja sakta hai. Pakka 'set kar diya' mat bolo, exact yehi batao.`
+      }
       else extra += `\nSCHEDULE NOT CREATED: waqt parse nahi hua. Honestly batao ke job abhi nahi bana, exact waqt mango. Fake 'set kar diya' kabhi mat bolo.`
     }
   }
@@ -467,8 +888,12 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
       const content = quoted[quoted.length-1] || text.split(/content\s*:\s*/i)[1] || text
       const root = (process.env.HERMES_WORKSPACE_DIR || join(homedir(),'.hermes')).trim()
       const dir = join(root,'nexora-documents'); mkdirSync(dir,{recursive:true})
-      writeFileSync(join(dir,fname), content.endsWith('\n')?content:content+'\n','utf8')
-      extra += `\nFILE CREATED by code (asal): path=nexora-documents/${fname} size=${content.length} chars. Owner ko yahi path batao, koi aur path invent mat karo. Files screen mein dikhegi.`
+      if (!writeAlive()) throw new Error('timeout — write execute nahi kiya')
+      const fw = await executeWriteOnce(writeKey(['file', fname, content, turnFp]), `file:${fname}`, async () => {
+        writeFileSync(join(dir,fname), content.endsWith('\n')?content:content+'\n','utf8'); return fname })
+      extra += fw.duplicate
+        ? `\nFILE CREATED by code (asal, pehle hi ban chuki thi — dobara nahi banayi): path=nexora-documents/${fname}. Owner ko yahi path batao.`
+        : `\nFILE CREATED by code (asal): path=nexora-documents/${fname} size=${content.length} chars. Owner ko yahi path batao, koi aur path invent mat karo. Files screen mein dikhegi.`
     } catch(e:any){ extra += `\nFILE CREATE FAILED honestly: ${e.message}. Fake success mat bolo.` }
     actionDone = true
   }
@@ -501,9 +926,12 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
           if (hit) did = hit.id || hit.draft_id || (JSON.stringify(hit).match(/r-[A-Za-z0-9_-]{6,}/)||[])[0] || '' }
       } catch {}
       if (!did) extra += '\nGMAIL DRAFT DELETE: draft id nahi mila message mein, kuch delete nahi kiya. Owner se draft id mango.'
-      else try { const res:any = await composioExecute('GMAIL_DELETE_DRAFT',{draft_id:did},'gmail')
-        if (res?.successful === false || res?.error) throw new Error(String(res.error||res.message||JSON.stringify(res)).slice(0,300))
-        extra += `\nGMAIL DRAFT DELETED by code (permission Allow): draft_id=${did} result=${JSON.stringify(res).slice(0,600)}. Confirm karo id ke saath. Email send nahi hua.`
+      else if (!writeAlive()) extra += '\nGMAIL DRAFT DELETE SKIPPED: timeout ho gaya tha, delete execute nahi kiya. Honestly batao.'
+      else try { const dw = await executeWriteOnce(writeKey(['GMAIL_DELETE_DRAFT', did, turnFp]), 'gmail-draft-delete', () => composioExecute('GMAIL_DELETE_DRAFT',{draft_id:did},'gmail'))
+        if (dw.duplicate) extra += `\nGMAIL DRAFT DELETED by code (pehle hi delete ho chuka tha is turn par — dobara execute nahi kiya): draft_id=${did}. Confirm karo id ke saath.`
+        else { const res:any = dw.result
+          if (res?.successful === false || res?.error) throw new Error(String(res.error||res.message||JSON.stringify(res)).slice(0,300))
+          extra += `\nGMAIL DRAFT DELETED by code (permission Allow): draft_id=${did} result=${JSON.stringify(res).slice(0,600)}. Confirm karo id ke saath. Email send nahi hua.` }
       } catch(e:any){ extra += `\nGMAIL DRAFT DELETE FAILED: ${e.message}. Honestly batao.` }
       actionDone = true
     } else if (isCreate) {
@@ -511,13 +939,16 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
       const body = text.match(/body\s*[:=]\s*["“]([^"”]+)["”]/i)?.[1] || text.match(/body\s*[:=]\s*([^\n]+)/i)?.[1]?.trim() || text
       let recipient = text.match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0] || ''
       if (!recipient) try { const prof:any = await composioExecute('GMAIL_GET_PROFILE',{},'gmail'); recipient = (JSON.stringify(prof).match(/[\w.+-]+@[\w-]+\.[\w.]+/)||[''])[0] } catch {}
-      try { const res:any = await composioExecute('GMAIL_CREATE_EMAIL_DRAFT',{subject:subj,body,...(recipient?{recipient_email:recipient}:{})},'gmail')
+      if (!writeAlive()) { extra += '\nGMAIL DRAFT CREATE SKIPPED: timeout ho gaya tha, draft execute nahi kiya. Honestly batao.'; actionDone = true }
+      else try { const cw = await executeWriteOnce(writeKey(['GMAIL_CREATE_EMAIL_DRAFT', subj, body, recipient, turnFp]), 'gmail-draft-create', () => composioExecute('GMAIL_CREATE_EMAIL_DRAFT',{subject:subj,body,...(recipient?{recipient_email:recipient}:{})},'gmail'))
+        if (cw.duplicate) { extra += `\nGMAIL DRAFT CREATED by code (pehle hi ban chuka tha is turn par — doosra draft nahi banaya): subject="${subj}" cached=${cw.cachedNote || 'id confirm nahi'}. Owner ko batao draft pehle se mojood hai, naya id invent mat karo.`; actionDone = true }
+        else { const res:any = cw.result
         if (res?.successful === false || res?.error) throw new Error(String(res.error||res.message||JSON.stringify(res)).slice(0,300))
         const findIds=(o:any,acc:string[]=[]):string[]=>{ if(!o||typeof o!=='object')return acc
           for(const [k,v] of Object.entries(o)){ if((k==='draft_id'||k==='id')&&typeof v==='string'&&v)acc.push(v); else findIds(v,acc) } return acc }
         const allIds=[...new Set([...findIds(res),...(JSON.stringify(res).match(/r-[A-Za-z0-9_-]{6,}/g)||[])])]
         const did = allIds.find(x=>x.startsWith('r-')) || allIds[0] || ''
-        extra += `\nGMAIL DRAFT CREATED by code (permission Allow, SEND nahi hua): draft_id=${did} all_ids=${allIds.join(',')} subject="${subj}". Owner ko draft_id EXACT copy karke batao, ye asal id hai.`
+        extra += `\nGMAIL DRAFT CREATED by code (permission Allow, SEND nahi hua): draft_id=${did} all_ids=${allIds.join(',')} subject="${subj}". Owner ko draft_id EXACT copy karke batao, ye asal id hai.` }
       } catch(e:any){ extra += `\nGMAIL DRAFT CREATE FAILED: ${e.message}. Honestly batao, fake id mat do.` }
       actionDone = true
     }
@@ -530,7 +961,12 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
     // request ko hi execute kare (deny phir bhi block). Asal request history se.
     let approvedFollowUp = false; let effRaw = text
     if (!writeIntent && /^(allow( karo| kar do)?|haan( kar do| karo)?|kar do|yes|ok kar do|theek hai kar do)[.!]?$/i.test(text.trim())) {
-      const prevUser = [...messages].slice(0,-1).reverse().find((m:any)=>m.role==='user' && typeof m.content==='string' && /\b(post|publish|send|bhej|upload|reply|draft|banao|lagao)\b/i.test(m.content))
+      // Stale-haan band: approval sirf tab jab FORAN pichla assistant
+      // message approval/Allow maang raha tha. Purani write request par
+      // aam "haan" ab execute nahi karegi.
+      const prevAssistant = [...messages].slice(0,-1).reverse().find((m:any)=>m.role==='assistant' && typeof m.content==='string')
+      const approvalPending = Boolean(prevAssistant && /allow karun|allow karo|permission|approval|kar dun\?/i.test(String(prevAssistant.content)))
+      const prevUser = approvalPending ? [...messages].slice(0,-1).reverse().find((m:any)=>m.role==='user' && typeof m.content==='string' && /\b(post|publish|send|bhej|upload|reply|draft|banao|lagao)\b/i.test(m.content)) : null
       if (prevUser) { approvedFollowUp = true; writeIntent = true
         extra += `\nOWNER APPROVED pichli write request: "${String(prevUser.content).slice(0,300)}". Permission Ask thi, owner ne allow kar diya — ab execute hoga (Deny ho to phir bhi block).`
         // effective text platform detection ke liye prev request use karo
@@ -543,30 +979,34 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
     if (writeIntent && !approvedFollowUp && /kitne|kitni|kitny|dikhao|batao|check|latest|recent|status|connected|kya hai/i.test(text)
         && !/lagao|laga do|bhej do|bhejo|publish karo|post karo|upload karo|reply karo|comment karo|dm karo|message karo|email karo|create karo|bana do/i.test(text))
       writeIntent = false
-    let routed = false
+    const routedPlatforms = new Set<string>()
+    const followListIntent = /following|followers/i.test(routeText) && /list|naam|username|kon kon|kaun kaun|dikhao/i.test(routeText)
     if (!writeIntent) {
       // Multi-tool read routing: ek sawal = jitne tools chahiyein, chain
       // IDs ke saath (FB page_id, GitHub repos list, Gmail unread query).
       const jobs: Array<[string,any,string?]> = []
-      if (/instagram|insta|\big\b/i.test(routeText)) {
+      if (/instagram|insta|\big\b/i.test(routeText)) { routedPlatforms.add('instagram')
         jobs.push(['INSTAGRAM_GET_USER_INFO',{}])
         if (/post|media|reel|photo|caption|recent|latest/i.test(routeText)) jobs.push(['INSTAGRAM_GET_USER_MEDIA',{limit:5}])
         if (/dm|conversation|message/i.test(routeText)) jobs.push(['INSTAGRAM_LIST_ALL_CONVERSATIONS',{}])
-      } else if (/facebook|\bfb\b|\bpage\b/i.test(routeText)) {
+      }
+      if (/facebook|\bfb\b|\bpage\b/i.test(routeText)) { routedPlatforms.add('facebook')
         jobs.push(['FACEBOOK_GET_USER_PAGES',{}])
-      } else if (/gmail|email|mail/i.test(routeText)) {
+      }
+      if (/gmail|email|mail/i.test(routeText)) { routedPlatforms.add('gmail')
         const unread=/unread|nahi parhi|na parhi/i.test(routeText)
         jobs.push(['GMAIL_FETCH_EMAILS', unread?{max_results:25,query:'is:unread in:inbox'}:{max_results:10,query:'in:inbox'}])
         if (/kul|total|kitni emails|kitne emails|profile/i.test(routeText)) jobs.push(['GMAIL_GET_PROFILE',{}])
-      } else if (/tiktok/i.test(routeText)) {
+      }
+      if (/tiktok/i.test(routeText)) { routedPlatforms.add('tiktok')
         jobs.push(['TIKTOK_GET_USER_STATS',{}])
         if (/username|bio|profile|naam/i.test(routeText)) jobs.push(['TIKTOK_GET_USER_BASIC_INFO',{}])
-      } else if (/github|repo/i.test(routeText)) {
+      }
+      if (/github|repo/i.test(routeText)) { routedPlatforms.add('github')
         jobs.push(['GITHUB_GET_THE_AUTHENTICATED_USER',{}])
         if (/repo|naam|list/i.test(routeText)) jobs.push(['GITHUB_LIST_REPOSITORIES_FOR_THE_AUTHENTICATED_USER',{per_page:100,sort:'updated',direction:'desc'}])
       }
       if (jobs.length) {
-        routed = true
         const results = await Promise.allSettled(jobs.map(([tool,args])=>composioExecute(tool,args)))
         let fbPageId = ''
         results.forEach((r,i)=>{
@@ -585,15 +1025,16 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
           const chain: Array<[string,any]> = [['FACEBOOK_GET_PAGE_DETAILS',{page_id:fbPageId}]]
           if (/post/i.test(routeText)) chain.push(['FACEBOOK_GET_PAGE_POSTS',{page_id:fbPageId,limit:5}])
           const cr = await Promise.allSettled(chain.map(([tool,args])=>composioExecute(tool,args,'facebook')))
-          cr.forEach((r,i)=>{ if (r.status==='fulfilled') extra += `\nCOMPOSIO ${chain[i][0]} (real data): ${summarizeTool(chain[i][0],r.value)}` })
+          cr.forEach((r,i)=>{ if (r.status==='fulfilled') extra += `\nCOMPOSIO ${chain[i][0]} (real data): ${summarizeTool(chain[i][0],r.value)}`; else extra += `\nCOMPOSIO ${chain[i][0]} failed honestly: ${(r.reason as any)?.message||r.reason}. Ye detail invent mat karo.` })
         }
       }
     }
     // Generic loop: koi bhi connected app, tool keyword-score se chuno.
     const PLATFORMS: Array<[RegExp,string]> = [[/instagram|insta|\big\b/i,'instagram'],[/facebook|\bfb\b/i,'facebook'],[/gmail|email|mail/i,'gmail'],[/tiktok/i,'tiktok'],[/github|repo/i,'github'],[/youtube/i,'youtube'],[/pinterest/i,'pinterest'],[/linkedin/i,'linkedin'],[/reddit/i,'reddit'],[/slack/i,'slack'],[/notion/i,'notion'],[/shopify/i,'shopify'],[/wordpress/i,'wordpress'],[/telegram/i,'telegram'],[/discord/i,'discord'],[/drive/i,'googledrive'],[/calendar/i,'googlecalendar'],[/sheets?/i,'googlesheets']]
-    const plat = PLATFORMS.find(([re])=>re.test(isVerifyFollowUp ? routeText : effText))
-    if (plat && (writeIntent || !routed)) {
-      const slug = plat[1]
+    const plats = PLATFORMS.filter(([re])=>re.test(isVerifyFollowUp ? routeText : effText)).slice(0,5)
+    if (plats.length > 1) extra += `\nMULTI-PLATFORM SEQUENCE (${plats.map(([,x])=>x).join(', ')}): har platform ka result ya exact error alag line mein do, sequence mein koi platform chhodo mat, jis ka data nahi aya us ka exact error/limit bolo — doosri platform ka data us ki jagah invent mat karo.`
+    for (const [, slug] of plats) {
+      if (!(writeIntent || !routedPlatforms.has(slug) || followListIntent)) continue
       try {
         const acc = await composioAccounts()
         const isOn = acc.some((a:any)=>a.toolkit===slug && a.status==='ACTIVE')
@@ -604,6 +1045,7 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
           const WRITE_RE = /CREATE|SEND|POST|PUBLISH|REPLY|UPLOAD|UPDATE|DELETE|ADD|SET/
           const scored = tools.map((t:any)=>{ const hay=(t.slug+' '+t.description).toLowerCase(); let sc=words.filter(w=>hay.includes(w)).length; if(writeIntent && WRITE_RE.test(t.slug)) sc+=3; if(!writeIntent && WRITE_RE.test(t.slug)) sc-=3
             if(/draft/i.test(effText) && /CREATE.*DRAFT|DRAFT.*CREATE/.test(t.slug)) sc+=6
+            if(followListIntent && /FOLLOW/.test(t.slug)) sc+=6
             if(/DELETE/.test(t.slug) && !/delete|hatao|remove/i.test(effText.replace(/["“][^"”]*["”]/g,' '))) sc-=6
             return {t,sc} }).sort((a:any,b:any)=>b.sc-a.sc)
           const pick = scored[0]?.t
@@ -613,6 +1055,10 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
             else if (perm === 'ask' && !approvedFollowUp) extra += `\nWRITE APPROVAL REQUIRED: ${slug} par write permission Ask hai. Execute nahi kiya. Exact content dikha kar poochho: "Allow karun to abhi kar dun?"`
             else extra += `\nWRITE: ${slug} ka koi matching tool nahi mila. Honestly batao, fake success kabhi nahi.`
           }
+          if (!writeIntent && !(pick && scored[0].sc > 0))
+            extra += `\nNO MATCHING TOOL ${slug}: is sawal ke liye koi matching read tool nahi mila, data fetch nahi hua. Naam/number/count invent bilkul mat karo, saaf limit bolo.`
+          else if (!writeIntent && followListIntent && pick && !/follow/i.test(pick.slug+' '+pick.description))
+            extra += `\nFOLLOW LIST TOOL NAHI MILA ${slug}: following/followers ki naam list dene wala tool is access mein nahi mila, list fetch nahi hui. Ek bhi username/naam invent mat karo; sirf asal count (agar data mein hai) aur ye limit bolo.`
           if (pick && scored[0].sc > 0) {
             if (writeIntent) {
               const perm = load().permissions[slug]?.write || 'ask'
@@ -636,18 +1082,44 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
                   // profile email khud bharo (selftest jaisa), owner se mat poochho.
                   const rk=(pick.params||[]).find((k:string)=>/recipient/.test(k))
                   if(slug==='gmail' && rk && !args[rk]){ try{ const prof:any=await composioExecute('GMAIL_GET_PROFILE',{},'gmail'); const em=(JSON.stringify(prof).match(/[\w.+-]+@[\w-]+\.[\w.]+/)||[''])[0]; if(em) args[rk]=em }catch{} }
-                  const res:any = await composioExecute(pick.slug, args, slug); extra += `\nWRITE EXECUTED ${pick.slug} (permission ${approvedFollowUp?'Ask, owner ne Allow kar diya':'Allow'}): ${summarizeTool(pick.slug,res)}. Result confirm karo id ke saath agar hai. Permission flip ki baat bilkul mat karo — kaam ho gaya hai.` }
+                  if (!writeAlive()) throw new Error('timeout — write execute nahi kiya')
+                  const gw = await executeWriteOnce(writeKey([pick.slug, args, turnFp]), pick.slug, () => composioExecute(pick.slug, args, slug))
+                  if (gw.duplicate) extra += gw.unknown
+                    ? `\nWRITE UNKNOWN ${pick.slug}: ye write is turn par pehle shuru ho chuki thi, result confirm nahi — dobara execute bilkul nahi kiya. Owner ko saaf batao ke pehle check kar lein, success ka dawa mat karo.`
+                    : `\nWRITE EXECUTED ${pick.slug} (pehle hi execute ho chuka tha is turn par — dobara nahi chalaya): ${gw.cachedNote || ''}. Result confirm karo, doosri dafa hone ka dawa mat karo.`
+                  else { const res:any = gw.result; extra += `\nWRITE EXECUTED ${pick.slug} (permission ${approvedFollowUp?'Ask, owner ne Allow kar diya':'Allow'}): ${summarizeTool(pick.slug,res)}. Result confirm karo id ke saath agar hai. Permission flip ki baat bilkul mat karo — kaam ho gaya hai.` } }
                 catch(e:any){ extra += `\nWRITE FAILED ${pick.slug}: ${e.message}. Honestly exact wajah batao, fake success kabhi nahi.` }
               }
+            } else if (/CREATE|SEND|POST|PUBLISH|REPLY|UPLOAD|UPDATE|DELETE|ADD|SET/.test(pick.slug)) {
+              // Read sawal par write tool gate: score jo bhi ho, execute nahi.
+              extra += `\nNO MATCHING TOOL ${slug}: read sawal ke liye sirf write tool mila (${pick.slug}), execute bilkul nahi kiya. Data invent mat karo, saaf limit bolo.`
+            } else if (followListIntent && !/follow/i.test(pick.slug+' '+pick.description)) {
+              // Follow-list sawal par ghair-follow tool dobara chala kar
+              // list ka jhoota impression nahi dena; note upar lag gaya.
             } else {
               try { const res:any = await composioExecute(pick.slug, {}, slug); extra += `\nCOMPOSIO TOOL RESULT ${pick.slug} (real data, answer from this only): ${summarizeTool(pick.slug,res)}` }
               catch(e:any){ extra += `\nCOMPOSIO ${pick.slug} failed honestly: ${e.message}.` }
             }
           }
         }
-      } catch(e:any){ logError('tool-loop', e.message) }
+      } catch(e:any){ logError('tool-loop', e.message); extra += `\nCOMPOSIO ${slug} tool-loop failed honestly: ${e.message}. Is platform ka data invent mat karo.` }
     }
-  } else if (wantsData && !composioConfigured() && /instagram|facebook|gmail|tiktok|github/i.test(text)) {
+    // Tools kitne/list: catalog meta count inflated tha (live: Instagram
+    // 33 vs listed 16, GitHub 1310 unverified). Asal listed count code
+    // /tools list gin kar dega, har mentioned platform ka, exact error ke saath.
+    if (/tool/i.test(effText) && /kitne|kitni|count|list|naam|dikhao|kaun|kon/i.test(effText)) {
+      let slugs = plats.map(([, x]) => x)
+      if (!slugs.length) { try { slugs = (await composioAccounts()).filter((a:any)=>a.status==='ACTIVE').map((a:any)=>a.toolkit).slice(0,5) } catch {} }
+      const settled = await Promise.allSettled(slugs.map((slug) => composioTools(slug)))
+      settled.forEach((r, i) => {
+        const slug = slugs[i]
+        if (r.status === 'fulfilled' && r.value.ok)
+          extra += `\nTOOLS COUNT ${slug}: asal listed ${r.value.count} tools hain (Composio tools list se gina gaya, yahi exact count bolo, is se zyada invent mat karo): ${r.value.tools.map((t:any)=>t.slug).slice(0,60).join(', ')}`
+        else extra += `\nTOOLS COUNT ${slug} failed honestly: ${r.status === 'rejected' ? ((r.reason as any)?.message || r.reason) : (r.value.error || 'tools list nahi mili')}. Is platform ka count invent mat karo, exact ye error bolo.`
+      })
+      if (!slugs.length) extra += '\nTOOLS COUNT: koi platform pehchana nahi gaya aur connected app bhi nahi mili. Count invent mat karo, platform ka naam mango.'
+    }
+  } else if (wantsData && !composioConfigured()) {
     extra += '\nComposio key env mein nahi lagi abhi (setup_required). Honestly batao, fake data kabhi nahi.'
   }
   // internet (sub-agent task mein worker khud search karega, supervisor nahi)
@@ -662,25 +1134,44 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
     if (results.length) extra += `\nWEB SEARCH RESULTS (asal, report inhi se banao, har point par link cite karo): ${results.map((r:any)=>`${r.title}${r.snippet?': '+r.snippet:''} — ${r.url}`).join(' | ')}`
     else extra += '\nWEB SEARCH: is dafa koi result nahi mila. Honestly bolo search result nahi aya, links/facts invent bilkul mat karo, dobara try ki peshkash karo.'
   }
+  // Routing miss par invent band: data sawal tha magar koi tool result/
+  // failure/block note nahi aya (platform pehchana nahi gaya, tool nahi
+  // mila, ya route hi nahi hua) to model khaali haath invent karta tha.
+  const connectedOnlyQ = /connector|connected|connect hai/i.test(text) && !/follower|following|post|email|mail|repo|dm|message|profile|stats/i.test(text)
+  if (wantsData && !actionDone && !connectedOnlyQ
+      && !/COMPOSIO|WRITE EXECUTED|WRITE FAILED|WRITE BLOCKED|APPROVAL REQUIRED|NO MATCHING TOOL|FOLLOW LIST TOOL|TOOLS COUNT|connected nahi hai|setup_required|WEB SEARCH RESULTS|SCHEDULE (CREATED|VERIFIED|DELETED|NOT)|GMAIL DRAFT|FILE CREATED/.test(extra))
+    extra += '\nNO TOOL DATA (routing miss): agar ye sawal connected app/account ke data ka hai to is turn mein us ka asal tool data NAHI aya. Koi username, naam, count, number, id, status ya list invent bilkul mat karo aur success ka dawa bhi nahi. Saaf ek line bolo ke data nahi mila — platform ka naam chahiye ho ya connect karna pare to wahi mango.'
   if (/bara task|carousel|slides|post tayyar|research karke|plan banao/i.test(text))
     extra += '\nBIG TASK: blank sub-agents banao (research, work, review), har ek ka role/goal/instructions likho internally, review karke final clean output do. Post lagana ho to exact content approval zaroor.'
   // Fake list band: following/followers ke naam tool data mein na hon to
   // model usernames invent karta tha, pehle sorry phir fake list.
-  if (/following|followers/i.test(text) && /list|naam|username|kon kon|kaun kaun|dikhao/i.test(text) && !/username\s*[:=]/i.test(extra))
-    extra += '\nSTRICT FACT: following/followers ki naam/username list tool data mein NAHI aayi. Ek bhi username/naam invent bilkul mat karo, example list bhi nahi. Sorry ke baad list dena sakht band hai. Sirf asal count batao jo data mein hai aur ek line mein bolo ke naam list is access se nahi milti.'
+  if (/following|followers/i.test(text) && /list|naam|username|kon kon|kaun kaun|dikhao/i.test(text))
+    extra += '\nSTRICT FACT: following/followers ke naam SIRF wohi bolo jo tool data mein asal list ke tor par aaye hon. Apna username ya count list nahi hai. List data mein na ho to ek bhi username/naam invent bilkul mat karo, example list bhi nahi, sorry ke baad list sakht band hai — sirf asal count (agar hai) aur ek line limit.'
   if (/sorry|can't provide|cannot provide/i.test(text))
     extra += '\nSTRICT: jawab mein sorry/cannot provide ke baad koi list ya data mat do. Ya asal data do, ya ek line limit.'
   const sys = {role:'system', content: SUPERVISOR_SYSTEM + extra}
   const rest = messages.filter(m=>m.role!=='system')
-  return [sys, ...rest]
+  // Grounding scope: connector/account/data turn ya tool/web evidence aya
+  // ho tabhi jawab evidence se bandha jayega; aam guftagu/math free hai.
+  // Evidence = tool notes + owner ke apne alfaaz (purane assistant jawab
+  // nahi, warna purana invent khud ko sach sabit kar dega).
+  const userText = messages.filter((m:any)=>m.role==='user').map((m:any)=>typeof m.content==='string'?m.content:'').join('\n')
+  const scoped = /instagram|insta|facebook|gmail|tiktok|github|youtube|pinterest|linkedin|reddit|slack|notion|shopify|wordpress|telegram|discord|connector|follower|following|\bdm\b|email|mail|repo|account|profile|draft|\bmodel\b|provider|alibaba|modelscope|groq/i.test(text + ' ' + prevText)
+    || /COMPOSIO|WRITE EXECUTED|WRITE FAILED|WRITE BLOCKED|APPROVAL REQUIRED|NO TOOL DATA|WEB SEARCH RESULTS|CONNECTED APPS/.test(extra)
+  return { messages: [sys, ...rest], evidence: extra + '\n' + userText, scoped }
+}
+export async function enrichMessages(messages:Array<{role:string;content:any}>) {
+  return (await enrichWithGrounding(messages)).messages
 }
 export async function nexoraStatus(){
   let accounts:any[]=[]; try{ accounts=await composioAccounts() }catch{}
   const s=load()
+  let sel:any=null, act:any=null
+  try { const ms = await import('./model-selection'); sel = await ms.getSelection(); act = await ms.getActual() } catch {}
   return {ok:true, brain:'nexora-supervisor', composio_configured:composioConfigured(),
     connected: accounts.filter((a:any)=>a.status==='ACTIVE').map((a:any)=>a.toolkit),
     accounts, memory_count:s.memory.length, permissions:s.permissions, schedules:s.schedules,
-    internet:'free web search on', sub_agents:'blank, supervisor-created, background dispatch har task/info par', bg_tasks:listBgTasks().slice(0,10), persistence:persistenceMode(), providers:{primary:'modelscope', fallback:'groq', modelscope:{configured:!!process.env.MODELSCOPE_API_KEY, base_url:'https://api-inference.modelscope.ai/v1', model:process.env.MODELSCOPE_MODEL||'deepseek-ai/DeepSeek-V4.1-Flash-1017', magicube_per_call:0.5, benchmark_tok_s:130.7}}}
+    internet:'free web search on', sub_agents:'blank, supervisor-created, background dispatch har task/info par', bg_tasks:listBgTasks().slice(0,10), persistence:persistenceMode(), providers:{selected:sel, actual:act, fallback:'groq', modelscope:{configured:!!process.env.MODELSCOPE_API_KEY, base_url:'https://api-inference.modelscope.ai/v1', model:'deepseek-ai/DeepSeek-V4.1-Flash-1017', magicube_per_call:0.5, benchmark_tok_s:130.7}}}
 }
 
 // ---- Background sub-agent dispatch (supervisor free, worker background) ----
@@ -689,9 +1180,43 @@ export function needsBackgroundAgent(text:string, hasAttachment=false){
   if (hasAttachment) return true
   if (!t) return false
   // Greeting / small-talk / short ack = supervisor seedha jawab, agent nahi.
-  if (/^(hi|hello|hey|salaam|assalamualaikum|aoa|acha|hn|haan|yes|no|nahi|ok|okay|theek hai|shukriya|thanks|thank you|good|wah|zabardast|bye|allah hafiz)( theek hai| hn| haan| ok| acha)?[.! ]*$/i.test(t)) return false
-  if (t.length<=12 && !/\?|kitne|kitny|check|batao|karo|repo|post|email/i.test(t)) return false
+  // Honorific lazmi qabool: "Assalamualaikum Ustad Ji" par bg agent lag
+  // jata tha (screening 4/5) — greeting ke baad Ustad Ji/sir/bhai waghera
+  // aur halki khairiyat (kaise hain) bhi direct hai, kaam nahi.
+  const honorific = '(\\s+(ustad\\s*ji|ustad|sir|bhai|janab|pandyy|pandy|nexora))?'
+  if (new RegExp(`^(hi|hello|hey|salaam|assalamualaikum|assalam o alaikum|aoa|acha|hn|haan|yes|no|nahi|ok|okay|theek hai|shukriya|thanks|thank you|good( morning| evening| night)?|subah bakhair|wah|zabardast|bye|allah hafiz)${honorific}([,.]?\\s+(theek hai|hn|haan|ok|acha|kaise hain|kaisay hain|kaise ho|kya haal hai|kya hal hai))?[.!? ]*$`,'i').test(t)) return false
+  // Short action bhi asal kaam hai: "draft banao" / "story lagao" pehle
+  // length<=12 par direct chala jata tha, supervisor block hota tha.
+  // Action verb ho to hamesha bg, chahe message kitna hi chhota ho.
+  if (/\b(banao|bana do|lagao|laga do|bhejo|bhej do|post karo|publish|upload|draft|story|reel|likho|likh do|check karo|search karo|dhoondo|delete|hatao|schedule|reminder|send|create|fix karo|batao|dikhao|kitne|kitny|kitni)\b/i.test(t)) return true
+  if (t.length<=12 && !/\?|repo|post|email|mail|account|profile/i.test(t)) return false
   return true // har task/info = instantly sub-agent
+}
+// Agent naam leak band — sab paths (worker result, ack, direct stream,
+// status API): "Agent-1", space wala "Agent 1", "sub-agent ne kiya"
+// attribution kabhi user ko nahi. Capability ki baat mein lafz sub-agent
+// reh sakta hai, sirf naam/attribution girta hai.
+export function stripAgentLeak(t:string){
+  return String(t||'')
+    .replace(/^.*\bagent[-\s]?\d+\b[^\n]*(done|complete|result|report)[^\n]*\n+/gim,'')
+    .replace(/^\s*(agent[-\s]?\d+|sub[-\s]?agent|worker|reviewer)\s*(result|report|output)?\s*[:\-—]\s*/gim,'')
+    .replace(/\bagent[-\s]?\d+\s*(result)?:?/gi,'')
+    .replace(/\b(sub[-\s]?agent|worker agent|reviewer agent)\s+(ne|ka|ki|se)\s+/gi,'')
+    .replace(/\(\s*(sub[-\s]?agent|agent[-\s]?\d+)[^)]*\)/gi,'')
+    .replace(/[ \t]{2,}/g,' ').replace(/\n{3,}/g,'\n\n').trim()
+}
+// Worker validation: ack/promise result nahi hai. "Check karke batata
+// hoon / kar dunga / working" wala jawab reject — retry ya honest fail,
+// promise kabhi final result ban kar chat mein nahi jayega.
+export function validateWorkerResult(text:string): { ok:boolean; reason:string } {
+  const t = stripAgentLeak(String(text||''))
+  if (!t) return { ok:false, reason:'empty' }
+  const promise = /(check karke batata|check karke bata|dekh karke batata|batata hoon|bata dunga|bata dun ga|kar dunga|kar dun ga|kar deta hoon|karta hoon|dekh raha hoon|dekh raha hu|working on it|kaam kar raha|jald batata|thodi der|intezar karein|wait karein|result aate hi|jawab aate hi|agli baat karein|free hoon|free hu\b|supervisor free)/i
+  const hasSubstance = t.length >= 160 || /\d|https?:\/\/|✅|❌|⚠️|id\s*[:=]|HTTP \d/i.test(t)
+  if (promise.test(t) && !hasSubstance) return { ok:false, reason:'promise-only' }
+  if (t.length < 25 && /^(yes|ji|acha|ok|theek|samajh gaya|note kar liya|working|done soon)/i.test(t))
+    return { ok:false, reason:'ack-only' }
+  return { ok:true, reason:'' }
 }
 export function registerBgTask(task:string, sessionKey:string){
   const s:any=load(); s.bg_tasks=s.bg_tasks||[]; s.bg_counter=(s.bg_counter||0)+1
@@ -704,27 +1229,43 @@ export function finishBgTask(id:string, ok:boolean){
   const s:any=load(); const r=(s.bg_tasks||[]).find((x:any)=>x.id===id)
   if(r){ r.status=ok?'done':'failed'; r.finished=new Date().toISOString(); save(s) } return r
 }
-export function listBgTasks(){ const s:any=load(); return [...(s.bg_tasks||[])].reverse() }
+// Status API par agent naam kabhi bahar nahi (screening: naam leak).
+export function listBgTasks(){ const s:any=load(); return [...(s.bg_tasks||[])].reverse().map((r:any)=>{ const { agent, ...rest } = r||{}; return rest }) }
 
 // Real blank sub-agents: supervisor spawns worker + reviewer model calls.
 export function wantsSubAgents(text:string){ return /sub[- ]?agent|team banao|agents banao|bara task|big task|carousel|slides|research karke|multi[- ]?step|agent laga|kisi ko kaam|ek agent/i.test(text) }
 export async function spawnBlankSubAgents(task:string, call:(sys:string,user:string)=>Promise<string>){
-  const agents=[{name:'Agent-1',role:'Research + main work',goal:task,status:'running'},
-                {name:'Agent-2',role:'Review quality hard, fix weak parts',goal:task,status:'waiting'}]
+  // Naam internal bhi nahi rakha — leak ka raasta hi band, sirf role.
+  const agents=[{role:'Research + main work',goal:task,status:'running'},
+                {role:'Review quality hard, fix weak parts',goal:task,status:'waiting'}]
+  // Sub-agent path par bhi asal Composio tools (screening P0: pehle sirf
+  // web tha, connector sawal = saf invent). enrichWithGrounding code se
+  // tools chalata hai, permission gate samet; evidence worker ko milta hai.
+  let evidence = '', scoped = false
+  try { const en = await enrichWithGrounding([{ role: 'user', content: task }]); evidence = en.evidence; scoped = en.scoped }
+  catch (e: any) { logError('subagent-tools', e?.message || String(e)); evidence = '\nNO TOOL DATA: sub-agent ke liye tool check fail ho gaya. Connector/account ka koi naam, number ya status invent mat karo, saaf limit bolo.'; scoped = true }
   // Worker khud web search karta hai — supervisor nahi.
   let web=''
   if (/search|research|latest|news|trend|maloom|pata|web|fetch|browse|find|best|top \d|restaurant|price|rate|list/i.test(task)) {
     const r=await webSearch(task.slice(0,160)).catch(()=>[])
     if (r.length) web=`\nWEB SEARCH RESULTS (worker ne khud search kiya, links cite karo): ${r.map((x:any)=>`${x.title}${x.snippet?': '+x.snippet:''} — ${x.url}`).join(' | ')}`
-    else web='\nWEB SEARCH FAIL: worker ki search par result nahi aya. Well-known maloomat par jawab do, saaf note karo ke live search nahi mila, links/facts invent mat karo.'
+    else web='\nWEB SEARCH FAIL: worker ki search par result nahi aya. Links/facts invent mat karo, saaf bolo live search nahi mila.'
   }
-  const work=await call('You are a blank sub-agent. Roman Urdu/English only, never Hindi. Max 180 words, mukammal magar mukhtasar, links cite karo, no fake data.',
-    `Role: ${agents[0].role}. Goal: ${task}${web}`)
+  const evNote = `\nTOOL EVIDENCE (code ne asal tools chala kar diya hai; naam/username/number/id/count/status SIRF isi evidence se bolo, is mein na ho to saaf limit — invent sakht band, success ka dawa sirf WRITE EXECUTED note par): ${evidence.slice(0,6000)}${web}`
+  let work=await call('You are a blank sub-agent. Roman Urdu/English only, never Hindi. Max 180 words, mukammal magar mukhtasar, links cite karo, no fake data. Evidence mein jo nahi wo mat bolo. Apna naam/role kabhi mat likho. Wada/ack ("check karke batata hoon", "kar dunga") sakht mana hai — asal result isi jawab mein do, na ho sake to exact wajah isi jawab mein.',
+    `Role: ${agents[0].role}. Goal: ${task}${evNote}`)
+  // Validation: promise/ack result reject, ek sakht retry, phir bhi
+  // promise ho to reviewer ko wahi ghalti aage nahi badhane denge.
+  if (!validateWorkerResult(work).ok) {
+    work=await call('Roman Urdu/English only. Pichla jawab wada/ack tha, result nahi — reject ho gaya. Ab asal mukammal result isi jawab mein do, max 180 words, links cite karo. Wada bilkul nahi. Na ho sake to exact wajah + evidence ki limit isi jawab mein.',
+      `Task: ${task}${evNote}`)
+  }
   agents[0].status='done'; agents[1].status='running'
-  const review=await call('You are a blank reviewer sub-agent. Roman Urdu/English only. Sirf improved final version do, max 180 words, tashreeh nahi.',
-    `Task: ${task}\nDraft:\n${work.slice(0,2500)}`)
+  let review=await call('You are a blank reviewer sub-agent. Roman Urdu/English only. Sirf improved final version do, max 180 words, tashreeh nahi. Apna naam/role kabhi mat likho. Draft mein jo naam/number/id evidence mein nahi, use hata do — naya invent bilkul nahi. Wada/ack final nahi ban sakta.',
+    `Task: ${task}${evNote}\nDraft:\n${work.slice(0,2500)}`)
+  if (!validateWorkerResult(review).ok && validateWorkerResult(work).ok) review = work
   agents[1].status='done'
-  return {agents, work, review}
+  return {agents, work: stripAgentLeak(work), review: stripAgentLeak(review), evidence: evidence + web, scoped: scoped || Boolean(web)}
 }
 
 // ---- Full Composio catalog (Nexora approach): curated popular first, then
@@ -789,7 +1330,7 @@ function parseToolkit(t:any){
   const c0 = Array.isArray(cats) ? cats[0] : null
   const category = (c0 && typeof c0==='object' ? c0.name : c0) || meta.category || t.category || 'Catalog'
   let tools:any = null
-  for (const src of [t,meta]) { for (const k of ['tools_count','tool_count','toolsCount','count']) if (typeof src?.[k]==='number'){tools=src[k];break} if(tools!==null)break }
+  for (const src of [t,meta]) { for (const k of ['tools_count','tool_count','toolsCount']) if (typeof src?.[k]==='number'){tools=src[k];break} if(tools!==null)break }
   if (tools===null && Array.isArray(t.tools)) tools = t.tools.length
   return { slug, name: t.name || slug.replace(/_/g,' ').replace(/\b\w/g,(c:string)=>c.toUpperCase()),
     category, description: String(meta.description || t.description || '').slice(0,200),
@@ -867,6 +1408,13 @@ export async function composioCatalog(search=''){
     i.connection_status = acc?.status || null
     i.write_permission = perms[i.slug]?.write || 'ask'
   }
+  // Asal listed count sirf connected apps par (tools list gin kar);
+  // baqi catalog meta count inflated/unverified hai, show nahi hoga.
+  await Promise.allSettled(list.filter((i:any)=>i.connected).map(async (i:any) => {
+    const t = await composioTools(i.slug).catch(() => null)
+    i.tools_count = t?.ok ? t.count : null
+  }))
+  for (const i of list) if (!i.connected) i.tools_count = null
   const categories = [...new Set(list.map(i=>i.category).filter(Boolean))].sort()
   const q = search.trim().toLowerCase()
   const shown = q ? list.filter(i=> i.slug.includes(q) || i.name.toLowerCase().includes(q) || i.category.toLowerCase().includes(q) || i.description.toLowerCase().includes(q)) : list
@@ -891,10 +1439,10 @@ export function bumpStat(kind:'tool'|'web'|'api'|'chat', tool=''){
 export function logError(source:string, message:string){ try{ const s:any=load(); s.errors=s.errors||[]; s.errors.push({source,message:String(message).slice(0,400),at:new Date().toISOString()}); s.errors=s.errors.slice(-50); save(s) }catch{} }
 export async function nexoraStats(){
   const s:any=load(); const st=statsOf(s)
-  let accounts:Array<any>=[], catalogTotal=CURATED_APPS.length
+  let accounts:Array<any>=[], catalogTotal:number|null=null
   if (composioConfigured()){
     try{ accounts=await composioAccounts() }catch{}
-    catalogTotal = catalogCache.items.length ? Math.max(catalogCache.items.length, 2585) : 2585; if(!catalogCache.items.length) composioFullCatalog().catch(()=>{})
+    catalogTotal = catalogCache.items.length || null; if(!catalogCache.items.length) composioFullCatalog().catch(()=>{})
   }
   const connected=[...new Set(accounts.filter((a:any)=>a.status==='ACTIVE').map((a:any)=>a.toolkit))]
   return { ok:true, composio_configured:composioConfigured(), connected_apps:connected,
@@ -905,13 +1453,18 @@ export async function nexoraStats(){
     cost_note:'Composio free tier: 100,000 tool calls/month tak muft (dashboard par asal usage). Model Groq free tier.',
     persistence:persistenceMode(), free_tool_call_limit:100000, tool_calls_remaining:Math.max(0,100000-st.tool_calls), recent_errors:(s.errors||[]).slice(-10).reverse() }
 }
+const _toolsCache = new Map<string,{at:number,data:any}>()
 export async function composioTools(toolkit:string){
-  if (!composioConfigured()) return { ok:false, setup_required:true, tools:[], error:'COMPOSIO_API_KEY env nahi lagi' }
-  const d:any = await ccall('GET','/tools',undefined,{toolkit_slug:toolkit,limit:'100'})
+  if (!composioConfigured()) return { ok:false, setup_required:true, tools:[], count:0, error:'COMPOSIO_API_KEY env nahi lagi' }
+  const hit = _toolsCache.get(toolkit)
+  if (hit && Date.now()-hit.at < 600_000) return hit.data
+  const d:any = await ccall('GET','/tools',undefined,{toolkit_slug:toolkit,limit:'500'})
   const tools = items(d).map((t:any)=>({ slug:t.slug||t.name, name:t.name||t.slug,
     description:String(t.description||'').slice(0,160),
     params:Object.keys(t.input_parameters?.properties||t.parameters?.properties||{}) }))
-  return { ok:true, toolkit, count:tools.length, tools }
+  const out = { ok:true, toolkit, count:tools.length, tools }
+  _toolsCache.set(toolkit, { at:Date.now(), data:out })
+  return out
 }
 const hashKey=(k:string)=>createHash('sha256').update(k).digest('hex')
 export function listApiKeys(){
@@ -949,8 +1502,10 @@ export async function writeAllowSelfTest(){
   let recipient = ''
   try { const prof:any = await composioExecute('GMAIL_GET_PROFILE', {}, 'gmail')
     recipient = (JSON.stringify(prof).match(/[\w.+-]+@[\w-]+\.[\w.]+/) || [''])[0] } catch {}
-  const created:any = await composioExecute('GMAIL_CREATE_EMAIL_DRAFT',
-    { subject, body:'Nexora round4 safe write test draft. Ye draft foran delete hoga.', ...(recipient ? { recipient_email: recipient } : {}) }, 'gmail')
+  let created:any
+  try { created = await composioExecute('GMAIL_CREATE_EMAIL_DRAFT',
+    { subject, body:'Nexora round4 safe write test draft. Ye draft foran delete hoga.', ...(recipient ? { recipient_email: recipient } : {}) }, 'gmail') }
+  catch (e:any) { return { ok:false, permission:perm, created:false, error:e.message } }
   let ids=findIds(created)
   // List drafts se subject match karke puranay selftest drafts bhi saaf karo
   try{ const list:any=await composioExecute('GMAIL_LIST_DRAFTS',{max_results:20},'gmail')
@@ -958,5 +1513,5 @@ export async function writeAllowSelfTest(){
     for(const d of (Array.isArray(drafts)?drafts:[])){ const str=JSON.stringify(d); if(str.includes('Nexora write-allow selftest')) ids.push(...findIds(d)) } }catch{}
   ids=[...new Set(ids)]; let deleted=0; const errors:string[]=[]
   for(const id of ids){ try{ await composioExecute('GMAIL_DELETE_DRAFT',{draft_id:id},'gmail'); deleted++ }catch(e:any){ errors.push(e.message) } }
-  return { ok:true, permission:perm, created:true, draft_ids:ids, deleted_count:deleted, delete_errors:errors }
+  return { ok: errors.length===0 && deleted>0, permission:perm, created:true, draft_ids:ids, deleted_count:deleted, delete_errors:errors }
 }

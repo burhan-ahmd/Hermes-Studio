@@ -1,4 +1,9 @@
 import { create } from 'zustand'
+import {
+  getMessageTimestampOrNull,
+  normalizeMessageTimestamp,
+  sortMessagesChronologically,
+} from '../lib/message-time'
 import type {
   ChatMessage,
   MessageContent,
@@ -205,6 +210,7 @@ function normalizeString(value: unknown): string {
  * the server included the sentinel tags or not.
  */
 function stripFinalTags(text: string): string {
+  if (typeof text !== 'string') return ''
   // <final>…</final>  — strip outer wrapper (case-insensitive, allows whitespace)
   let result = text
     .replace(/^\s*<final>\s*([\s\S]*?)\s*<\/final>\s*$/i, '$1')
@@ -223,6 +229,7 @@ function stripFinalTags(text: string): string {
  * Mirrors the chat control UI's tag-stripping pipeline.
  */
 function stripInternalTags(text: string): string {
+  if (typeof text !== 'string') return ''
   // Split on code blocks to avoid stripping inside them
   const parts = text.split(/(```[\s\S]*?```)/g)
   return parts
@@ -333,115 +340,38 @@ function getClientNonce(msg: ChatMessage | null | undefined): string {
 function getMessageEventTime(
   msg: ChatMessage | null | undefined,
 ): number | undefined {
-  if (!msg) return undefined
-  const raw = msg as Record<string, unknown>
-  for (const key of ['createdAt', 'timestamp'] as const) {
-    const value = raw[key]
-    if (typeof value === 'number' && Number.isFinite(value)) return value
-    if (typeof value === 'string' && value.trim().length > 0) {
-      const parsed = Date.parse(value)
-      if (Number.isFinite(parsed)) return parsed
-    }
-  }
-  return undefined
+  return getMessageTimestampOrNull(msg as any) ?? undefined
 }
 
 function getMessageReceiveTime(
   msg: ChatMessage | null | undefined,
 ): number | undefined {
   if (!msg) return undefined
-  const value = (msg as Record<string, unknown>).__receiveTime
-  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
-}
-
-function getMessageHistoryIndex(
-  msg: ChatMessage | null | undefined,
-): number | undefined {
-  if (!msg) return undefined
-  const value = (msg as Record<string, unknown>).__historyIndex
-  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
-}
-
-function getMessageRealtimeSequence(
-  msg: ChatMessage | null | undefined,
-): number | undefined {
-  if (!msg) return undefined
-  const value = (msg as Record<string, unknown>).__realtimeSequence
-  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
-}
-
-function hasToolCalls(msg: ChatMessage | null | undefined): boolean {
-  if (!msg) return false
-  if (Array.isArray(msg.content)) {
-    const contentHasToolCalls = msg.content.some(
-      (part) => part.type === 'toolCall',
-    )
-    if (contentHasToolCalls) return true
-  }
-
-  const raw = msg as Record<string, unknown>
   return (
-    (Array.isArray(raw.streamToolCalls) && raw.streamToolCalls.length > 0) ||
-    (Array.isArray(raw.__streamToolCalls) && raw.__streamToolCalls.length > 0)
+    normalizeMessageTimestamp(
+      (msg as Record<string, unknown>).__receiveTime,
+    ) ?? undefined
   )
 }
 
-function getMessageChronologyRank(msg: ChatMessage): number {
-  const role = normalizeString(msg.role).toLowerCase()
-  if (role === 'user') return 0
-  if (role === 'assistant' && hasToolCalls(msg)) return 1
-  if (role === 'tool' || role === 'toolresult' || role === 'tool_result')
-    return 2
-  if (role === 'assistant') return 3
-  return 4
-}
+// Chronology sort canonical hai: ../lib/message-time
+// (seconds/ms ek, bina-time top par nahi).
 
-function compareMessagesByTime(left: ChatMessage, right: ChatMessage): number {
-  const leftTime = getMessageEventTime(left) ?? getMessageReceiveTime(left) ?? Number.MAX_SAFE_INTEGER
-  const rightTime =
-    getMessageEventTime(right) ?? getMessageReceiveTime(right) ?? Number.MAX_SAFE_INTEGER
-  if (leftTime !== rightTime) return leftTime - rightTime
-
-  const leftRank = getMessageChronologyRank(left)
-  const rightRank = getMessageChronologyRank(right)
-  if (leftRank !== rightRank) return leftRank - rightRank
-
-  const leftHistoryIndex = getMessageHistoryIndex(left)
-  const rightHistoryIndex = getMessageHistoryIndex(right)
-  if (
-    leftHistoryIndex !== undefined &&
-    rightHistoryIndex !== undefined &&
-    leftHistoryIndex !== rightHistoryIndex
-  ) {
-    return leftHistoryIndex - rightHistoryIndex
-  }
-
-  const leftRealtimeSequence = getMessageRealtimeSequence(left)
-  const rightRealtimeSequence = getMessageRealtimeSequence(right)
-  if (
-    leftRealtimeSequence !== undefined &&
-    rightRealtimeSequence !== undefined &&
-    leftRealtimeSequence !== rightRealtimeSequence
-  ) {
-    return leftRealtimeSequence - rightRealtimeSequence
-  }
-
-  const leftId = getMessageId(left) ?? ''
-  const rightId = getMessageId(right) ?? ''
-  return leftId.localeCompare(rightId)
-}
-
-function sortMessagesChronologically(
-  messages: Array<ChatMessage>,
-): Array<ChatMessage> {
-  return messages
-    .map((message, index) => ({ message, index }))
-    .sort((left, right) => {
-      const byTime = compareMessagesByTime(left.message, right.message)
-      if (byTime !== 0) return byTime
-      return left.index - right.index
-    })
-    .map(({ message }) => message)
+// Asal repeat show hoga: text/signature dedup sirf identity-less echo
+// par hai (ek side par stable server id nahi) aur waqt qareeb hai.
+// Dono ke alag ids hon to wo do asal messages hain, chahe text ek ho.
+const ECHO_WINDOW_MS = 15_000
+function isIdentityLessEcho(
+  existing: ChatMessage,
+  incomingId: string | undefined,
+  incomingTime: number,
+): boolean {
+  const existingId = getMessageId(existing)
+  if (incomingId && existingId) return false
+  const existingTime =
+    getMessageEventTime(existing) ?? getMessageReceiveTime(existing)
+  if (existingTime === undefined) return false
+  return Math.abs(incomingTime - existingTime) <= ECHO_WINDOW_MS
 }
 
 function isExternalInboundUserSource(source: unknown): boolean {
@@ -675,20 +605,16 @@ export const useChatStore = create<ChatState>((set, get) => ({
             return true
           }
 
+          // Signature/text echo sirf identity-less + qareeb waqt par.
+          // Alag ids wala same-text asal repeat hai, collapse nahi.
           if (
-            newMultipartSignature.length > 0 &&
-            newMultipartSignature === messageMultipartSignature(existing)
-          ) {
-            return true
-          }
-
-          // Content-text dedup: identical assistant text within the same
-          // session should never appear twice, even if message IDs differ
-          // (e.g. same reply routed from Telegram + Nexora).
-          if (
-            normalizedMessage.role === 'assistant' &&
-            newPlainText.length > 20 &&
-            newPlainText === extractMessageText(existing)
+            isIdentityLessEcho(existing, newId, incomingEventTime) &&
+            ((newMultipartSignature.length > 0 &&
+              newMultipartSignature ===
+                messageMultipartSignature(existing)) ||
+              (normalizedMessage.role === 'assistant' &&
+                newPlainText.length > 0 &&
+                newPlainText === extractMessageText(existing)))
           ) {
             return true
           }
@@ -943,15 +869,20 @@ export const useChatStore = create<ChatState>((set, get) => ({
           // text/body/message payloads, and strips <final> tags for both.
           const completeText = extractMessageText(completeMessage)
           const completeId = getMessageId(completeMessage)
-          const isDuplicate = sessionMessages.some((existing) => {
+          // Same id = wahi message. Bina-id snapshot sirf qareeb waqt
+          // ke same-text echo se duplicate hai; alag id wala same ack
+          // dusri task ka asal jawab hai, show hoga.
+          const isSameComplete = (existing: ChatMessage): boolean => {
             if (existing.role !== 'assistant') return false
             const existingId = getMessageId(existing)
-            if (completeId && existingId && completeId === existingId)
-              return true
-            if (completeText && completeText === extractMessageText(existing))
-              return true
-            return false
-          })
+            if (completeId && existingId) return completeId === existingId
+            return Boolean(
+              completeText &&
+                completeText === extractMessageText(existing) &&
+                isIdentityLessEcho(existing, completeId, now),
+            )
+          }
+          const isDuplicate = sessionMessages.some(isSameComplete)
 
           if (!isDuplicate) {
             sessionMessages.push(completeMessage)
@@ -963,15 +894,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
           } else {
             // If there IS a duplicate (e.g. a tagged pre-final message was stored),
             // replace it with the clean final version so the UI shows clean text.
-            const existingIdx = sessionMessages.findIndex((existing) => {
-              if (existing.role !== 'assistant') return false
-              const existingId = getMessageId(existing)
-              if (completeId && existingId && completeId === existingId)
-                return true
-              if (completeText && completeText === extractMessageText(existing))
-                return true
-              return false
-            })
+            const existingIdx = sessionMessages.findIndex(isSameComplete)
             if (existingIdx >= 0) {
               sessionMessages[existingIdx] = {
                 ...sessionMessages[existingIdx],
@@ -1059,8 +982,16 @@ export const useChatStore = create<ChatState>((set, get) => ({
       if (rtNonce && histNonce && rtNonce === histNonce) {
         return true
       }
+      // Server user id = client idempotency key: cross identity match.
+      if (rtNonce && histId && rtNonce === histId) return true
+      if (histNonce && rtId && histNonce === rtId) return true
 
-      if (histMsg.role === rtMsg.role && rtText) {
+      const rtTime =
+        getMessageEventTime(rtMsg) ?? getMessageReceiveTime(rtMsg)
+      const identityLessEcho =
+        rtTime !== undefined && isIdentityLessEcho(histMsg, rtId, rtTime)
+
+      if (histMsg.role === rtMsg.role && rtText && identityLessEcho) {
         const histText = extractMessageText(histMsg)
         if (histText === rtText) return true
       }
@@ -1070,7 +1001,17 @@ export const useChatStore = create<ChatState>((set, get) => ({
         normalizeString(histRaw.status) === 'sending' ||
         normalizeString(histRaw.__optimisticId).length > 0
 
-      if (histIsOptimistic && histMsg.role === rtMsg.role) {
+      const histTime =
+        getMessageEventTime(histMsg) ?? getMessageReceiveTime(histMsg)
+      const optimisticEchoClose =
+        rtTime !== undefined &&
+        histTime !== undefined &&
+        Math.abs(rtTime - histTime) <= ECHO_WINDOW_MS
+      if (
+        histIsOptimistic &&
+        histMsg.role === rtMsg.role &&
+        optimisticEchoClose
+      ) {
         if (rtText) {
           const histText = extractMessageText(histMsg)
           if (histText === rtText) return true
@@ -1099,6 +1040,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       }
 
       return (
+        identityLessEcho &&
         rtSignature.length > 0 &&
         rtSignature === messageMultipartSignature(histMsg)
       )

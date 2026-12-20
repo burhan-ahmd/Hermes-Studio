@@ -3,6 +3,7 @@ import { ArrowDown01Icon, Idea01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import {
   getMessageTimestamp,
+  getMessageTimestampOrNull,
   getToolCallsFromMessage,
   textFromMessage,
 } from '../utils'
@@ -251,32 +252,7 @@ function toolResultsSignature(
     .join('||')
 }
 
-function normalizeTimestamp(value: unknown): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    if (value < 1_000_000_000_000) return value * 1000
-    return value
-  }
-  if (typeof value === 'string') {
-    const parsed = Date.parse(value)
-    if (!Number.isNaN(parsed)) return parsed
-  }
-  return null
-}
-
-function rawTimestamp(message: ChatMessage): number | null {
-  const candidates = [
-    (message as any).createdAt,
-    (message as any).created_at,
-    (message as any).timestamp,
-    (message as any).time,
-    (message as any).ts,
-  ]
-  for (const candidate of candidates) {
-    const normalized = normalizeTimestamp(candidate)
-    if (normalized) return normalized
-  }
-  return null
-}
+const rawTimestamp = getMessageTimestampOrNull
 
 function thinkingFromMessage(msg: ChatMessage): string | null {
   const parts = Array.isArray(msg.content) ? msg.content : []
@@ -339,7 +315,7 @@ function readStringArg(
 }
 
 function fileNameFromPath(value: string): string {
-  const normalized = value.trim().replace(/[\\/]+$/, '')
+  const normalized = String(value ?? '').trim().replace(/[\\/]+$/, '')
   if (!normalized) return value.trim()
   const parts = normalized.split(/[\\/]/)
   return parts[parts.length - 1] || normalized
@@ -384,7 +360,7 @@ function formatToolDisplayLabel(
   name: string,
   args?: Record<string, unknown>,
 ): string {
-  const normalizedName = name.trim()
+  const normalizedName = String(name || 'tool').trim()
   const lowerName = normalizedName.toLowerCase()
   const mappedLabel = TOOL_DISPLAY_LABELS[lowerName]
   if (mappedLabel) return mappedLabel

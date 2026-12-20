@@ -14,6 +14,10 @@ function mergeSessionTitle(
 ): SessionMeta {
   if (!stored) return session
 
+  // Stored manual rename sab se upar — server ka auto label use revert/flicker na kare.
+  if (stored.source === 'manual' && stored.title) {
+    return { ...session, label: stored.title, title: stored.title, derivedTitle: stored.title, titleStatus: 'ready', titleSource: 'manual', titleError: null }
+  }
   const hasManualTitle = Boolean(session.label || session.title)
   const derivedTitle = hasManualTitle
     ? session.derivedTitle

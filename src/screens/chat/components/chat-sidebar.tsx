@@ -1034,7 +1034,7 @@ function ChatSidebarComponent({
         <div className="px-2 pb-1">
           <Link to="/chat/$sessionKey" params={{ sessionKey: 'main' }} onClick={() => onSelectSession?.()}
             className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'w-full justify-start gap-2.5 px-3 py-2 font-semibold')}>
-            <span className="text-base">🏠</span><span>Main chat</span>
+            <span className="text-base">🏠</span><span>Main Chat</span>
             <span className="ml-auto text-[10px] opacity-60">permanent</span>
           </Link>
         </div>

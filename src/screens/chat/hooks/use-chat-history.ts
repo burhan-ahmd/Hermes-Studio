@@ -75,7 +75,7 @@ function coerceExitCode(value: unknown): number | null {
 }
 
 function parseExecNotification(text: string): ExecNotification | null {
-  const trimmed = text.trim()
+  const trimmed = String(text ?? '').trim()
   if (!/^Exec completed\b/i.test(trimmed)) return null
 
   let name = ''
@@ -614,6 +614,15 @@ function mergeOptimisticHistoryMessages(
         optimisticClientId &&
         serverClientId &&
         optimisticClientId === serverClientId
+      ) {
+        return true
+      }
+      // Server user id = client idempotency key (asal identity).
+      const serverId = (serverMessage as Record<string, unknown>).id
+      if (
+        optimisticClientId &&
+        typeof serverId === 'string' &&
+        serverId === optimisticClientId
       ) {
         return true
       }

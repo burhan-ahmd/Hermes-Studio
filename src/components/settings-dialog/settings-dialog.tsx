@@ -39,7 +39,6 @@ import BackendUnavailableState from '@/components/backend-unavailable-state'
 import { applyAccentColor } from '@/lib/accent-colors'
 import { getUnavailableReason } from '@/lib/feature-gates'
 import { useFeatureAvailable } from '@/hooks/use-feature-available'
-import { ProviderLogo } from '@/components/provider-logo'
 import {
   DialogClose,
   DialogContent,
@@ -136,170 +135,58 @@ const SETTINGS_CARD_CLASS =
 
 // ── Section components ──────────────────────────────────────────────────
 
-const PROVIDER_CARDS: Array<{
-  id: string
-  name: string
-  logo: string
-  models: Array<string>
-  authType: 'oauth' | 'api_key' | 'none'
-  envKey?: string
-}> = [
-  {
-    id: 'nous',
-    name: 'Nous Portal',
-    logo: '/providers/nous.png',
-    models: ['hermes-3-llama-3.1-405b', 'hermes-3-llama-3.1-70b'],
-    authType: 'oauth',
-  },
-  {
-    id: 'openai-codex',
-    name: 'OpenAI Codex',
-    logo: '/providers/openai.png',
-    models: ['gpt-5.4', 'gpt-5.3-codex', 'gpt-4o'],
-    authType: 'oauth',
-  },
-  {
-    id: 'anthropic',
-    name: 'Anthropic',
-    logo: '/providers/anthropic.png',
-    models: ['claude-sonnet-4-6', 'claude-opus-4-6', 'claude-haiku-3-5'],
-    authType: 'api_key',
-    envKey: 'ANTHROPIC_API_KEY',
-  },
-  {
-    id: 'openrouter',
-    name: 'OpenRouter',
-    logo: '/providers/openrouter.png',
-    models: ['auto', 'deepseek/deepseek-r1', 'google/gemini-2.5-pro'],
-    authType: 'api_key',
-    envKey: 'OPENROUTER_API_KEY',
-  },
-  {
-    id: 'zai',
-    name: 'Z.AI / GLM',
-    logo: '/providers/zhipu.png',
-    models: ['glm-4-plus', 'glm-4-air'],
-    authType: 'api_key',
-    envKey: 'GLM_API_KEY',
-  },
-  {
-    id: 'kimi-coding',
-    name: 'Kimi',
-    logo: '/providers/kimi.png',
-    models: ['kimi-latest', 'moonshot-v1-128k'],
-    authType: 'api_key',
-    envKey: 'KIMI_API_KEY',
-  },
-  {
-    id: 'minimax',
-    name: 'MiniMax',
-    logo: '/providers/minimax.png',
-    models: ['MiniMax-M2.5', 'MiniMax-M2.5-Lightning'],
-    authType: 'api_key',
-    envKey: 'MINIMAX_API_KEY',
-  },
-  {
-    id: 'ollama',
-    name: 'Ollama',
-    logo: '/providers/ollama.png',
-    models: ['llama3.1:70b', 'qwen3:32b', 'deepseek-r1:32b'],
-    authType: 'none',
-  },
-  { id: 'custom', name: 'Custom', logo: '', models: [], authType: 'api_key' },
-]
-
 function HermesContent() {
   const configAvailable = useFeatureAvailable('config')
+  // EK hi system: Settings page/dialog/composer sab /api/nexora/providers
+  // (model-selection) — purane provider cards be-asar select dete thay.
+  const [providers, setProviders] = useState<Array<any>>([])
   const [activeProvider, setActiveProvider] = useState('')
   const [activeModel, setActiveModel] = useState('')
-  const [availableModels, setAvailableModels] = useState<Array<string>>([])
-  const [editingKey, setEditingKey] = useState<string | null>(null)
-  const [keyInput, setKeyInput] = useState('')
+  const [actual, setActual] = useState<any>(null)
   const [_saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
-  const [configuredKeys, setConfiguredKeys] = useState<Record<string, string>>(
-    {},
-  )
   const [memEnabled, setMemEnabled] = useState(true)
   const [userProfileEnabled, setUserProfileEnabled] = useState(true)
 
-  const fetchModelsForProvider = useCallback((providerId: string) => {
-    fetch(
-      `/api/hermes-proxy/api/available-models?provider=${encodeURIComponent(providerId)}`,
-    )
-      .then((r) => r.json())
-      .then((d: { models?: Array<{ id: string }> }) => {
-        setAvailableModels((d.models || []).map((m) => m.id))
-      })
-      .catch(() => {
-        // Fall back to hardcoded
-        const card = PROVIDER_CARDS.find((p) => p.id === providerId)
-        setAvailableModels(card?.models || [])
-      })
+  const loadProviders = useCallback(async () => {
+    const d: any = await (await fetch('/api/nexora/providers')).json().catch(() => ({}))
+    setProviders(d.providers || [])
+    setActiveProvider(d.active?.provider || '')
+    setActiveModel(d.active?.model || '')
+    setActual(d.actual || null)
   }, [])
 
   useEffect(() => {
-    fetch('/api/hermes-config')
-      .then((r) => r.json())
-      .then((d: any) => {
-        setActiveProvider(d.activeProvider || '')
-        setActiveModel(d.activeModel || '')
-        if (d.activeProvider) fetchModelsForProvider(d.activeProvider)
-        const mem = (d.config?.memory as Record<string, unknown>) || {}
-        setMemEnabled(mem.memory_enabled !== false)
-        setUserProfileEnabled(mem.user_profile_enabled !== false)
-        // Build configured keys map
-        const keys: Record<string, string> = {}
-        for (const p of d.providers || []) {
-          if (p.configured && p.envKeys?.[0])
-            keys[p.envKeys[0]] = p.maskedKeys?.[p.envKeys[0]] || '••••'
-        }
-        setConfiguredKeys(keys)
-      })
-      .catch(() => {})
-  }, [])
+    void loadProviders()
+    fetch('/api/hermes-config').then((r) => r.json()).then((d: any) => {
+      const mem = (d.config?.memory as Record<string, unknown>) || {}
+      setMemEnabled(mem.memory_enabled !== false)
+      setUserProfileEnabled(mem.user_profile_enabled !== false)
+    }).catch(() => {})
+  }, [loadProviders])
 
-  const save = async (updates: {
-    config?: Record<string, unknown>
-    env?: Record<string, string>
-  }) => {
-    setSaving(true)
-    setMsg(null)
+  const save = async (updates: { config?: Record<string, unknown>; env?: Record<string, string> }) => {
+    setSaving(true); setMsg(null)
     try {
-      const res = await fetch('/api/hermes-config', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updates),
-      })
-      const r = (await res.json()) as { message?: string }
+      const res = await fetch('/api/hermes-config', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(updates) })
+      const r = (await res.json()) as { message?: string; error?: string }
+      if (!res.ok) throw new Error(r.error || 'Failed to save')
       setMsg(r.message || 'Saved')
-      const ref = await fetch('/api/hermes-config')
-      const d = await ref.json()
-      setActiveProvider(d.activeProvider || '')
-      setActiveModel(d.activeModel || '')
-      const keys: Record<string, string> = {}
-      for (const p of d.providers || []) {
-        if (p.configured && p.envKeys?.[0])
-          keys[p.envKeys[0]] = p.maskedKeys?.[p.envKeys[0]] || '••••'
-      }
-      setConfiguredKeys(keys)
       setTimeout(() => setMsg(null), 3000)
-    } catch {
-      setMsg('Failed to save')
-    }
+    } catch (e: any) { setMsg(`Failed: ${e.message}`) }
     setSaving(false)
   }
 
-  const selectProvider = (providerId: string, model?: string) => {
-    setActiveProvider(providerId)
-    if (model) {
-      setActiveModel(model)
-      save({ config: { model, provider: providerId } })
-    } else {
-      // Switching provider without a model — fetch models and pick the first one
-      fetchModelsForProvider(providerId)
-      save({ config: { provider: providerId } })
-    }
+  const selectProvider = async (providerId: string, model: string) => {
+    setMsg(null)
+    try {
+      const res = await fetch('/api/nexora/providers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'select', provider: providerId, model }) })
+      const d: any = await res.json().catch(() => ({}))
+      if (!res.ok || !d.active) throw new Error(d.error || 'Select fail ho gaya')
+      setActiveProvider(d.active.provider); setActiveModel(d.active.model); setActual(null)
+      setMsg(`✓ Select ho gaya: ${d.active.provider} · ${d.active.model}`)
+      void loadProviders()
+    } catch (e: any) { setMsg(`Failed: ${e.message}`) }
   }
 
   if (!configAvailable) {
@@ -333,210 +220,38 @@ function HermesContent() {
         </div>
       )}
 
-      {/* Provider Selection */}
+      {/* Provider Selection — ek hi system (model-selection) */}
       <div>
-        <p
-          className="mb-1 text-xs font-semibold uppercase tracking-wider"
-          style={mutedStyle}
-        >
-          Provider
-        </p>
+        <p className="mb-1 text-xs font-semibold uppercase tracking-wider" style={mutedStyle}>Provider & Model</p>
         <p className="mb-3 text-[11px]" style={mutedStyle}>
-          Select your AI provider. OAuth providers authenticate via browser.
+          Jo select hai, asal brain wahi chalega. Settings page aur yahan ek hi system hai.
+          {actual?.fallback ? ` ⚠ Abhi fallback chal raha hai: ${actual.label || actual.provider} · ${actual.model}` : actual ? ` ✓ Asal mein chal raha hai: ${actual.label || actual.provider} · ${actual.model}` : ' Pehli call par asal model confirm hoga.'}
         </p>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {PROVIDER_CARDS.map((p) => {
-            const isActive = activeProvider === p.id
-            const hasKey =
-              p.authType === 'none' ||
-              p.authType === 'oauth' ||
-              (p.envKey ? !!configuredKeys[p.envKey] : false)
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => {
-                  if (hasKey) selectProvider(p.id)
-                }}
-                className={cn(
-                  'flex flex-col items-start gap-1 rounded-xl px-3 py-2.5 text-left transition-all',
-                  isActive
-                    ? 'ring-2 ring-accent-500 shadow-md'
-                    : 'hover:brightness-110',
-                  !hasKey && p.authType === 'api_key' && 'opacity-60',
-                )}
-                style={cardStyle}
-              >
-                <div className="flex w-full items-center justify-between">
-                  <ProviderLogo provider={p.id} size={32} />
-                  {isActive && (
-                    <span className="size-2 rounded-full bg-green-500" />
-                  )}
-                  {!isActive && hasKey && (
-                    <span className="size-2 rounded-full bg-green-500/40" />
-                  )}
-                  {!hasKey && p.authType === 'api_key' && (
-                    <span className="size-2 rounded-full bg-red-500/60" />
-                  )}
-                </div>
-                <span className="text-xs font-semibold mt-1">{p.name}</span>
-                <span className="text-[9px]" style={mutedStyle}>
-                  {p.authType === 'oauth'
-                    ? 'OAuth'
-                    : p.authType === 'none'
-                      ? 'Local'
-                      : hasKey
-                        ? 'Key set'
-                        : 'Key required'}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* Model Selection for active provider */}
-      {activeProvider && (
-        <div>
-          <p
-            className="mb-1 text-xs font-semibold uppercase tracking-wider"
-            style={mutedStyle}
-          >
-            Model
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {(availableModels.length > 0
-              ? availableModels
-              : PROVIDER_CARDS.find((p) => p.id === activeProvider)?.models ||
-                []
-            ).map((model) => (
-              <button
-                key={model}
-                type="button"
-                onClick={() => selectProvider(activeProvider, model)}
-                className={cn(
-                  'rounded-lg px-3 py-1.5 text-xs font-medium transition-all',
-                  activeModel === model
-                    ? 'ring-2 ring-accent-500'
-                    : 'hover:brightness-110',
-                )}
-                style={cardStyle}
-              >
-                {model}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* API Keys */}
-      <div>
-        <p
-          className="mb-1 text-xs font-semibold uppercase tracking-wider"
-          style={mutedStyle}
-        >
-          API Keys
-        </p>
-        <div className="space-y-1.5">
-          {PROVIDER_CARDS.filter((p) => p.envKey).map((p) => {
-            const key = p.envKey!
-            const hasKey = !!configuredKeys[key]
-            const isEditing = editingKey === key
-            return (
-              <div
-                key={p.id}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5"
-                style={cardStyle}
-              >
-                <ProviderLogo
-                  provider={p.id}
-                  size={28}
-                  className="rounded-md"
-                />
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium">{p.name}</div>
-                  <div className="text-[11px] font-mono" style={mutedStyle}>
-                    {isEditing ? (
-                      <input
-                        type="password"
-                        value={keyInput}
-                        onChange={(e) => setKeyInput(e.target.value)}
-                        placeholder={`Paste ${key}`}
-                        className="w-full rounded border-0 bg-transparent py-0.5 text-[11px] outline-none"
-                        style={{ color: 'var(--theme-text)' }}
-                        autoFocus
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && keyInput) {
-                            save({ env: { [key]: keyInput } })
-                            setEditingKey(null)
-                            setKeyInput('')
-                          }
-                          if (e.key === 'Escape') {
-                            setEditingKey(null)
-                            setKeyInput('')
-                          }
-                        }}
-                      />
-                    ) : hasKey ? (
-                      configuredKeys[key]
-                    ) : (
-                      'Not configured'
-                    )}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span
-                    className={cn(
-                      'size-2 rounded-full',
-                      hasKey ? 'bg-green-500' : 'bg-neutral-500',
-                    )}
-                  />
-                  {isEditing ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (keyInput) {
-                            save({ env: { [key]: keyInput } })
-                          }
-                          setEditingKey(null)
-                          setKeyInput('')
-                        }}
-                        className="rounded-lg px-2 py-1 text-[11px] font-medium bg-accent-500 text-white"
-                      >
-                        Save
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingKey(null)
-                          setKeyInput('')
-                        }}
-                        className="rounded-lg px-2 py-1 text-[11px] font-medium"
-                        style={{ color: 'var(--theme-muted)' }}
-                      >
-                        Cancel
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingKey(key)
-                        setKeyInput('')
-                      }}
-                      className="rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors hover:bg-accent-500/10"
-                      style={{
-                        color: 'var(--theme-accent, var(--theme-text))',
-                      }}
-                    >
-                      {hasKey ? 'Update' : 'Add'}
-                    </button>
-                  )}
-                </div>
+        <div className="space-y-2">
+          {providers.map((prov: any) => (
+            <div key={prov.id} className="rounded-xl px-3 py-2.5" style={cardStyle}>
+              <div className="flex items-center gap-2">
+                <span className={cn('size-2 rounded-full', prov.connected ? 'bg-green-500' : 'bg-neutral-500')} />
+                <span className="text-sm font-semibold">{prov.label}</span>
+                {activeProvider === prov.id && <span className="text-[10px] font-bold text-indigo-500">✓ SELECTED</span>}
+                {actual?.fallback && actual.provider === prov.id && <span className="text-[10px] font-bold text-amber-600">● ASAL CHAL RAHA</span>}
+                <span className="ml-auto text-[10px]" style={mutedStyle}>{prov.connected ? 'API key connected' : 'Not connected'}</span>
               </div>
-            )
-          })}
+              {prov.note && <p className="mt-1 text-[11px]" style={mutedStyle}>{prov.note}</p>}
+              {prov.models?.length > 0 ? (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {prov.models.map((m: any) => (
+                    <button key={m.id} type="button" disabled={!prov.connected}
+                      onClick={() => void selectProvider(prov.id, m.id)}
+                      className={cn('rounded-lg px-3 py-1.5 text-xs font-medium transition-all disabled:opacity-50',
+                        activeProvider === prov.id && activeModel === m.id ? 'ring-2 ring-accent-500' : 'hover:brightness-110')}
+                      style={cardStyle}>{m.id}</button>
+                  ))}
+                </div>
+              ) : <p className="mt-2 text-[11px] font-medium text-amber-600">Chat model available nahi — select band hai.</p>}
+            </div>
+          ))}
+          {providers.length === 0 && <p className="text-xs" style={mutedStyle}>Providers load ho rahe hain…</p>}
         </div>
       </div>
 
@@ -601,15 +316,13 @@ function HermesContent() {
         </div>
         <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
           <span style={mutedStyle}>Model</span>
-          <span className="font-mono font-medium">{activeModel || '—'}</span>
+          <span className="font-mono font-medium">{actual?.model || activeModel || '—'}{actual?.fallback ? ' (fallback)' : ''}</span>
           <span style={mutedStyle}>Provider</span>
           <span className="font-mono font-medium">
-            {PROVIDER_CARDS.find((p) => p.id === activeProvider)?.name ||
-              activeProvider ||
-              '—'}
+            {providers.find((p: any) => p.id === activeProvider)?.label || activeProvider || '—'}
           </span>
           <span style={mutedStyle}>Config</span>
-          <span className="font-mono font-medium">~/.hermes/config.yaml</span>
+          <span className="font-mono font-medium">model-selection (ek system)</span>
         </div>
       </div>
     </div>

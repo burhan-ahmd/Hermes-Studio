@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { nexoraStatus, setPermission, addSchedule, deleteSchedule, forgetMemory, composioConnectLink, writeAllowSelfTest, runDueSchedules } from '../../../server/nexora-brain'
+import { nexoraStatus, setPermission, addScheduleConfirmed, deleteScheduleConfirmed, forgetMemory, composioConnectLink, writeAllowSelfTest, runDueSchedules } from '../../../server/nexora-brain'
 import { isAuthenticated } from '../../../server/auth-middleware'
 export const Route = createFileRoute('/api/nexora/status')({
   server: { handlers: {
@@ -9,13 +9,17 @@ export const Route = createFileRoute('/api/nexora/status')({
       const b: any = await request.json().catch(() => ({}))
       try {
         if (b.action === 'permission') { if(!b.toolkit||!['allow','ask','deny'].includes(b.value)) return Response.json({ok:false,error:'toolkit + value allow/ask/deny required'},{status:400}); return Response.json({ ok: true, permissions: setPermission(b.toolkit, b.permission||'write', b.value) }) }
-        if (b.action === 'schedule-delete') { const gone=deleteSchedule(String(b.id||b.match||'')); return Response.json({ ok: Boolean(gone), deleted: gone }) }
+        if (b.action === 'schedule-delete') { const r=await deleteScheduleConfirmed(String(b.id||b.match||'')); return Response.json({ ok: Boolean(r.deleted)&&r.persisted, deleted: r.deleted, persisted: r.persisted, mode: r.mode, error: r.error }) }
         if (b.action === 'memory-forget') return Response.json({ ok: true, removed: forgetMemory(String(b.match||'')) })
         if (b.action === 'write-allow-selftest') return Response.json(await writeAllowSelfTest())
-        if (b.action === 'schedule') return Response.json({ ok: true, schedule: addSchedule(String(b.text || '')) })
+        if (b.action === 'schedule') { const r=await addScheduleConfirmed(String(b.text || ''), { name: String(b.name||''), schedule_display: String(b.schedule||'') }); return Response.json({ ok: r.persisted, schedule: r.schedule, persisted: r.persisted, mode: r.mode, error: r.error }) }
         if (b.action === 'schedule-tick') return Response.json({ ok: true, ran: await runDueSchedules() })
         if (b.action === 'connect') return Response.json({ ok: true, ...(await composioConnectLink(String(b.toolkit || ''), b.callback_url)) })
         if (b.action === 'alibaba-test') {
+          // Hard rule (Ustad Ji): free quota + Stop-on-Exhaust confirm hue
+          // baghair Alibaba call bilkul nahi — card bill ka risk hai.
+          if (process.env.NEXORA_ALIBABA_QUOTA_CONFIRMED !== '1')
+            return Response.json({ ok: false, blocked: true, error: 'Alibaba test band hai: free quota + Stop-on-Exhaust confirm nahi hua, call nahi ki gayi (card bill risk).' }, { status: 403 })
           const key = process.env.DASHSCOPE_API_KEY
           if (!key) return Response.json({ ok: false, configured: false, error: 'DASHSCOPE_API_KEY env not set' }, { status: 503 })
           const base = 'https://ws-d1hk65amzjco2oo2.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1'

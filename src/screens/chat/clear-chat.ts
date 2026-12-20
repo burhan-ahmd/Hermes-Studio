@@ -24,7 +24,14 @@ export function markChatCleared(session = 'main'): number {
     const doomed: Array<string> = []
     for (let i = 0; i < window.localStorage.length; i += 1) {
       const key = window.localStorage.key(i)
-      if (key?.startsWith('hermes_pending_msg_')) doomed.push(key)
+      if (!key?.startsWith('hermes_pending_msg_')) continue
+      // Sirf isi chat ka pending — pehle side Clear doosri chats ke pending
+      // bhi delete kar deta tha.
+      if (key === `hermes_pending_msg_${session}`) { doomed.push(key); continue }
+      try {
+        const parsed = JSON.parse(window.localStorage.getItem(key) || '{}')
+        if (parsed.friendlyId === session || parsed.sessionKey === session) doomed.push(key)
+      } catch { /* doosri chat ka corrupt pending chhoro */ }
     }
     doomed.forEach((key) => window.localStorage.removeItem(key))
     window.dispatchEvent(new CustomEvent(CHAT_CLEARED_EVENT, { detail: { at: now, session } }))

@@ -15,16 +15,20 @@ async function getPool(): Promise<any | null> {
   }
   if (!ready) ready = pool.query(
     'CREATE TABLE IF NOT EXISTS nexora_kv (k text PRIMARY KEY, v jsonb NOT NULL, updated_at timestamptz DEFAULT now())')
-    .then(() => true).catch(() => false)
+    .then(() => true).catch(() => { ready = null; return false })
   return (await ready) ? pool : null
 }
+// DATABASE_URL ho aur pool na mile to khamoshi se null/void nahi — throw,
+// warna caller "DB khaali hai / save ho gaya" samajh kar data ura deta hai.
 export async function pgGet(key: string): Promise<any | null> {
-  const p = await getPool(); if (!p) return null
+  const p = await getPool()
+  if (!p) { if (pgConfigured()) throw new Error('Postgres unavailable'); return null }
   const r = await p.query('SELECT v FROM nexora_kv WHERE k=$1', [key])
   return r.rows[0]?.v ?? null
 }
 export async function pgSet(key: string, v: any): Promise<void> {
-  const p = await getPool(); if (!p) return
+  const p = await getPool()
+  if (!p) { if (pgConfigured()) throw new Error('Postgres unavailable'); return }
   await p.query('INSERT INTO nexora_kv(k,v,updated_at) VALUES($1,$2::jsonb,now()) ON CONFLICT(k) DO UPDATE SET v=$2::jsonb, updated_at=now()',
     [key, JSON.stringify(v)])
 }

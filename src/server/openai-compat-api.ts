@@ -1,5 +1,5 @@
 import { HERMES_API } from './gateway-capabilities'
-import { enrichMessages, wantsSubAgents, spawnBlankSubAgents, logError } from './nexora-brain'
+import { enrichWithGrounding, groundAnswer, wantsSubAgents, spawnBlankSubAgents, logError, stripAgentLeak, validateWorkerResult } from './nexora-brain'
 
 /** Optional bearer token for authenticated OpenAI-compatible endpoints (e.g. Codex OAuth). */
 const BEARER_TOKEN = process.env.HERMES_API_TOKEN || ''
@@ -92,11 +92,19 @@ export async function buildRequestBody(
   }
 }
 
-export function cleanModelText(t:string){ return t
+// Har path (direct stream, worker, ack, fallback) yahin se guzarta hai —
+// agent naam leak yahin rukta hai, sirf worker path par nahi.
+export function cleanModelText(t:string){ return stripAgentLeak(t
   .replace(/<tool_call>[\s\S]*?<\/tool_call>/g,'')
   .replace(/<tool_call>[\s\S]*$/g,'')
   .replace(/<function=[^>]*>[\s\S]*?<\/function>/g,'')
-  .replace(/<\/?tool_call>/g,'') }
+  .replace(/<\/?tool_call>/g,'')) }
+// Caller signal + sakht cap: timeout par asal fetch abort hota hai,
+// peeche quota nahi kharch hota aur write baad mein execute nahi hota.
+export function deadlineSignal(caller: AbortSignal | undefined, capMs: number): AbortSignal {
+  const cap = AbortSignal.timeout(capMs)
+  return caller ? AbortSignal.any([caller, cap]) : cap
+}
 export type StreamChunkType = { type: 'content' | 'reasoning'; text: string }
 
 export async function* parseOpenAIStream(
@@ -155,6 +163,20 @@ export async function* parseOpenAIStream(
   }
 }
 
+// Connector/data (scoped) stream: chunks seedha client ko nahi — pehle
+// poora jawab, grounding check, phir ek saaf chunk. Invent line client
+// tak pohanchti hi nahi. Aam guftagu stream pehle jaisi tez rehti hai.
+async function bufferGrounded(
+  gen: AsyncGenerator<StreamChunkType, void, void>,
+  grounding: { evidence: string; scoped: boolean },
+): Promise<AsyncGenerator<StreamChunkType, void, void>> {
+  let out = ''
+  for await (const chunk of gen) if (chunk.type === 'content') out += chunk.text
+  const finalText = groundAnswer(cleanModelText(out).trim(), grounding.evidence, grounding.scoped)
+    || 'Maazrat Ustad Ji, jawab saaf nahi aaya — dobara poochh lein.'
+  return (async function* () { yield { type: 'content', text: finalText } as StreamChunkType })()
+}
+
 export function openaiChat(
   messages: Array<OpenAICompatMessage>,
   options: OpenAIChatOptions & { stream: true },
@@ -177,8 +199,14 @@ export async function openaiChat(
 
   // Sub-agent calls par enrich skip: worker prompt mein task+search results
   // pehle se hain, dobara tools/search chalana slow + ghalat routing tha.
-  let finalMessages: any = ((options as any).__sub || (typeof (messages as any)?.at?.(-1)?.content==='string' && wantsSubAgents((messages as any).at(-1).content))) ? messages : await enrichMessages(messages as any)
   const lastUserText = [...(messages as any)].reverse().find((m:any)=>m.role==='user')?.content
+  let grounding = { evidence: '', scoped: false }
+  let finalMessages: any = messages
+  if (!(options as any).__sub && !(typeof lastUserText === 'string' && wantsSubAgents(lastUserText))) {
+    const en = await enrichWithGrounding(messages as any, options.signal)
+    finalMessages = en.messages
+    grounding = { evidence: en.evidence, scoped: en.scoped }
+  }
   if (typeof lastUserText==='string' && wantsSubAgents(lastUserText) && !(options as any).__sub) {
     try {
       const call = async (sys:string,user:string) => openaiChat(
@@ -186,89 +214,146 @@ export async function openaiChat(
         {...options, stream:false, __sub:true, maxTokens:700} as any) as Promise<string>
       const sub = await spawnBlankSubAgents(lastUserText, call)
       // Teesri supervisor call nahi — reviewer final seedha jawab hai (tez).
-      const finalText = (sub.review || sub.work).trim() // supervisor khud jawab deta hai, agent naam nahi
+      let finalText = groundAnswer(cleanModelText(sub.review || sub.work), (sub as any).evidence || '', Boolean((sub as any).scoped)) // supervisor khud jawab deta hai, agent naam nahi; evidence se bahar invent gira diya
+      // Promise/ack final reject: wada result ban kar bahar nahi jayega.
+      if (!validateWorkerResult(finalText).ok)
+        finalText = 'Ustad Ji, ye kaam mukammal result ke saath khatam nahi ho saka — wada karke taal nahi raha, saaf bata raha hoon. Dobara bol dein, fresh koshish kar dunga.'
       if (options.stream) {
         return (async function* () { yield { type: 'content', text: finalText } as any })()
       }
       return finalText
-    } catch (e:any) { logError('subagent', e?.message || String(e)); finalMessages = [...finalMessages, {role:'system',content:'Sub-agent fail ho gaya hai. Honestly batao sub-agent fail hua, khud jawab de rahe ho. Jhoot kabhi nahi ke sub-agent ne kaam kiya.'}] }
+    } catch (e:any) { logError('subagent', e?.message || String(e))
+      // Fallback par bhi asal tools + grounding, khaali prompt par invent nahi.
+      try { const en = await enrichWithGrounding(messages as any, options.signal); finalMessages = en.messages; grounding = { evidence: en.evidence, scoped: en.scoped } } catch {}
+      finalMessages = [...finalMessages, {role:'system',content:'Sub-agent fail ho gaya hai. Honestly batao sub-agent fail hua, khud jawab de rahe ho. Jhoot kabhi nahi ke sub-agent ne kaam kiya.'}] }
   }
-  const doFetch = async (msgs: any) => fetch(`${HERMES_API}/v1/chat/completions`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(await buildRequestBody(msgs, options)),
-    signal: options.signal,
-  })
   // Primary brain: ModelScope lighter model (0.5 Magicube/call, ~700 calls/day
   // on 350 Magicube) — deepseek-ai/DeepSeek-V4.1-Flash-1017, benchmark 130.7 tok/s.
   // Groq (HERMES_API) stays as fallback on any ModelScope failure/quota end.
   const hasImage = (finalMessages as any[]).some((m: any) => Array.isArray(m.content) && m.content.some((c: any) => c?.type === 'image_url'))
-  const { getSelection } = await import('./model-selection')
+  const { getSelection, recordActual, getManualKey } = await import('./model-selection')
   const selection = await getSelection().catch(() => null)
-  if (process.env.MODELSCOPE_API_KEY && !hasImage && selection?.provider !== 'groq' && process.env.NEXORA_PRIMARY_PROVIDER !== 'groq') {
+  // Manual provider select = asal asar: wahi base_url + model chalega,
+  // fail ho to Groq fallback (badge par actual sach dikhega).
+  if (selection?.provider === 'manual' && selection.base_url && !hasImage) {
     try {
-      const msModel = selection?.provider === 'modelscope' ? selection.model : 'deepseek-ai/DeepSeek-V4.1-Flash-1017'
+      const b = selection.base_url.replace(/\/$/, '')
+      const mRes = await fetch(b + (b.endsWith('/v1') ? '/chat/completions' : '/v1/chat/completions'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(getManualKey() ? { Authorization: `Bearer ${getManualKey()}` } : {}) },
+        body: JSON.stringify({ model: selection.model, messages: finalMessages, stream: options.stream === true, temperature: options.temperature, max_tokens: (options as any).maxTokens || 1200 }),
+        signal: deadlineSignal(options.signal, options.stream ? 90000 : 45000),
+      })
+      if (mRes.ok) {
+        if (options.stream) { recordActual('manual', selection.model, selection.label); return grounding.scoped ? bufferGrounded(parseOpenAIStream(mRes), grounding) : parseOpenAIStream(mRes) }
+        const data = (await mRes.json()) as any
+        const text = cleanModelText(data.choices?.[0]?.message?.content || '')
+        if (text.trim()) { recordActual('manual', data.model || selection.model, selection.label); return groundAnswer(text.trim(), grounding.evidence, grounding.scoped) }
+        logError('manual-provider', 'empty content, Groq fallback')
+      } else logError('manual-provider', `${mRes.status} — Groq fallback`)
+    } catch (e: any) {
+      if (options.signal?.aborted) throw e // caller abort = ruk jao; cap timeout = Groq fallback
+      logError('manual-provider', `${e?.message || e} — Groq fallback`)
+    }
+  }
+  if (process.env.MODELSCOPE_API_KEY && !hasImage && (selection?.provider === 'modelscope' || !selection) && process.env.NEXORA_PRIMARY_PROVIDER !== 'groq') {
+    try {
+      const msModel = 'deepseek-ai/DeepSeek-V4.1-Flash-1017' // sirf halka Flash, flagship band (Ustad Ji order)
       const msRes = await fetch('https://api-inference.modelscope.ai/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.MODELSCOPE_API_KEY}` },
         body: JSON.stringify({ model: msModel, messages: finalMessages, stream: options.stream === true, temperature: options.temperature, max_tokens: (options as any).maxTokens || 1200 }),
-        signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(30000)]) : AbortSignal.timeout(30000),
+        signal: deadlineSignal(options.signal, options.stream ? 90000 : 45000),
       })
       if (msRes.ok) {
-        if (options.stream) return parseOpenAIStream(msRes)
+        if (options.stream) { recordActual('modelscope', msModel); return grounding.scoped ? bufferGrounded(parseOpenAIStream(msRes), grounding) : parseOpenAIStream(msRes) }
         const data = (await msRes.json()) as any
         const msg = data.choices?.[0]?.message
         const text = cleanModelText(msg?.content || '')
-        if (text.trim()) return text.trim()
+        if (text.trim()) { recordActual('modelscope', data.model || msModel); return groundAnswer(text.trim(), grounding.evidence, grounding.scoped) }
         logError('modelscope', 'empty content, Groq fallback')
       } else {
         const t = await msRes.text().catch(() => '')
         logError('modelscope', `${msRes.status} ${t.slice(0, 200)} — Groq fallback`)
       }
     } catch (e: any) {
-      if (e?.name === 'AbortError') throw e
+      if (options.signal?.aborted) throw e // caller abort = ruk jao; cap timeout = Groq fallback
       logError('modelscope', `${e?.message || e} — Groq fallback`)
     }
   }
-  let response = await doFetch(finalMessages)
-  if (!response.ok) {
+  // Groq select hai to asal call bhi usi model par (pehle default qwen/llama
+  // chalta tha, badge Groq ka jhoot bolta tha).
+  const groqModel = hasImage ? undefined
+    : selection?.provider === 'groq' ? selection.model : 'openai/gpt-oss-20b'
+  let usedModel = groqModel || (process.env.NEXORA_VISION_MODEL || 'qwen/qwen3.8-27b')
+  // Intelligent fallback (halka hi, flagship kabhi nahi): error ki qisam
+  // dekho — 429/5xx/network/timeout/model-gone/empty par agla halka
+  // model, caller ne khud abort kiya ho to koi fallback nahi (quota
+  // bachao), 400 jaisi ghalti par andha retry nahi.
+  const lightFallbacks = (hasImage
+    ? ['meta-llama/llama-4-scout-17b-16e-instruct']
+    : ['llama-3.1-8b-instant', 'openai/gpt-oss-20b']).filter((m) => m !== groqModel)
+  const doGroq = async (msgs: any, model?: string) => fetch(`${HERMES_API}/v1/chat/completions`, {
+    method: 'POST', headers,
+    body: JSON.stringify({ ...(await buildRequestBody(msgs, options)), ...(model ? { model } : {}), max_tokens: (options as any).maxTokens || 1500 }),
+    signal: deadlineSignal(options.signal, options.stream ? 90000 : 45000),
+  })
+  const retryable = (status: number, body: string) =>
+    status === 429 || status >= 500 ||
+    /rate_limit|model_not_found|model_decommissioned|overloaded|temporarily/i.test(body)
+  let response: Response | null = null
+  let lastErr = ''
+  const tried = [groqModel, ...lightFallbacks]
+  for (let i = 0; i < tried.length; i++) {
+    if (options.signal?.aborted) throw new Error('aborted')
+    try {
+      response = await doGroq(finalMessages, tried[i])
+    } catch (e: any) {
+      if (options.signal?.aborted) throw e
+      lastErr = `${e?.name || 'fetch'}: ${e?.message || e}`
+      logError('chat-fallback', `${tried[i] || 'default'} ${lastErr} — agla halka model`)
+      response = null
+      continue
+    }
+    if (response.ok) { usedModel = tried[i] || usedModel; break }
     const peek = await response.clone().text().catch(() => '')
-    if (peek.includes('rate_limit_exceeded') || peek.includes('429')) {
-      for (const fm of ['openai/gpt-oss-120b','qwen/qwen3.8-27b']) {
-        response = await fetch(`${HERMES_API}/v1/chat/completions`, { method: 'POST', headers,
-          body: JSON.stringify({ ...(await buildRequestBody(finalMessages, options)), model: fm, max_tokens: 1500 }), signal: options.signal })
-        if (response.ok) break
-      }
+    lastErr = `${response.status} ${peek.slice(0, 200)}`
+    if (/tool_use_failed|Tool choice is none/.test(peek)) {
+      // Groq gpt-oss kabhi tool call karne ki koshish karta hai jabke
+      // tools diye hi nahi — sakht hidayat ke saath ek retry, phir fallback.
+      try {
+        response = await doGroq([...finalMessages, { role: 'system', content:
+          'IMPORTANT: Do NOT call any tool or function. No tools exist in this chat. Answer in plain text only, using only the COMPOSIO/WEB results already provided above. If no web results were provided, honestly say search results nahi mile — never invent news, facts or links.' }], tried[i])
+        if (response.ok) { usedModel = tried[i] || usedModel; break }
+        lastErr = `${response.status} ${(await response.clone().text().catch(() => '')).slice(0, 200)}`
+      } catch (e: any) { if (options.signal?.aborted) throw e; lastErr = String(e?.message || e); response = null; continue }
     }
-    if (!response.ok && (peek.includes('model_not_found') || peek.includes('model_decommissioned'))) {
-      for (const vm of (hasImage ? ['meta-llama/llama-4-scout-17b-16e-instruct','meta-llama/llama-4-maverick-17b-128e-instruct'] : ['qwen/qwen3.8-27b','openai/gpt-oss-120b'])) {
-        response = await fetch(`${HERMES_API}/v1/chat/completions`, { method: 'POST', headers,
-          body: JSON.stringify({ ...(await buildRequestBody(finalMessages, options)), model: vm }), signal: options.signal })
-        if (response.ok) break
-      }
-    }
+    if (!retryable(response.status, peek)) break
+    logError('chat-fallback', `${tried[i] || 'default'} ${lastErr} — agla halka model`)
   }
-  if (!response.ok) {
-    const text = await response.text().catch(() => '')
-    // Groq gpt-oss kabhi web.run tool call karne ki koshish karta hai jabke
-    // tools diye hi nahi gaye -> 400 tool_use_failed. Ek dafa sakht hidayat
-    // ke saath retry: sirf text jawab, diye gaye results se, invent nahi.
-    if (text.includes('tool_use_failed') || text.includes('Tool choice is none')) {
-      response = await doFetch([...finalMessages, { role: 'system', content:
-        'IMPORTANT: Do NOT call any tool or function. No tools exist in this chat. Answer in plain text only, using only the COMPOSIO/WEB results already provided above. If no web results were provided, honestly say search results nahi mile — never invent news, facts or links.' }])
-      if (!response.ok) {
-        const t2 = await response.text().catch(() => '')
-        logError('chat', `${response.status} ${t2}`); throw new Error(`OpenAI-compatible chat: ${response.status} ${t2}`)
-      }
-    } else {
-      logError('chat', `${response.status} ${text}`); throw new Error(`OpenAI-compatible chat: ${response.status} ${text}`)
-    }
+  if (!response?.ok) {
+    logError('chat', lastErr)
+    throw new Error(`OpenAI-compatible chat: ${lastErr || 'no response'}`)
   }
 
   if (options.stream) {
-    return parseOpenAIStream(response)
+    recordActual('groq', usedModel)
+    return grounding.scoped ? bufferGrounded(parseOpenAIStream(response), grounding) : parseOpenAIStream(response)
   }
 
   const data = (await response.json()) as OpenAIChatCompletionResponse
-  return cleanModelText(data.choices?.[0]?.message?.content ?? '').trim() || 'Maazrat Ustad Ji, jawab saaf nahi aaya — dobara poochh lein.'
+  recordActual('groq', (data as any).model || usedModel)
+  let out = cleanModelText(data.choices?.[0]?.message?.content ?? '').trim()
+  if (!out && !options.signal?.aborted) {
+    for (const fm of lightFallbacks) {
+      try {
+        const r2 = await doGroq(finalMessages, fm)
+        if (!r2.ok) continue
+        const d2 = (await r2.json()) as OpenAIChatCompletionResponse
+        out = cleanModelText(d2.choices?.[0]?.message?.content ?? '').trim()
+        if (out) { recordActual('groq', (d2 as any).model || fm); break }
+      } catch { if (options.signal?.aborted) break }
+    }
+  }
+  return (out && groundAnswer(out, grounding.evidence, grounding.scoped)) || 'Maazrat Ustad Ji, jawab saaf nahi aaya — dobara poochh lein.'
 }

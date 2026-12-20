@@ -16,7 +16,7 @@ const LANGUAGE_ALIASES: Record<string, string> = {
 }
 
 export function normalizeLanguage(language: string): string {
-  const cleaned = language
+  const cleaned = String(language ?? 'text')
     .trim()
     .toLowerCase()
     .replace(/^language-/, '')

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { inflateSync, inflateRawSync } from 'node:zlib'
-import { logError, needsBackgroundAgent, registerBgTask, finishBgTask } from '../../server/nexora-brain'
+import { logError, needsBackgroundAgent, registerBgTask, finishBgTask, stripAgentLeak, validateWorkerResult } from '../../server/nexora-brain'
 import { cleanModelText } from '../../server/openai-compat-api'
 import { HERMES_API } from '../../server/gateway-capabilities'
 import { createFileRoute } from '@tanstack/react-router'
@@ -438,11 +438,15 @@ export const Route = createFileRoute('/api/send-stream')({
         }
 
         const stream = new ReadableStream({
+          // Client disconnect / parallel dusra send: sirf stream band,
+          // generation abort nahi — final jawab SSE/history se aayega.
+          cancel() { streamClosed = true },
           async start(controller) {
             const sendEvent = (event: string, data: unknown) => {
               if (streamClosed) return
               const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
-              controller.enqueue(encoder.encode(payload))
+              try { controller.enqueue(encoder.encode(payload)) }
+              catch { streamClosed = true } // client gaya, kaam peeche jari
             }
 
             closeStream = () => {
@@ -490,81 +494,116 @@ export const Route = createFileRoute('/api/send-stream')({
                   friendlyId: portableFriendlyId,
                 })
 
-                // Persist user message to local store (portable mode)
+                // Persist user message to local store (portable mode).
+                // Id = client idempotency key: double POST/retry same id
+                // se rukta hai, asal repeat (nayi key) show hota hai.
                 ensureLocalSession(portableSessionKey)
+                const idempotencyKey =
+                  typeof body.idempotencyKey === 'string' &&
+                  /^[A-Za-z0-9_-]{8,128}$/.test(body.idempotencyKey)
+                    ? body.idempotencyKey
+                    : randomUUID()
                 appendLocalMessage(portableSessionKey, {
-                  id: randomUUID(),
+                  id: idempotencyKey,
                   role: 'user',
                   content: message,
                   timestamp: Date.now(),
                 })
 
                 try {
-                  const userContent = await buildMultimodalContent(
-                    message,
-                    attachments,
-                  )
                   // SUPERVISOR FLOW (Ustad Ji): har task/info par instantly
                   // background sub-agent, supervisor free — ack foran, asal
                   // kaam peeche, result khud chat mein follow-up message.
-                  if (needsBackgroundAgent(message, Boolean(attachments?.length))) {
+                  // Attachment par ack SE PEHLE file/transcribe bilkul nahi:
+                  // pehle buildMultimodalContent 60s tak ack rokta tha.
+                  const hasAttachment = Boolean(attachments?.length)
+                  if (needsBackgroundAgent(message, hasAttachment)) {
                     const bg = registerBgTask(message, portableSessionKey)
                     // Sequence guard: result kabhi ack se pehle chat mein
                     // nahi aayega, chahe worker ack se tez khatam ho jaye.
                     let ackTs = 0
                     let releaseResult!: () => void
                     const ackReady = new Promise<void>((r) => { releaseResult = r })
-                    const stripAgentNames = (t: string) => t
-                      .replace(/^.*Agent-\d+[^\n]*done[^\n]*\n+/gim, '')
-                      .replace(/Agent-\d+\s*(result)?:?/gi, '')
-                      .trim()
+                    const publishResult = async (text: string, ok: boolean) => {
+                      await ackReady
+                      const ts = Math.max(Date.now(), ackTs + 1)
+                      appendLocalMessage(portableSessionKey, { id: bg.id, role: 'assistant', content: text, timestamp: ts })
+                      finishBgTask(bg.id, ok)
+                      publishChatEvent('message', { message: { id: bg.id, role: 'assistant', timestamp: ts, createdAt: new Date(ts).toISOString(), content: [{ type: 'text', text }] }, sessionKey: portableSessionKey, source: 'nexora-supervisor' })
+                    }
                     const workerPromise = (async () => {
+                      // Asal AbortController timeout: 120s par fetch/tool
+                      // chain abort, peeche quota/write nahi chalta.
+                      const workerAbort = new AbortController()
+                      const workerTimer = setTimeout(() => workerAbort.abort(new Error('worker timeout 120s')), 120000)
                       try {
-                        const reply = await Promise.race([openaiChat([...history, { role: 'user', content: userContent }] as any, { model: typeof body.model === 'string' ? body.model : undefined, stream: false, sessionId: portableSessionKey } as any) as unknown as Promise<string>, new Promise<string>((_,rej)=>setTimeout(()=>rej(new Error('worker timeout 120s')),120000))])
-                        const finalText = stripAgentNames(String(reply || '')) || 'Result khaali aaya, dobara try karein.'
-                        await ackReady
-                        const ts = Math.max(Date.now(), ackTs + 1)
-                        appendLocalMessage(portableSessionKey, { id: bg.id, role: 'assistant', content: finalText, timestamp: ts })
-                        finishBgTask(bg.id, true)
-                        publishChatEvent('message', { message: { id: bg.id, role: 'assistant', timestamp: ts, createdAt: new Date(ts).toISOString(), content: [{ type: 'text', text: finalText }] }, sessionKey: portableSessionKey, source: 'nexora-supervisor' })
+                        const userContent = await buildMultimodalContent(message, attachments)
+                        const callWorker = (extra: string) => openaiChat(
+                          [...history, { role: 'user', content: extra ? `${typeof userContent === 'string' ? userContent : message}\n${extra}` : userContent }] as any,
+                          { model: typeof body.model === 'string' ? body.model : undefined, stream: false, sessionId: portableSessionKey, signal: workerAbort.signal } as any) as unknown as Promise<string>
+                        let finalText = stripAgentLeak(String(await callWorker('') || ''))
+                        // Validation: ack/promise result reject, ek sakht
+                        // retry, phir bhi promise ho to honest fail —
+                        // wada kabhi final result nahi banta.
+                        if (!validateWorkerResult(finalText).ok && !workerAbort.signal.aborted) {
+                          finalText = stripAgentLeak(String(await callWorker('STRICT: pichla jawab wada/ack tha, reject ho gaya. Ab asal mukammal result isi jawab mein do. Wada bilkul nahi, agent ka naam bilkul nahi. Na ho sake to exact wajah isi jawab mein.') || ''))
+                        }
+                        if (!validateWorkerResult(finalText).ok)
+                          finalText = 'Ustad Ji, ye kaam mukammal result ke saath khatam nahi ho saka — wada karke taal nahi raha, saaf bata raha hoon. Dobara bol dein, fresh koshish kar dunga.'
+                        await publishResult(finalText, true)
                       } catch (e:any) {
-                        finishBgTask(bg.id, false)
-                        const fail = `Ustad Ji, ye kaam fail ho gaya: ${e?.message || e}. Dobara bol dein, phir kar dunga.`
-                        await ackReady
-                        const ts = Math.max(Date.now(), ackTs + 1)
-                        appendLocalMessage(portableSessionKey, { id: bg.id, role: 'assistant', content: fail, timestamp: ts })
-                        publishChatEvent('message', { message: { id: bg.id, role: 'assistant', timestamp: ts, createdAt: new Date(ts).toISOString(), content: [{ type: 'text', text: fail }] }, sessionKey: portableSessionKey, source: 'nexora-supervisor' })
-                      }
+                        const timedOut = workerAbort.signal.aborted
+                        const fail = timedOut
+                          ? 'Ustad Ji, ye kaam waqt par mukammal nahi hua aur rok diya gaya hai — peeche kuch execute nahi hoga. Dobara bol dein, phir kar dunga.'
+                          : `Ustad Ji, ye kaam fail ho gaya: ${e?.message || e}. Dobara bol dein, phir kar dunga.`
+                        await publishResult(fail, false)
+                      } finally { clearTimeout(workerTimer) }
                     })()
-                    // Supervisor ack hardcoded nahi: task samajh kar apne
-                    // alfaaz mein, user ki zubaan mein (halka model, 2.5s cap,
-                    // fail ho to topic-wise mukhtalif fallback).
+                    // Ack: attachment par FORAN (model ka intezar nahi),
+                    // baqi par halka model 2.5s asal abort cap ke saath,
+                    // fail ho to intelligent fallback (zubaan + topic).
                     let ack = ''
-                    try {
-                      ack = await Promise.race([
-                        openaiChat([
+                    if (hasAttachment) {
+                      const names = (attachments || []).map((a: any) => String(a?.name || a?.fileName || '')).filter(Boolean)
+                      const what = names.length ? ` (${names.slice(0, 2).join(', ')})` : ''
+                      ack = message.trim()
+                        ? `Mil gaya Ustad Ji${what} — parh kar isi par jawab deta hoon. Aap agli baat karein, main yahin hoon.`
+                        : `Mil gaya Ustad Ji${what} — dekh kar batata hoon. Aap agli baat karein, main yahin hoon.`
+                    } else {
+                      const ackAbort = new AbortController()
+                      const ackTimer = setTimeout(() => ackAbort.abort(new Error('ack-timeout')), 2500)
+                      try {
+                        ack = await openaiChat([
                           { role: 'system', content: `Tum Nexora supervisor ho, Ustad Ji se baat kar rahe ho. Roman Urdu ya English, jo zubaan user ne use ki. Sirf 1-2 short lines: uski asal baat samajh kar confirm karo ke tum usi par kaam kar rahe ho aur yahin free ho agli baat ke liye, agent ka naam bilkul mat lo, lage tum khud jawab de rahe ho. Result ka dawa mat karo, sawal mat poochho, har dafa naye alfaaz.` },
                           { role: 'user', content: message },
-                        ] as any, { stream: false, __sub: true, maxTokens: 80 } as any) as Promise<string>,
-                        new Promise<string>((_, rej) => setTimeout(() => rej(new Error('ack-timeout')), 2500)),
-                      ])
-                      ack = String(ack || '').trim().slice(0, 320)
-                    } catch { ack = '' }
-                    if (!ack) {
-                      const topic = /mail|email/i.test(message) ? 'mail wala kaam' : /repo|github/i.test(message) ? 'GitHub wala kaam' : /instagram|facebook|tiktok/i.test(message) ? 'account wala kaam' : /schedule|job|reminder/i.test(message) ? 'schedule wala kaam' : 'ye kaam'
-                      ack = `Yes Ustad Ji, working — ${topic} dekh raha hoon. Aap agli baat karein, jawab aate hi yahin dunga.`
+                        ] as any, { stream: false, __sub: true, maxTokens: 80, signal: ackAbort.signal } as any) as Promise<string>
+                        ack = stripAgentLeak(String(ack || '')).slice(0, 320)
+                      } catch { ack = '' } finally { clearTimeout(ackTimer) }
                     }
-                    ack = ack.replace(/Agent-\d+\s*(result)?:?/gi,'').trim()
+                    if (!ack) {
+                      // Intelligent fallback: zubaan pehchano, topic exact.
+                      const english = /\b(the|please|create|send|check|what|how|make|write|post|draft|story)\b/i.test(message) && !/\b(karo|banao|lagao|bhejo|batao|hai|hain|mera|meri)\b/i.test(message)
+                      const topic = /draft/i.test(message) ? 'draft' : /story/i.test(message) ? 'story' : /mail|email/i.test(message) ? 'mail' : /repo|github/i.test(message) ? 'GitHub' : /instagram|facebook|tiktok/i.test(message) ? 'account' : /schedule|job|reminder/i.test(message) ? 'schedule' : /search|research|khabar|news/i.test(message) ? 'search' : /post|reel|publish/i.test(message) ? 'post' : ''
+                      ack = english
+                        ? `On it, Ustad Ji${topic ? ` — ${topic} work started` : ''}. Keep talking, I will drop the result right here.`
+                        : `Yes Ustad Ji, ${topic ? `${topic} wala kaam ` : 'ye kaam '}shuru kar diya hai. Aap agli baat karein, jawab aate hi yahin dunga.`
+                    }
+                    ack = stripAgentLeak(ack)
                     const ackId = randomUUID()
                     ackTs = Date.now()
                     appendLocalMessage(portableSessionKey, { id: ackId, role: 'assistant', content: ack, timestamp: ackTs })
                     releaseResult()
+                    // Parallel send mein pehla stream abort ho chuka ho to
+                    // ack SSE se pohanchta hai; normal client ko stream se
+                    // milta hai, duplicate bubble nahi banta.
+                    if (streamClosed) publishChatEvent('message', { message: { id: ackId, role: 'assistant', timestamp: ackTs, createdAt: new Date(ackTs).toISOString(), content: [{ type: 'text', text: ack }] }, sessionKey: portableSessionKey, source: 'nexora-supervisor' })
                     sendEvent('chunk', { text: ack, fullReplace: true, sessionKey: portableSessionKey, runId })
                     sendEvent('done', { state: 'complete', sessionKey: portableSessionKey, runId, message: { id: ackId, role: 'assistant', timestamp: ackTs, createdAt: new Date(ackTs).toISOString(), content: [{ type: 'text', text: ack }] } })
                     closeStream()
                     void workerPromise
                     return
                   }
+                  const userContent = await buildMultimodalContent(message, attachments)
                   const portableMessages: Array<OpenAICompatMessage> = [
                     ...history,
                     {
@@ -602,21 +641,31 @@ export const Route = createFileRoute('/api/send-stream')({
                   }
 
                   // Persist assistant response to local store (portable mode)
+                  const replyId = randomUUID()
+                  const replyTs = Date.now()
                   if (accumulated) {
                     appendLocalMessage(portableSessionKey, {
-                      id: randomUUID(),
+                      id: replyId,
                       role: 'assistant',
                       content: accumulated,
-                      timestamp: Date.now(),
+                      timestamp: replyTs,
                     })
+                    // Parallel send ne ye stream abort kar diya tha to
+                    // final jawab SSE se pohanchta hai, gum nahi hota.
+                    if (streamClosed) publishChatEvent('message', { message: { id: replyId, role: 'assistant', timestamp: replyTs, createdAt: new Date(replyTs).toISOString(), content: [{ type: 'text', text: accumulated }] }, sessionKey: portableSessionKey, source: 'nexora-supervisor' })
                   }
 
+                  // Done bina id/timestamp nahi: wahi identity jo history
+                  // mein hai, taake dedup/sort asal repeat na khaye.
                   sendEvent('done', {
                     state: 'complete',
                     sessionKey: portableSessionKey,
                     runId,
                     message: {
+                      id: replyId,
                       role: 'assistant',
+                      timestamp: replyTs,
+                      createdAt: new Date(replyTs).toISOString(),
                       content: [{ type: 'text', text: accumulated }],
                     },
                   })

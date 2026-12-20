@@ -8,7 +8,7 @@ export function useChatStream(opts: {
   enabled?: boolean
   onReconnect?: () => void
   onSilentTimeout?: (ms: number) => void
-  onUserMessage?: (message: any, source?: string) => void
+  onUserMessage?: (message: any, source?: string, sessionKey?: string) => void
   onApprovalRequest?: (approval: Record<string, unknown>) => void
   onCompactionStart?: () => void
   onCompactionEnd?: () => void
@@ -26,9 +26,20 @@ export function useChatStream(opts: {
     es.addEventListener('message', (ev: MessageEvent) => {
       try {
         const data = JSON.parse(ev.data)
-        if (data?.source !== 'nexora-subagent') return
-        processEvent({ type: 'message', message: data.message, sessionKey: data.sessionKey || 'main', transport: 'chat-events' } as any)
-        cbRef.current.onUserMessage?.(data.message, data.source)
+        // Server asal mein ye teen sources bhejta hai: supervisor result,
+        // schedule job complete, sub-agent. Sirf subagent accept karne se
+        // baqi do drop ho jate thay, sirf history poll bachata tha.
+        if (!['nexora-subagent', 'nexora-supervisor', 'nexora-schedule'].includes(data?.source)) return
+        if (!data.message || typeof data.message !== 'object') return
+        // Dusri chat ka result is chat mein nahi: session match lazmi
+        // (bus filter ke ilawa replay/race par bhi guard).
+        const eventSessionKey =
+          typeof data.sessionKey === 'string' && data.sessionKey
+            ? data.sessionKey
+            : 'main'
+        if (eventSessionKey !== opts.sessionKey) return
+        processEvent({ type: 'message', message: data.message, sessionKey: eventSessionKey, transport: 'chat-events' } as any)
+        cbRef.current.onUserMessage?.(data.message, data.source, eventSessionKey)
       } catch {}
     })
     return () => es.close()

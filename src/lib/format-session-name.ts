@@ -64,7 +64,7 @@ export function formatSessionKey(key: string): string {
 }
 
 function titleCase(s: string): string {
-  return s
+  return String(s ?? '')
     .replace(/[-_]/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase())
     .trim()

@@ -109,7 +109,12 @@ export function ChatPanel() {
 
   const handleNewChat = useCallback(() => {
     setForcedSession(null)
-    setChatPanelSessionKey('new')
+    // P0: 'new' portable mode mein Main chat par gir jata tha (panel ka
+    // new-chat message seedha Main mein). Full route jaisa asal side id
+    // foran banao — message usi side thread mein jayega, Main saaf rahega.
+    setChatPanelSessionKey(
+      `side-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+    )
   }, [setChatPanelSessionKey])
 
   const handleSelectSession = useCallback(

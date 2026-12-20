@@ -35,6 +35,7 @@ const KNOWN_CHANNELS = [
 ]
 
 function stripChannelPrefix(text: string): string {
+  if (typeof text !== 'string') return ''
   const match = text.match(CHANNEL_PREFIX_REGEX)
   if (!match) return text
   const bracket = match[1] ?? ''
@@ -52,7 +53,7 @@ function stripChannelPrefix(text: string): string {
  * and [Telegram/Signal/etc ...] headers, leaving just the user's text.
  */
 function cleanUserText(raw: string): string {
-  let text = raw
+  let text = typeof raw === 'string' ? raw : ''
 
   // Remove "Conversation info (untrusted metadata):" headers + JSON block
   // Format: "Conversation info (untrusted metadata):\n```json\n{...}\n```\n\n"
@@ -102,7 +103,7 @@ function cleanUserText(raw: string): string {
 export function textFromMessage(msg: ChatMessage): string {
   const parts = Array.isArray(msg.content) ? msg.content : []
   let raw = parts
-    .map((part) => (part.type === 'text' ? String(part.text ?? '') : ''))
+    .map((part) => (part?.type === 'text' ? String(part.text ?? '') : ''))
     .join('')
     .trim()
 
@@ -133,7 +134,7 @@ export function textFromMessage(msg: ChatMessage): string {
 export function getToolCallsFromMessage(
   msg: ChatMessage,
 ): Array<ToolCallContent> {
-  const parts = Array.isArray(msg.content) ? msg.content : []
+  const parts = Array.isArray(msg?.content) ? msg.content : []
   return parts.filter(
     (part): part is ToolCallContent => part.type === 'toolCall',
   )
@@ -148,39 +149,17 @@ export function findToolResultForCall(
   )
 }
 
-function normalizeTimestamp(value: unknown): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    if (value < 1_000_000_000_000) return value * 1000
-    return value
-  }
-  if (typeof value === 'string') {
-    const parsed = Date.parse(value)
-    if (!Number.isNaN(parsed)) return parsed
-  }
-  return null
-}
-
-export function getMessageTimestamp(message: ChatMessage): number {
-  const candidates = [
-    (message as any).createdAt,
-    (message as any).created_at,
-    (message as any).timestamp,
-    (message as any).__receiveTime,
-    (message as any).__createdAt,
-    (message as any).time,
-    (message as any).ts,
-  ]
-
-  for (const candidate of candidates) {
-    const normalized = normalizeTimestamp(candidate)
-    if (normalized) return normalized
-  }
-
-  // Bina time wala message har render par Date.now() le kar end par
-  // koodta tha aur sequence bigaadta tha. 0 stable hai: history
-  // index / asal order tie-break karega.
-  return 0
-}
+// Message time + chronology sort ek hi jagah: @/lib/message-time.
+// Bina-time sort mein top par nahi jata; getMessageTimestamp ka 0
+// sirf clear-filter/display compat ke liye hai.
+export {
+  compareMessagesChronologically,
+  getMessageTimestamp,
+  getMessageTimestampOrNull,
+  normalizeMessageTimestamp,
+  safeIsoTimestamp,
+  sortMessagesChronologically,
+} from '@/lib/message-time'
 
 function deriveTitleStatus(
   label?: string,

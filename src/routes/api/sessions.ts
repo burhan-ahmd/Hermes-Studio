@@ -16,6 +16,7 @@ import {
 import {
   deleteLocalSession,
   ensureLocalSession,
+  getLocalSession,
   listLocalSessions,
   toLocalSessionSummary,
   updateLocalSessionTitle,
@@ -138,7 +139,8 @@ export const Route = createFileRoute('/api/sessions')({
             typeof body.sessionKey === 'string' ? body.sessionKey.trim() : ''
           const rawFriendlyId =
             typeof body.friendlyId === 'string' ? body.friendlyId.trim() : ''
-          const sessionKey = rawSessionKey || rawFriendlyId
+          // Asal local id friendlyId hai — resolved/canonical key par rename gum hota tha.
+          const sessionKey = (rawFriendlyId && getLocalSession(rawFriendlyId) ? rawFriendlyId : rawSessionKey || rawFriendlyId)
           const label =
             typeof body.label === 'string' ? body.label.trim() : undefined
           if (sessionKey && label) {

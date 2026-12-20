@@ -7,7 +7,9 @@ import {
 import { HugeiconsIcon } from '@hugeicons/react'
 import {
   getMessageTimestamp,
+  getMessageTimestampOrNull,
   getToolCallsFromMessage,
+  sortMessagesChronologically,
   textFromMessage,
 } from '../utils'
 import { MessageItem } from './message-item'
@@ -118,6 +120,7 @@ const TOOL_EMOJIS: Record<string, string> = {
 }
 
 function getToolEmoji(name: string): string {
+  if (typeof name !== 'string' || !name) return '⚡'
   if (TOOL_EMOJIS[name]) return TOOL_EMOJIS[name]
   if (name.includes('search')) return '🔍'
   if (name.includes('read') || name.includes('Read')) return '📖'
@@ -131,6 +134,7 @@ function getToolEmoji(name: string): string {
 }
 
 function getToolVerb(name: string): string {
+  if (typeof name !== 'string' || !name) return 'Working'
   if (name.includes('search')) return 'Searching'
   if (name.includes('read') || name.includes('Read')) return 'Reading'
   if (name.includes('write') || name.includes('Write') || name.includes('edit'))
@@ -169,7 +173,7 @@ function ToolCallCard({ name, phase }: { name: string; phase: string }) {
       : `${elapsed}s`
   const emoji = getToolEmoji(name)
   const verb = getToolVerb(name)
-  const displayName = name.replace(/_/g, ' ')
+  const displayName = String(name || 'tool').replace(/_/g, ' ')
 
   return (
     <div
@@ -465,76 +469,7 @@ function shouldHideSystemInjectedUserMessage(text: string): boolean {
   )
 }
 
-function getChronologyRank(message: ChatMessage): number {
-  const role =
-    typeof message.role === 'string' ? message.role.toLowerCase() : ''
-  const content = Array.isArray(message.content) ? message.content : []
-  const hasToolCalls =
-    content.some((part) => part.type === 'toolCall') ||
-    (Array.isArray((message as any).streamToolCalls) &&
-      (message as any).streamToolCalls.length > 0) ||
-    (Array.isArray((message as any).__streamToolCalls) &&
-      (message as any).__streamToolCalls.length > 0)
-
-  if (role === 'user') return 0
-  if (role === 'assistant' && hasToolCalls) return 1
-  if (role === 'tool' || role === 'toolresult' || role === 'tool_result')
-    return 2
-  if (role === 'assistant') return 3
-  return 4
-}
-
-function sortMessagesChronologically(
-  messages: Array<ChatMessage>,
-): Array<ChatMessage> {
-  return messages
-    .map((message, index) => ({ message, index }))
-    .sort((left, right) => {
-      const leftTimestamp = getMessageTimestamp(left.message)
-      const rightTimestamp = getMessageTimestamp(right.message)
-      if (leftTimestamp !== rightTimestamp)
-        return leftTimestamp - rightTimestamp
-
-      const leftRank = getChronologyRank(left.message)
-      const rightRank = getChronologyRank(right.message)
-      if (leftRank !== rightRank) return leftRank - rightRank
-
-      const leftHistoryIndex =
-        typeof (left.message as any).__historyIndex === 'number'
-          ? (left.message as any).__historyIndex
-          : undefined
-      const rightHistoryIndex =
-        typeof (right.message as any).__historyIndex === 'number'
-          ? (right.message as any).__historyIndex
-          : undefined
-      if (
-        leftHistoryIndex !== undefined &&
-        rightHistoryIndex !== undefined &&
-        leftHistoryIndex !== rightHistoryIndex
-      ) {
-        return leftHistoryIndex - rightHistoryIndex
-      }
-
-      const leftRealtimeSequence =
-        typeof (left.message as any).__realtimeSequence === 'number'
-          ? (left.message as any).__realtimeSequence
-          : undefined
-      const rightRealtimeSequence =
-        typeof (right.message as any).__realtimeSequence === 'number'
-          ? (right.message as any).__realtimeSequence
-          : undefined
-      if (
-        leftRealtimeSequence !== undefined &&
-        rightRealtimeSequence !== undefined &&
-        leftRealtimeSequence !== rightRealtimeSequence
-      ) {
-        return leftRealtimeSequence - rightRealtimeSequence
-      }
-
-      return left.index - right.index
-    })
-    .map(({ message }) => message)
-}
+// Chronology sort canonical hai: ../utils -> @/lib/message-time
 
 type MessageSearchMatch = {
   stableId: string
@@ -548,6 +483,7 @@ type DisplayEntry = {
 }
 
 function escapeAttributeSelector(value: string): string {
+  value = String(value ?? '')
   if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
     return CSS.escape(value)
   }
@@ -1902,33 +1838,12 @@ function getStableMessageId(message: ChatMessage, index: number): string {
     }
   }
 
-  const timestamp = getRawMessageTimestamp(message)
+  const timestamp = getMessageTimestampOrNull(message)
   if (timestamp) {
     return `${message.role ?? 'assistant'}-${timestamp}-${index}`
   }
 
   return `${message.role ?? 'assistant'}-${index}`
-}
-
-function getRawMessageTimestamp(message: ChatMessage): number | null {
-  const candidates = [
-    (message as any).createdAt,
-    (message as any).created_at,
-    (message as any).timestamp,
-    (message as any).time,
-    (message as any).ts,
-  ]
-  for (const candidate of candidates) {
-    if (typeof candidate === 'number' && Number.isFinite(candidate)) {
-      if (candidate < 1_000_000_000_000) return candidate * 1000
-      return candidate
-    }
-    if (typeof candidate === 'string') {
-      const parsed = Date.parse(candidate)
-      if (!Number.isNaN(parsed)) return parsed
-    }
-  }
-  return null
 }
 
 function areChatMessageListEqual(

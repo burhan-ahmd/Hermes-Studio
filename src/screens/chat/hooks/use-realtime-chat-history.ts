@@ -134,6 +134,14 @@ export function useRealtimeChatHistory({
   const queryClient = useQueryClient()
   const effectiveFriendlyId = portableMode ? 'main' : friendlyId
   const effectiveSessionKey = portableMode ? 'main' : sessionKey
+  // SSE asal dekhi ja rahi chat par subscribe ho: side chat ka supervisor
+  // result sessionKey=side se publish hota hai, 'main' filter usay bus
+  // par hi drop kar deta tha (sirf poll bachata tha).
+  const viewedSessionKey = portableMode
+    ? friendlyId && friendlyId !== 'new'
+      ? friendlyId
+      : 'main'
+    : sessionKey
   const [lastCompletedRunAt, setLastCompletedRunAt] = useState<number | null>(
     null,
   )
@@ -174,8 +182,8 @@ export function useRealtimeChatHistory({
   }, [backfillHistory, effectiveSessionKey, enabled])
 
   const { connectionState, lastError, reconnect } = useChatStream({
-    sessionKey: effectiveSessionKey === 'new' ? undefined : effectiveSessionKey,
-    enabled: enabled && effectiveSessionKey !== 'new',
+    sessionKey: viewedSessionKey === 'new' ? undefined : viewedSessionKey,
+    enabled: enabled && viewedSessionKey !== 'new',
     onReconnect: useCallback(() => {
       void backfillHistory()
     }, [backfillHistory]),
@@ -186,7 +194,15 @@ export function useRealtimeChatHistory({
       [backfillHistory],
     ),
     onUserMessage: useCallback(
-      (message: ChatMessage, source?: string) => {
+      (message: ChatMessage, source?: string, eventSessionKey?: string) => {
+        // Result usi chat ke cache mein jaye jis ka hai (side != main).
+        const targetSessionKey = eventSessionKey || viewedSessionKey
+        const targetFriendlyId = portableMode
+          ? targetSessionKey
+          : effectiveFriendlyId
+        const targetKey = portableMode
+          ? targetSessionKey
+          : effectiveSessionKey
         // Filter internal system messages (pre-compaction flushes, heartbeat
         // prompts, subagent announcements) — these should never appear in the
         // chat UI. The chat-store has its own filter, but this callback
@@ -214,7 +230,7 @@ export function useRealtimeChatHistory({
 
         // When we receive a user message from an external channel,
         // append it to the query cache immediately for instant display
-        if (effectiveSessionKey && effectiveSessionKey !== 'new') {
+        if (targetKey && targetKey !== 'new') {
           // Early-exit dedup: if the SSE echo has no clientId AND its text
           // content (or attachment signature) matches an existing optimistic
           // user message in the cache, skip the append — the optimistic entry
@@ -237,8 +253,8 @@ export function useRealtimeChatHistory({
             const hasContent = echoText.length > 0 || echoAttachSig.length > 0
             if (hasContent) {
               const key = chatQueryKeys.history(
-                effectiveFriendlyId,
-                effectiveSessionKey,
+                targetFriendlyId,
+                targetKey,
               )
               const cached =
                 queryClient.getQueryData<Record<string, unknown>>(key)
@@ -275,8 +291,8 @@ export function useRealtimeChatHistory({
 
           appendHistoryMessage(
             queryClient,
-            effectiveFriendlyId,
-            effectiveSessionKey,
+            targetFriendlyId,
+            targetKey,
             {
               ...message,
               __realtimeSource: source,
@@ -290,7 +306,9 @@ export function useRealtimeChatHistory({
         effectiveFriendlyId,
         effectiveSessionKey,
         onUserMessage,
+        portableMode,
         queryClient,
+        viewedSessionKey,
       ],
     ),
     onDone: useCallback(

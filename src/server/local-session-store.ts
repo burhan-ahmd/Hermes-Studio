@@ -1,6 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { getRedisClient, getRedisClientSync } from './redis-client'
+import {
+  normalizeMessageTimestamp,
+  safeIsoTimestamp,
+} from '../lib/message-time'
 
 const DATA_DIR = join(process.cwd(), '.runtime')
 const SESSIONS_FILE = join(DATA_DIR, 'local-sessions.json')
@@ -94,11 +98,7 @@ async function loadFromRedis(client: import('ioredis').Redis): Promise<void> {
       })
     }
 
-    // Merge: prefer Redis data (more recent) over file data
-    store = {
-      sessions: { ...store.sessions, ...sessions },
-      messages: { ...store.messages, ...messages },
-    }
+    mergeRemoteSessions(sessions, messages)
   } catch {
     // Redis load failed — stick with file data
   }
@@ -148,6 +148,31 @@ async function deleteSessionFromRedis(
   }
 }
 
+// Clear/delete/rename bootstrap se pehle ho to remote merge unhein
+// resurrect/revert na kare (side Clear Redis/PG se wapas aa jata tha).
+const _clearedAt = new Map<string, number>()
+const _deletedSessions = new Set<string>()
+function mergeRemoteSessions(remoteSessions: Record<string, LocalSession>, remoteMessages: Record<string, Array<LocalMessage>>): void {
+  for (const [id, remote] of Object.entries(remoteSessions || {})) {
+    if (_deletedSessions.has(id)) continue
+    const local = store.sessions[id]
+    const cleared = _clearedAt.get(id) || 0
+    if (!local) {
+      store.sessions[id] = remote
+      store.messages[id] = cleared && cleared >= (remote.updatedAt || 0) ? [] : (remoteMessages[id] || [])
+      continue
+    }
+    // Naya (updatedAt) jeetega — rename bootstrap par revert nahi hoga.
+    if ((remote.updatedAt || 0) > (local.updatedAt || 0) && !cleared) store.sessions[id] = remote
+    if (cleared && cleared >= (remote.updatedAt || 0)) { store.messages[id] = []; continue }
+    const byId = new Map<string, LocalMessage>()
+    for (const m of remoteMessages[id] || []) byId.set(m.id || `${m.timestamp}:${m.content}`, m)
+    for (const m of store.messages[id] || []) byId.set(m.id || `${m.timestamp}:${m.content}`, m)
+    store.messages[id] = [...byId.values()].sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0)).slice(-MAX_MESSAGES_PER_SESSION)
+    if (store.sessions[id]) store.sessions[id].messageCount = store.messages[id].length
+  }
+}
+
 // Bootstrap: load from file immediately, then connect shared Redis client.
 // If REDIS_URL is set but Redis isn't ready yet (common in Docker during
 // container startup), retry with exponential backoff before giving up.
@@ -155,7 +180,7 @@ loadFromDisk()
 void (async () => {
   if (process.env.DATABASE_URL) {
     try { const { pgGet } = await import('./pg-store'); const remote = await pgGet('nexora:sessions:v1')
-      if (remote?.sessions) { store = { sessions: { ...store.sessions, ...remote.sessions }, messages: { ...store.messages, ...remote.messages } }; console.log('[session-store] Render Postgres backend active') }
+      if (remote?.sessions) { mergeRemoteSessions(remote.sessions, remote.messages || {}); console.log('[session-store] Render Postgres backend active') }
     } catch {}
   }
   if (!process.env.REDIS_URL) return // no Redis configured — skip entirely
@@ -225,7 +250,8 @@ export function updateLocalSessionTitle(
 ): void {
   const session = store.sessions[sessionId]
   if (session) {
-    session.title = title
+    // Main ka naam permanent 'Main Chat' — rename flicker/revert band.
+    session.title = sessionId === 'main' ? 'Main Chat' : title
     session.updatedAt = Date.now()
     saveToDisk()
     if (getRedisClientSync()) void saveSessionToRedis(getRedisClientSync()!, session)
@@ -239,6 +265,7 @@ export function touchLocalSession(sessionId: string): void {
 
 export function deleteLocalSession(sessionId: string): void {
   if (sessionId === 'main') return // Main chat permanent, delete kabhi nahi
+  _deletedSessions.add(sessionId)
   delete store.sessions[sessionId]
   delete store.messages[sessionId]
   saveToDisk()
@@ -257,14 +284,25 @@ export function archiveMainSession(): string | null {
   saveToDisk(); return id
 }
 export function clearLocalMessages(sessionId: string): void {
+  _clearedAt.set(sessionId, Date.now())
   store.messages[sessionId] = []
   const session = store.sessions[sessionId]
-  if (session) { session.messageCount = 0; session.title = null; session.updatedAt = Date.now() }
+  // Rename mehfooz — Clear pehle title null karke manual naam mita deta tha.
+  if (session) { session.messageCount = 0; if (sessionId === 'main') session.title = 'Main Chat'; session.updatedAt = Date.now() }
   saveToDisk()
+  const redis = getRedisClientSync()
+  if (redis) {
+    // Redis messages bhi delete — warna restart/merge par wapas aa jate thay.
+    void redis.del(`${REDIS_PREFIX}:messages:${sessionId}`).catch(() => {})
+    if (session) void saveSessionToRedis(redis, session)
+  }
 }
 
 export function getLocalMessages(sessionId: string): Array<LocalMessage> {
-  return store.messages[sessionId] ?? []
+  // Kharab/null stored entry poori history crash na kare.
+  return (store.messages[sessionId] ?? []).filter(
+    (m) => m && typeof m === 'object',
+  )
 }
 
 export function appendLocalMessage(
@@ -274,10 +312,14 @@ export function appendLocalMessage(
   ensureLocalSession(sessionId)
   if (!store.messages[sessionId]) store.messages[sessionId] = []
   // Result ek dafa: same id dobara append nahi (SSE + poll duplicate band).
-  if (message.id && store.messages[sessionId].some((m) => m.id === message.id)) return
-  // Duplicate band: same user message 15s ke andar dobara append nahi
-  // (double POST / retry se 'Acha' do dafa show hota tha).
-  if (message.role === 'user' && store.messages[sessionId].some((m) => m.role === 'user' && m.content === message.content && Math.abs((m.timestamp||0) - (message.timestamp||0)) < 15000)) return
+  // Text-window dedup nahi: asal repeat ('Acha' dobara) show hoga.
+  // Double POST/retry identity se rukta hai — user id = client
+  // idempotency key (send-stream), retry par wahi id aata hai.
+  if (!message || typeof message !== 'object') return
+  // Content hamesha string: undefined/object history mein .replace crash karta tha.
+  if (typeof message.content !== 'string')
+    message = { ...message, content: message.content == null ? '' : String(message.content) }
+  if (message.id && store.messages[sessionId].some((m) => m?.id === message.id)) return
   store.messages[sessionId].push(message)
   if (store.messages[sessionId].length > MAX_MESSAGES_PER_SESSION) {
     store.messages[sessionId] = store.messages[sessionId].slice(
@@ -289,7 +331,7 @@ export function appendLocalMessage(
     session.messageCount = store.messages[sessionId].length
     session.updatedAt = Date.now()
     // Side chat auto-rename pehle message se; Main chat ka naam hamesha Main chat.
-    if (sessionId === 'main') session.title = 'Main chat'
+    if (sessionId === 'main') session.title = 'Main Chat'
     else if (!session.title && message.role === 'user' && message.content?.trim()) {
       session.title = message.content.trim().replace(/\s+/g, ' ').slice(0, 60)
     }
@@ -307,7 +349,7 @@ export function toLocalSessionSummary(
   const msgs = store.messages[session.id] || []
   const firstUser = msgs.find((m) => m.role === 'user')?.content?.trim().replace(/\s+/g, ' ')
   const lastMsg = [...msgs].reverse().find((m) => m.content?.trim())?.content?.trim().replace(/\s+/g, ' ')
-  const title = session.id === 'main' ? 'Main chat' : (session.title || (firstUser ? firstUser.slice(0, 60) : 'Side chat'))
+  const title = session.id === 'main' ? 'Main Chat' : (session.title || (firstUser ? firstUser.slice(0, 60) : 'Side chat'))
   return {
     key: session.id,
     friendlyId: session.id,
@@ -322,8 +364,9 @@ export function toLocalSessionSummary(
     totalTokens: 0,
     message_count: msgs.length,
     messageCount: msgs.length,
-    createdAt: new Date(session.createdAt).toISOString(),
-    updatedAt: new Date(session.updatedAt).toISOString(),
+    // Corrupt/huge time par RangeError se poori history crash nahi hogi.
+    createdAt: safeIsoTimestamp(session.createdAt),
+    updatedAt: safeIsoTimestamp(session.updatedAt),
     source: 'local',
   }
 }
@@ -334,27 +377,30 @@ export function toLocalChatMessage(
   index: number,
 ): Record<string, unknown> {
   const content: Array<Record<string, unknown>> = []
+  const text = typeof msg?.content === 'string' ? msg.content : msg?.content == null ? '' : String(msg.content)
 
-  if (msg.role === 'tool') {
+  if (msg?.role === 'tool') {
     content.push({
       type: 'tool_result',
       toolCallId: msg.toolCallId,
       toolName: msg.toolName,
-      text: msg.content || '',
+      text,
     })
   } else {
-    if (msg.content) {
-      content.push({ type: 'text', text: msg.content })
+    if (text) {
+      content.push({ type: 'text', text })
     }
   }
 
   return {
-    id: msg.id,
-    role: msg.role,
+    id: msg?.id,
+    role: msg?.role || 'assistant',
     content,
-    text: msg.content || '',
-    timestamp: msg.timestamp,
-    createdAt: new Date(msg.timestamp).toISOString(),
+    text,
+    // Invalid time => bina-time (sort history index/position rakhega),
+    // RangeError se history API crash nahi hogi.
+    timestamp: normalizeMessageTimestamp(msg?.timestamp) ?? undefined,
+    createdAt: safeIsoTimestamp(msg?.timestamp),
     __historyIndex: index,
     source: 'local',
   }

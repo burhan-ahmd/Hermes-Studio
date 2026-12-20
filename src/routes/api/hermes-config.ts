@@ -231,6 +231,19 @@ export const Route = createFileRoute('/api/hermes-config')({
         await ensureGatewayProbed()
         const body = (await request.json()) as Record<string, unknown>
 
+        // Model/provider select EK hi system se: model-selection (asal brain).
+        // Purana config.yaml wala raasta select revert/be-asar tha.
+        const cfgIn = (body.config && typeof body.config === 'object') ? body.config as Record<string, unknown> : null
+        if (cfgIn && ('model' in cfgIn || 'provider' in cfgIn)) {
+          const { getSelection, setSelection } = await import('../../server/model-selection')
+          const cur = await getSelection()
+          const provider = String(cfgIn.provider || cur.provider)
+          const model = typeof cfgIn.model === 'string' ? cfgIn.model
+            : (cfgIn.model && typeof cfgIn.model === 'object' ? String((cfgIn.model as any).default || '') : cur.model)
+          try { await setSelection(provider, model) }
+          catch (e: any) { return Response.json({ ok: false, error: e.message }, { status: 400 }) }
+          delete cfgIn.model; delete cfgIn.provider; delete cfgIn.base_url
+        }
         // Handle config updates
         if (body.config && typeof body.config === 'object') {
           const current = readConfig()
@@ -286,7 +299,7 @@ export const Route = createFileRoute('/api/hermes-config')({
 
         return Response.json({
           ok: true,
-          message: 'Config updated. Restart Hermes to apply changes.',
+          message: 'Saved — select foran asal brain par apply ho gaya.',
         })
       },
     },

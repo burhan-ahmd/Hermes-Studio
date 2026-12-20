@@ -1,8 +1,10 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { getRedisClient, getRedisClientSync } from './redis-client'
+import { accountRoleSync } from './accounts'
 
 const TOKENS_KEY = 'hermes:studio:tokens'
 const TOKEN_USER_KEY = 'hermes:studio:token:user'
+const TOKEN_ROLE_KEY = 'hermes:studio:token:role'
 const TOKEN_TTL_S = 30 * 24 * 60 * 60 // 30 days
 
 /**
@@ -15,6 +17,7 @@ const validTokens = new Set<string>()
  * Map of token -> userId for user identity tracking.
  */
 const tokenToUserId = new Map<string, string>()
+const tokenToRole = new Map<string, string>()
 
 // On startup load persisted tokens from Redis into the in-memory Set
 void getRedisClient().then(async (client) => {
@@ -26,6 +29,8 @@ void getRedisClient().then(async (client) => {
     for (const [token, userId] of Object.entries(userMappings)) {
       tokenToUserId.set(token, userId)
     }
+    const roleMappings = await client.hgetall(TOKEN_ROLE_KEY).catch(() => ({} as Record<string,string>))
+    for (const [token, role] of Object.entries(roleMappings)) tokenToRole.set(token, role)
     if (tokens.length > 0) {
       console.log(`[auth] Loaded ${tokens.length} session token(s) from Redis`)
     }
@@ -44,11 +49,12 @@ export function generateSessionToken(): string {
 /**
  * Store a session token as valid, optionally associated with a user.
  */
-export function storeSessionToken(token: string, userId?: string): void {
+export function storeSessionToken(token: string, userId?: string, role?: string): void {
   validTokens.add(token)
   if (userId) {
     tokenToUserId.set(token, userId)
   }
+  if (role) tokenToRole.set(token, role)
   const client = getRedisClientSync()
   if (client) {
     void client.sadd(TOKENS_KEY, token).then(() =>
@@ -57,6 +63,7 @@ export function storeSessionToken(token: string, userId?: string): void {
     if (userId) {
       void client.hset(TOKEN_USER_KEY, token, userId)
     }
+    if (role) void client.hset(TOKEN_ROLE_KEY, token, role)
   }
 }
 
@@ -80,10 +87,12 @@ export function getUserIdFromToken(token: string): string | undefined {
 export function revokeSessionToken(token: string): void {
   validTokens.delete(token)
   tokenToUserId.delete(token)
+  tokenToRole.delete(token)
   const client = getRedisClientSync()
   if (client) {
     void client.srem(TOKENS_KEY, token)
     void client.hdel(TOKEN_USER_KEY, token)
+    void client.hdel(TOKEN_ROLE_KEY, token)
   }
 }
 
@@ -170,8 +179,16 @@ export function isAuthenticated(request: Request): boolean {
   if (!token) {
     return false
   }
-
-  return isValidSessionToken(token)
+  if (!isValidSessionToken(token)) return false
+  // P0 owner gate: account token sirf owner role par chalega. Pehle role
+  // kahin check hi nahi hota tha — doosra signup (member) bhi har API par
+  // full owner access le leta tha. Bina userId wala token purana
+  // HERMES_PASSWORD rasta hai (owner khud), wo chalta rahega. Role record
+  // na ho (purana token) to account store se confirm, warna band.
+  const userId = tokenToUserId.get(token)
+  if (!userId) return true
+  const role = tokenToRole.get(token) || accountRoleSync(userId)
+  return role === 'owner'
 }
 
 export function requireLocalOrAuth(request: Request): boolean {

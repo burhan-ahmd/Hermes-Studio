@@ -23,13 +23,13 @@ const GENERIC_TITLE_PATTERNS = [
 ]
 
 function isGenericTitle(title: string): boolean {
-  const trimmed = title.trim()
+  const trimmed = String(title ?? '').trim()
   if (!trimmed || trimmed === 'New Session') return true
   return GENERIC_TITLE_PATTERNS.some((pattern) => pattern.test(trimmed))
 }
 
 function truncateTitle(value: string): string {
-  const normalized = value.replace(/\s+/g, ' ').trim()
+  const normalized = String(value ?? '').replace(/\s+/g, ' ').trim()
   if (normalized.length <= MAX_TITLE_LENGTH) return normalized
   return `${normalized.slice(0, MAX_TITLE_LENGTH - 1).trimEnd()}…`
 }

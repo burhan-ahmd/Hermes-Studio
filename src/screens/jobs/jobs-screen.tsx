@@ -37,10 +37,12 @@ import {
 
 const QUERY_KEY = ['hermes', 'jobs'] as const
 
-function formatNextRun(nextRun?: string | null): string {
+function formatNextRun(nextRun?: string | null, paused = false): string {
+  if (paused) return 'paused'
   if (!nextRun) return '—'
   try {
     const d = new Date(nextRun)
+    if (Number.isNaN(d.getTime())) return '—'
     const now = new Date()
     const diffMs = d.getTime() - now.getTime()
     if (diffMs < 0) return 'overdue'
@@ -63,7 +65,7 @@ function formatRunTimestamp(value?: string | null): string {
 }
 
 function getOutputPreview(content: string): string {
-  const normalized = content.replace(/\s+/g, ' ').trim()
+  const normalized = String(content ?? '').replace(/\s+/g, ' ').trim()
   if (normalized.length <= 200) return normalized
   return `${normalized.slice(0, 200).trimEnd()}…`
 }
@@ -229,7 +231,7 @@ function JobCard({
           <div className="mb-2 flex flex-wrap items-center gap-3 text-[10px] text-[var(--theme-muted)]">
             <span>{job.schedule_display || 'custom'}</span>
             <span>·</span>
-            <span>Next: {formatNextRun(job.next_run_at)}</span>
+            <span>Next: {formatNextRun(job.next_run_at, isPaused)}</span>
             <span>·</span>
             <span>Last: {formatRunTimestamp(job.last_run_at)}</span>
             {job.skills && job.skills.length > 0 && (

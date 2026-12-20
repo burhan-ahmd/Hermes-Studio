@@ -41,6 +41,14 @@ function formatFull(timestamp: number): string {
 }
 
 export function MessageTimestamp({ timestamp }: MessageTimestampProps) {
+  // Bina-time/invalid par 1970 ya RangeError nahi, kuch show hi nahi.
+  if (
+    !Number.isFinite(timestamp) ||
+    timestamp <= 0 ||
+    timestamp > 8_640_000_000_000_000
+  ) {
+    return null
+  }
   const shortLabel = formatShort(timestamp)
   const fullLabel = formatFull(timestamp)
 

@@ -40,6 +40,11 @@ type ConnectionStatus = {
   chatReady: boolean
   modelConfigured: boolean
   activeModel: string
+  selectedModel?: string
+  selectedProvider?: string
+  actualModel?: string
+  actualProvider?: string
+  fallback?: boolean
   chatMode: 'enhanced-hermes' | 'portable' | 'disconnected'
   capabilities: Record<string, boolean>
   hermesUrl: string
@@ -53,8 +58,10 @@ export const Route = createFileRoute('/api/connection-status')({
         if (authResult !== true) return authResult as unknown as Response
 
         const caps = await ensureGatewayProbed()
-        const { getSelection } = await import('../../server/model-selection')
-        const activeModel = (await getSelection()).model
+        const { getSelection, getActual } = await import('../../server/model-selection')
+        const sel = await getSelection()
+        const act = await getActual().catch(() => null)
+        const activeModel = act?.model || sel.model
         const modelConfigured = Boolean(activeModel)
 
         const chatReady = caps.chatCompletions
@@ -105,6 +112,11 @@ export const Route = createFileRoute('/api/connection-status')({
           chatReady,
           modelConfigured,
           activeModel,
+          selectedModel: sel.model,
+          selectedProvider: sel.provider,
+          actualModel: act?.model || '',
+          actualProvider: act?.provider || '',
+          fallback: act?.fallback ?? false,
           chatMode: getChatMode(),
           capabilities: {
             health: caps.health,

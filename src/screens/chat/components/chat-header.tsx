@@ -13,7 +13,7 @@ import { InspectorToggleButton } from '@/components/inspector/inspector-panel'
 import { openHamburgerMenu } from '@/components/mobile-hamburger-menu'
 
 function toTitleCase(value: string): string {
-  return value
+  return String(value ?? '')
     .replace(/[_-]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
@@ -21,7 +21,7 @@ function toTitleCase(value: string): string {
 }
 
 function formatMobileSessionTitle(rawTitle: string): string {
-  const title = rawTitle.trim()
+  const title = String(rawTitle ?? '').trim()
   if (!title) return 'New Chat'
 
   const normalized = title.toLowerCase()
@@ -201,7 +201,7 @@ function ChatHeaderComponent({
     return () => window.clearTimeout(id)
   }, [isEditingTitle])
 
-  const canRenameTitle = Boolean(onRenameTitle && !isMobile)
+  const canRenameTitle = Boolean(onRenameTitle && !isMobile && activeFriendlyId !== 'main')
 
   const startTitleEdit = useCallback(() => {
     if (!canRenameTitle || renamingTitle) return
@@ -425,7 +425,13 @@ function ChatHeaderComponent({
                     />
                   </div>
                   <div className="max-h-60 overflow-y-auto p-1">
+                    <button type="button"
+                      onClick={() => { setSessionPopoverOpen(false); setSessionSearch(''); onSelectSession?.('new') }}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-sm text-left font-semibold border-b border-[var(--theme-border)] hover:bg-[var(--theme-panel)] transition-colors">
+                      ＋ New side chat
+                    </button>
                     {sessions
+                      .filter((s) => s.friendlyId !== 'main' && s.key !== 'main')
                       .filter((s) => {
                         if (!sessionSearch.trim()) return true
                         const q = sessionSearch.toLowerCase()
@@ -472,9 +478,9 @@ function ChatHeaderComponent({
                           </button>
                         )
                       })}
-                    {sessions.length === 0 && (
+                    {sessions.filter((s) => s.friendlyId !== 'main' && s.key !== 'main').length === 0 && (
                       <p className="px-3 py-4 text-sm text-neutral-400">
-                        No sessions
+                        No side chats — upar se New side chat banayein
                       </p>
                     )}
                   </div>

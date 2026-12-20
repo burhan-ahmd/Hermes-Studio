@@ -1673,7 +1673,9 @@ function HermesConfigSection({
   const [availableProviders, setAvailableProviders] = useState<
     Array<{ id: string; label: string; connected: boolean; base_url: string; note: string; models: Array<{ id: string }>; selected: boolean }>
   >([])
-  const [activeSel, setActiveSel] = useState<{ provider: string; model: string } | null>(null)
+  const [activeSel, setActiveSel] = useState<{ provider: string; model: string; label?: string } | null>(null)
+  const [actualSel, setActualSel] = useState<{ provider: string; model: string; label?: string; fallback: boolean } | null>(null)
+  const [selectMsg, setSelectMsg] = useState('')
   const [manualName, setManualName] = useState('')
   const [manualBase, setManualBase] = useState('')
   const [manualModels, setManualModels] = useState<string[]>([])
@@ -1704,6 +1706,7 @@ function HermesConfigSection({
         const result: any = await res.json()
         if (result.providers?.length) setAvailableProviders(result.providers)
         if (result.active) setActiveSel(result.active)
+        setActualSel(result.actual || null)
       }
     } catch {}
     setLoadingModels(false)
@@ -1715,8 +1718,8 @@ function HermesConfigSection({
       body: JSON.stringify({ action: 'select', provider, model }),
     })
     const d: any = await res.json().catch(() => ({}))
-    if (res.ok && d.active) { setActiveSel(d.active); void fetchModelsForProvider() }
-    else setFetchMsg(d.error || 'Select fail ho gaya')
+    if (res.ok && d.active) { setActiveSel(d.active); setActualSel(null); setSelectMsg(`✓ Select ho gaya: ${d.active.provider} · ${d.active.model} — pehli call par asal confirm hoga`); void fetchModelsForProvider() }
+    else setSelectMsg(d.error || 'Select fail ho gaya')
   }, [fetchModelsForProvider])
 
   useEffect(() => {
@@ -1868,6 +1871,12 @@ function HermesConfigSection({
         icon={SourceCodeSquareIcon}
       >
         <div className="flex w-full flex-col gap-3">
+          {selectMsg && <p className="rounded-xl border border-[var(--theme-border)] px-3 py-2 text-xs font-medium">{selectMsg}</p>}
+          {actualSel?.fallback && (
+            <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+              ⚠ Fallback chal raha hai — asal mein abhi: {actualSel.label || actualSel.provider} · {actualSel.model} (selected: {activeSel?.label || activeSel?.provider} · {activeSel?.model})
+            </p>
+          )}
           {availableProviders.map((prov) => (
             <div key={prov.id} className="rounded-2xl border border-[var(--theme-border)] bg-[var(--theme-bg)] p-4">
               <div className="flex flex-wrap items-center gap-2">
@@ -1876,7 +1885,12 @@ function HermesConfigSection({
                   {prov.connected ? '🟢 API key connected' : '⚪ Not connected'}
                 </span>
                 {activeSel?.provider === prov.id && (
-                  <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[11px] font-semibold text-indigo-600">✓ Abhi ye chal raha hai</span>
+                  <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[11px] font-semibold text-indigo-600">
+                    {actualSel && !actualSel.fallback && actualSel.provider === prov.id ? '✓ Abhi ye chal raha hai' : actualSel?.fallback ? '✓ Selected (fallback chal raha hai)' : '✓ Selected — pehli call par confirm hoga'}
+                  </span>
+                )}
+                {actualSel?.fallback && actualSel.provider === prov.id && (
+                  <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700">● Asal mein ye chal raha hai: {actualSel.model}</span>
                 )}
               </div>
               <p className="mt-1 font-mono text-[11px] opacity-60">{prov.base_url}</p>
@@ -1890,7 +1904,7 @@ function HermesConfigSection({
                     onChange={(e) => { if (e.target.value) void selectModel(prov.id, e.target.value) }}
                     className={`${selectClassName} mt-1 font-mono`}
                   >
-                    <option value="">{activeSel?.provider === prov.id ? activeSel.model : '— select karein —'}</option>
+                    {activeSel?.provider !== prov.id && <option value="">— select karein —</option>}
                     {prov.models.map((m) => (
                       <option key={m.id} value={m.id}>{m.id}</option>
                     ))}
@@ -1905,11 +1919,11 @@ function HermesConfigSection({
 
           <div className="rounded-2xl border border-dashed border-[var(--theme-border)] p-4">
             <p className="text-sm font-bold">Manual Provider add karein</p>
-            <p className="mt-1 text-xs opacity-70">Provider naam + Base URL + API key likhein, button saaray models fetch kar dega. Key store nahi hoti.</p>
+            <p className="mt-1 text-xs opacity-70">Provider naam + Base URL + API key likhein, models fetch honge. Model select karte hi ye provider asal brain ban jayega — key sirf server par mehfooz store hogi, kabhi wapas show nahi hogi.</p>
             <div className="mt-3 flex w-full max-w-sm flex-col gap-2">
               <Input value={manualName} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setManualName(e.target.value)} placeholder="Provider naam (e.g. My Provider)" />
               <Input value={manualBase} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setManualBase(e.target.value)} placeholder="Base URL (https://…/v1)" className="font-mono text-sm" />
-              <Input type="password" value={manualKeyInput} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setManualKeyInput(e.target.value)} placeholder="API key (store nahi hoti)" className="font-mono text-sm" />
+              <Input type="password" value={manualKeyInput} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setManualKeyInput(e.target.value)} placeholder="API key (select par server par store hogi)" className="font-mono text-sm" />
               <Button size="sm" disabled={loadingModels} onClick={async () => {
                 setLoadingModels(true); setFetchMsg(''); setManualModels([])
                 try {
@@ -1923,8 +1937,21 @@ function HermesConfigSection({
               }}>{loadingModels ? 'Fetching...' : 'Fetch Models'}</Button>
               {fetchMsg && <p className="text-xs">{fetchMsg}</p>}
               {manualModels.length > 0 && (
-                <select className={`${selectClassName} font-mono`} defaultValue="">
-                  <option value="">— {manualModels.length} models, select karein —</option>
+                <select className={`${selectClassName} font-mono`} defaultValue="" disabled={loadingModels}
+                  onChange={async (e) => {
+                    const model = e.target.value; if (!model) return
+                    setLoadingModels(true); setSelectMsg('')
+                    try {
+                      const res = await fetch('/api/nexora/providers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'select-manual', name: manualName || 'Custom', base_url: manualBase, api_key: manualKeyInput, model }) })
+                      const d: any = await res.json().catch(() => ({}))
+                      if (!res.ok || !d.active) throw new Error(d.error || 'Select fail ho gaya')
+                      setActiveSel(d.active); setActualSel(null); setManualKeyInput('')
+                      setSelectMsg(`✓ Manual provider select ho gaya: ${d.active.label} · ${d.active.model} — ab asal call yahin jayegi`)
+                      void fetchModelsForProvider()
+                    } catch (err: any) { setSelectMsg(err.message) }
+                    setLoadingModels(false)
+                  }}>
+                  <option value="">— {manualModels.length} models, select karein (asal asar hoga) —</option>
                   {manualModels.map((id) => <option key={id} value={id}>{id}</option>)}
                 </select>
               )}
