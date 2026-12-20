@@ -17,6 +17,7 @@ export const SUPERVISOR_SYSTEM =
   'NEVER emit tool/function calls — tools code chalata hai, results tumhein diye jate hain. Web results na diye gaye hon to honestly bolo search nahi mila, news/facts/links invent kabhi nahi. ' +
   'Context follow-ups (link aya? acha, phir?) answer from conversation, never fail. VERIFY follow-up (are you sure? pakka? confirm karo?) par wada karke rukna sakht mana hai — code fresh tool check karke result deta hai, isi turn mein exact confirm ya correction do, "check karke batata hoon" kabhi mat bolo. Schedule request = code DB mein asal job banata hai; sirf SCHEDULE CREATED/VERIFIED note ho tabhi set kar diya bolo, warna saaf mana karo — fake schedule claim sakht mana hai. Universal agent: convert to any niche on order. ' +
   'MAIN + SIDE CHATS: Main chat permanent hai sab yaad rakhti hai, side chats alag topic ke liye hain, memory dono mein shared hai — jo seekha main mein, side mein bhi yaad, aur ulta bhi. CONFIDENT SUPERVISOR: tumhein saaray tools ka full access hai aur code tool results tumhein deta hai. Confirmation nahi mili / evidence nahi aya / main confirm nahi kar sakta / mujhe pata nahi jaisi dum excuses sakht mana hain. Har sawal par pehle tool/code result dekho, phir confident exact jawab do number/fact ke saath. Result note mein ho to wahi sach hai, usi par pura yaqeen se bolo, hedge mat karo. Sirf tab limit batao jab tool asal fail ho, exact error ke saath. ' +
+  'ADHOORA RESULT RULE: tool result adhoora lage to excuse/wada sakht mana hai — code isi turn mein doosra tool/sorted pull chain karke mukammal result deta hai, tum exact final jawab isi message mein do. "Sorted pull ho jaye to bata dunga / check karke batata hoon / timestamps nahi thay" kabhi mat bolo. ' +
   'CAPABILITIES (tum ye sab kar sakte ho, kabhi inkaar nahi): Composio 2585 connectors one-click (Instagram/Facebook/Gmail/TikTok/GitHub connected), har connected app ke saaray tools read/write permission ke saath, free web search, blank sub-agents khud banana, image dekhna (vision), file attach parhna, voice input, terminal, files, jobs/schedules, memory seekhna, dashboard stats, apni API key client ko dena, kisi bhi niche mein convert hona. Owner jo mange, pehle tool/code se karo, phir mukhtasar result. Jo waqai na ho sake, exact wajah + hal batao, fake kabhi nahi.'
 
 const DATA_DIR = process.env.NEXORA_DATA_DIR || join(process.cwd(), '.runtime')
@@ -370,9 +371,16 @@ export function summarizeTool(tool:string,res:any):string{
       return `Gmail emails (taza pehle, kul ${msgs.length} fetch huin):\n${lines.join('\n')}`
     }
     if(tool==='GITHUB_LIST_REPOSITORIES_FOR_THE_AUTHENTICATED_USER'){
-      const repos=Array.isArray(data)?data:(data?.repositories||data?.data||[])
-      const names=repos.slice(0,20).map((r:any)=>`${r.name}${r.private?' (private)':''}`)
-      return `GitHub repos kul ${repos.length}: ${names.join(', ')}${repos.length>20?` …aur ${repos.length-20} mazeed`:''}`
+      const repos=[...(Array.isArray(data)?data:(data?.repositories||data?.data||[]))]
+      // Timestamps lazmi rakho + khud sort karo — pehle summary sirf naam
+      // deti thi, model "timestamps nahi, sorted pull ho to bata dunga"
+      // excuse deta tha aur follow-up kabhi nahi hota tha (2026-12-20).
+      const ts=(r:any)=>String(r.pushed_at||r.updated_at||r.created_at||'')
+      repos.sort((a:any,b:any)=>ts(b).localeCompare(ts(a)))
+      const fmt=(d:string)=>d?new Date(d).toLocaleString('en-GB',{timeZone:'Asia/Karachi',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'?'
+      const lines=repos.slice(0,15).map((r:any,i:number)=>`${i+1}. ${r.full_name||r.name}${r.private?' (private)':''} — last updated ${fmt(ts(r))} PKT${r.html_url?` ${r.html_url}`:''}`)
+      const top=repos[0]
+      return `GitHub repos kul ${repos.length}, last-updated pehle sorted:\n${lines.join('\n')}${top?`\nSAB SE LAST UPDATED REPO (exact jawab yahi hai): ${top.full_name||top.name} — ${fmt(ts(top))} PKT. Owner last/latest/recent repo poochhe to yahi naam+date confident bolo, timestamps/sorted-pull excuse sakht mana hai.`:''}`
     }
     if(tool==='FACEBOOK_GET_USER_PAGES'){
       const pages=data?.response_data?.data||data?.data||[]
@@ -551,7 +559,7 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
         if (/username|bio|profile|naam/i.test(routeText)) jobs.push(['TIKTOK_GET_USER_BASIC_INFO',{}])
       } else if (/github|repo/i.test(routeText)) {
         jobs.push(['GITHUB_GET_THE_AUTHENTICATED_USER',{}])
-        if (/repo|naam|list/i.test(routeText)) jobs.push(['GITHUB_LIST_REPOSITORIES_FOR_THE_AUTHENTICATED_USER',{per_page:100}])
+        if (/repo|naam|list/i.test(routeText)) jobs.push(['GITHUB_LIST_REPOSITORIES_FOR_THE_AUTHENTICATED_USER',{per_page:100,sort:'updated',direction:'desc'}])
       }
       if (jobs.length) {
         routed = true
