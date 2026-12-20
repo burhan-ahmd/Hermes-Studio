@@ -128,7 +128,7 @@ const UA={'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/53
 // Roman Urdu filler hatao, khabar->news waghera, taake search engine samjhe.
 export function cleanQuery(text:string){
   let q=' '+text.toLowerCase()+' '
-  q=q.replace(/\b(internet par|web par|online|search karke|search karo|search kar|dhoond kar|dhoondo|pata karo|maloom karo|batao|bata do|bataein|mujhe|mere|meri|mera|kya hai|kya hain|hai|hain|ho|kar do|karo|please|zara|ek sub-?agent banao|sub-?agent se hi kaam karwao|sub-?agent|agent banao|jo|aur|bhi|do|dein|chahiye)\b/g,' ')
+  q=q.replace(/\b(internet par|web par|online|search karke|search karo|search kar|dhoond kar|dhoondo|pata karo|maloom karo|batao|bata do|bataein|mujhe|mere|meri|mera|kya hai|kya hain|hai|hain|ho|kar do|karo|please|zara|ek sub-?agent banao|sub-?agent se hi kaam karwao|sub-?agent|agent banao|jo|aur|bhi|do|dein|chahiye|naam|wajah|batae|bataen|research|karke|karwao|kaam|list banao)\b/g,' ')
   q=q.replace(/\b(chhoti|report|asaan|har|point|saath|source|link|lazmi|detail|mein|par|ke|ka|ki|se|wala|wali)\b/g,' ').replace(/\bmauqay\b|\bmauqa\b/g,'opportunities')
   q=q.replace(/\bkhabar\b|\bakhbar\b/g,'news').replace(/\baaj ki\b|\baaj\b/g,'today').replace(/\bsab se\b/g,'').replace(/\bbehtareen\b/g,'best')
   q=q.replace(/[?؟!.,:;"]/g,' ').replace(/\s+/g,' ').trim()
@@ -165,6 +165,12 @@ async function ddgSearch(q:string,n:number){
   while((m=re.exec(html))&&out.length<n){ let u=m[1].replace(/&amp;/g,'&'); const ud=u.match(/uddg=([^&]+)/); if(ud)u=decodeURIComponent(ud[1]); out.push({title:strip(m[2]).slice(0,180),url:u,snippet:strip(m[3]||'').slice(0,280)}) }
   return out
 }
+function relevantOnly(query:string,out:any[]){
+  const kw=query.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>3&&!/news|today|latest|best|search/.test(w))
+  if(!kw.length||!out.length) return out
+  const rel=out.filter(r=>kw.some(k=>(r.title+' '+r.snippet+' '+r.url).toLowerCase().includes(k)))
+  return rel.length?rel:[]
+}
 export async function webSearch(q:string,n=6){ bumpStat('web')
   const query=cleanQuery(q)
   // Brave primary (DDG 202 bot-challenge, Bing datacenter par kamzor — asal test)
@@ -172,7 +178,7 @@ export async function webSearch(q:string,n=6){ bumpStat('web')
     const out:any[]=[]; const re=/<a[^>]+href="(https?:\/\/[^"]+)"[^>]*class="[^"]*\bl1\b[^"]*"[^>]*>[\s\S]*?<div class="title search-snippet-title[^"]*" title="([^"]*)"[\s\S]*?(?:<div class="generic-snippet[^>]*>[\s\S]*?<span[^>]*>([\s\S]*?)<\/span>)?/g; let m
     while((m=re.exec(html))&&out.length<n){ const url=m[1].replace(/&amp;/g,'&'); if(/search\.brave\.com/.test(url)) continue
       out.push({title:strip(m[2]).slice(0,180),url,snippet:strip(m[3]||'').slice(0,300)}) }
-    if(out.length) return out
+    const rel=relevantOnly(query,out); if(rel.length) return rel
   }catch{}
   const isNews=/news|khabar|akhbar|today|latest/i.test(q)
   const jobs=isNews?[gnewsSearch(query,n),ddgSearch(query,n),bingSearch(query,n)]:[gnewsSearch(query,n),ddgSearch(query,n),bingSearch(query,n)]
@@ -180,7 +186,7 @@ export async function webSearch(q:string,n=6){ bumpStat('web')
   const out:any[]=[]; const seen=new Set<string>()
   for(const r of settled){ if(r.status!=='fulfilled') continue
     for(const it of r.value){ if(it?.url&&!seen.has(it.url)){ seen.add(it.url); out.push(it) } } }
-  return out.slice(0,n)
+  return relevantOnly(query,out).slice(0,n)
 }
 
 // ---- Tool routing (read-only direct, write gated by permissions) ----
