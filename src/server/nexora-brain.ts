@@ -190,6 +190,14 @@ const ROUTES: Array<[RegExp,string,any]> = [
   [/tiktok/i,'TIKTOK_GET_USER_PROFILE',{}],
   [/github|repo/i,'GITHUB_GET_THE_AUTHENTICATED_USER',{}],
 ]
+// Tool result ka mukhtasar asal khulasa (raw bara JSON model ko nahi)
+export function summarizeTool(tool:string,res:any){
+  try{
+    const str=JSON.stringify(res)
+    const ids=[...new Set(str.match(/r-[A-Za-z0-9_-]{6,}/g)||[])].slice(0,3)
+    return (ids.length?`ids=${ids.join(',')} `:'')+str.slice(0,3000)
+  }catch{ return String(res).slice(0,1000) }
+}
 export async function enrichMessages(messages:Array<{role:string;content:any}>) {
   const lastUser = [...messages].reverse().find(m=>m.role==='user')
   const text = typeof lastUser?.content==='string'?lastUser.content:Array.isArray(lastUser?.content)?lastUser.content.filter((c:any)=>c?.type==='text').map((c:any)=>c.text).join(' '):''
@@ -346,9 +354,12 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
         if (!isOn) extra += `\n${slug} connected nahi hai. Honestly batao ke Connectors page se one-click connect karein, fake data kabhi nahi.`
         else {
           const { tools } = await composioTools(slug)
-          const words = text.toLowerCase().split(/[^a-z]+/).filter(w=>w.length>3)
+          const words = effText.replace(/["“][^"”]*["”]/g,' ').toLowerCase().split(/[^a-z]+/).filter(w=>w.length>3)
           const WRITE_RE = /CREATE|SEND|POST|PUBLISH|REPLY|UPLOAD|UPDATE|DELETE|ADD|SET/
-          const scored = tools.map((t:any)=>{ const hay=(t.slug+' '+t.description).toLowerCase(); let sc=words.filter(w=>hay.includes(w)).length; if(writeIntent && WRITE_RE.test(t.slug)) sc+=3; if(!writeIntent && WRITE_RE.test(t.slug)) sc-=3; return {t,sc} }).sort((a:any,b:any)=>b.sc-a.sc)
+          const scored = tools.map((t:any)=>{ const hay=(t.slug+' '+t.description).toLowerCase(); let sc=words.filter(w=>hay.includes(w)).length; if(writeIntent && WRITE_RE.test(t.slug)) sc+=3; if(!writeIntent && WRITE_RE.test(t.slug)) sc-=3
+            if(/draft/i.test(effText) && /CREATE.*DRAFT|DRAFT.*CREATE/.test(t.slug)) sc+=6
+            if(/DELETE/.test(t.slug) && !/delete|hatao|remove/i.test(effText.replace(/["“][^"”]*["”]/g,' '))) sc-=6
+            return {t,sc} }).sort((a:any,b:any)=>b.sc-a.sc)
           const pick = scored[0]?.t
           if (writeIntent && !(pick && scored[0].sc > 0)) {
             const perm = load().permissions[slug]?.write || 'ask'
@@ -363,12 +374,14 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
               else if (perm === 'ask' && !approvedFollowUp) extra += `\nWRITE APPROVAL REQUIRED: tool ${pick.slug} ready hai lekin permission Ask hai. Execute nahi kiya. Owner se ek line mein poochho: "Allow karun to abhi ${slug} par ye kar dun?" Exact content jo bhejna/post karna hai wo dikhao.`
               else {
                 const quoted = effText.match(/["“]([^"”]{2,500})["”]/)?.[1] || effText.split(/:\s*/).slice(1).join(': ') || effText
+                const subjM = effText.match(/subject[:\s]+["“]([^"”]+)["”]/i)?.[1] || effText.match(/subject[:\s]+([^,\n]+)/i)?.[1]?.trim()
+                const bodyM = effText.match(/body[:\s]+["“]?([^"”\n]+)["”]?/i)?.[1]?.trim()
                 const args:any = {}
                 for (const k of (pick.params||[])) {
                   if (k==='user_id' || k==='is_html') continue
                   else if (/draft_id|_id$|^id$/.test(k)) { const m=effText.match(/r-[A-Za-z0-9_-]{6,}/)?.[0] || effText.match(/\bid\s*[:=]\s*([A-Za-z0-9_-]{6,})/i)?.[1]; if(m) args[k]=m }
-                  else if (/text|message|content|caption|body|description|comment/.test(k)) args[k]=quoted
-                  else if (/title|subject|name/.test(k)) args[k]=quoted.slice(0,120)
+                  else if (/text|message|content|caption|body|description|comment/.test(k)) args[k]=bodyM||quoted
+                  else if (/title|subject|name/.test(k)) args[k]=(subjM||quoted).slice(0,120)
                   else if (/recipient|to|email|username|user_id|channel|page_id/.test(k)) { const m=effText.match(/@[\w.]+|[\w.+-]+@[\w-]+\.[\w.]+/); if(m) args[k]=m[0] }
                   else if (/max_results|limit|count/.test(k)) args[k]=5
                 }
@@ -387,6 +400,8 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
     extra += '\nComposio key env mein nahi lagi abhi (setup_required). Honestly batao, fake data kabhi nahi.'
   }
   // internet (sub-agent task mein worker khud search karega, supervisor nahi)
+  if (/watchgearx/i.test(text) && /link|website|url|site/i.test(text))
+    extra += '\nOWNER FACT: WatchGearX owner ki apni Pakistan watches marketplace hai, official link https://watchgearx.com — yahi link do, search ki zaroorat nahi.'
   const affirmAfterOffer = text.trim().length<=20 && /^(acha|hn|haan|yes|ok|kar do|theek hai)[.!]?$/i.test(text.trim())
     && /search|link|dhoond/i.test(messages.slice(-3).map((m:any)=>typeof m.content==='string'?m.content:'').join(' '))
   if (!wantsSubAgents(text) && (/search|internet|web|latest|news|khabar|akhbar|headline|trend|research|maloom|pata karo|price|rate|link|website|official site|url/i.test(text) || affirmAfterOffer)) {

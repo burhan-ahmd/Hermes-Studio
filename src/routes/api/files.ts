@@ -396,7 +396,7 @@ export const Route = createFileRoute('/api/files')({
           }
 
           if (action === 'delete') {
-            if (!requireLocalOrAuth(request)) {
+            if (!isAuthenticated(request)) {
               return json({ ok: false, error: 'Unauthorized' }, { status: 401 })
             }
             const targetPath = ensureWorkspacePathFor(String(body.path || ''), postRoot)
