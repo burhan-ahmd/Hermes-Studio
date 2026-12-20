@@ -1662,6 +1662,8 @@ function HermesConfigSection({
   const [modelInput, setModelInput] = useState('')
   const [providerInput, setProviderInput] = useState('')
   const [baseUrlInput, setBaseUrlInput] = useState('')
+  const [manualKeyInput, setManualKeyInput] = useState('')
+  const [fetchMsg, setFetchMsg] = useState('')
   const [newToolset, setNewToolset] = useState('')
   const [newAllowlistCmd, setNewAllowlistCmd] = useState('')
   const [newBlocklistDomain, setNewBlocklistDomain] = useState('')
@@ -1698,7 +1700,7 @@ function HermesConfigSection({
     setLoadingModels(true)
     try {
       const res = await fetch(
-        `/api/hermes-proxy/api/available-models?provider=${encodeURIComponent(provider)}`,
+        `/api/nexora/providers?provider=${encodeURIComponent(provider)}`,
       )
       if (res.ok) {
         const result = (await res.json()) as AvailableModelsResponse
@@ -1716,7 +1718,7 @@ function HermesConfigSection({
       .then((configData) => {
         setLoading(false)
         if (configData.activeProvider) {
-          void fetchModelsForProvider(configData.activeProvider)
+          void fetchModelsForProvider(configData.activeProvider || 'modelscope')
         }
       })
       .catch(() => setLoading(false))
@@ -1943,6 +1945,24 @@ function HermesConfigSection({
               placeholder="e.g. http://localhost:11434/v1"
               className="flex-1 font-mono text-sm"
             />
+          </div>
+        </SettingsRow>
+        <SettingsRow label="Manual Provider" description="Provider naam + Base URL + API key likh kar saaray models fetch karein, phir dropdown se select.">
+          <div className="flex w-full max-w-sm flex-col gap-2">
+            <Input type="password" value={manualKeyInput} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setManualKeyInput(e.target.value)} placeholder="API key (store nahi hoti)" className="font-mono text-sm" />
+            <Button size="sm" disabled={loadingModels} onClick={async () => {
+              setLoadingModels(true); setFetchMsg('')
+              try {
+                const res = await fetch('/api/nexora/providers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: providerInput || 'Custom', base_url: baseUrlInput, api_key: manualKeyInput }) })
+                const d: any = await res.json()
+                if (!res.ok || !d.ok) throw new Error(d.error || 'Fetch fail')
+                setAvailableModels(d.models || []); if (d.models?.[0]) setModelInput(d.models[0].id)
+                setFetchMsg(`${d.models.length} models mil gaye — dropdown se select karein`)
+              } catch (e: any) { setFetchMsg(e.message) }
+              setLoadingModels(false)
+            }}>{loadingModels ? 'Fetching...' : 'Fetch Models'}</Button>
+            {fetchMsg && <p className="text-xs">{fetchMsg}</p>}
+            {availableProviders.length > 0 && <div className="flex flex-wrap gap-1.5">{availableProviders.map((p) => <span key={p.id} className="rounded-full border px-2.5 py-1 text-xs font-medium">{p.authenticated ? '🟢' : '⚪'} {p.label} — {p.authenticated ? 'API key attached, models available' : 'Not connected'}</span>)}</div>}
           </div>
         </SettingsRow>
         <div className="flex justify-end pt-2">
