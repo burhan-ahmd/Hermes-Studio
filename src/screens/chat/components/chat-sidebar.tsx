@@ -1030,6 +1030,15 @@ function ChatSidebarComponent({
         </motion.div>
       </div>
 
+      {!isVisuallyCollapsed && (
+        <div className="px-2 pb-1">
+          <Link to="/chat/$sessionKey" params={{ sessionKey: 'main' }} onClick={() => onSelectSession?.()}
+            className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'w-full justify-start gap-2.5 px-3 py-2 font-semibold')}>
+            <span className="text-base">🏠</span><span>Main chat</span>
+            <span className="ml-auto text-[10px] opacity-60">permanent</span>
+          </Link>
+        </div>
+      )}
       {/* ── New Session button ──────────────────────────────────────── */}
       {!isVisuallyCollapsed && (
         <div className="px-2 pb-1">
@@ -1053,7 +1062,7 @@ function ChatSidebarComponent({
               strokeWidth={1.5}
               className="size-5 shrink-0"
             />
-            <span>New Session</span>
+            <span>New side chat</span>
           </Link>
         </div>
       )}
@@ -1120,7 +1129,7 @@ function ChatSidebarComponent({
               >
                 <div className="flex-1 min-h-0">
                   <SidebarSessions
-                    sessions={sessions}
+                    sessions={sessions.filter((x:any)=>x.key!=='main'&&x.friendlyId!=='main')}
                     activeFriendlyId={activeFriendlyId}
                     onSelect={onSelectSession}
                     onRename={handleOpenRename}
