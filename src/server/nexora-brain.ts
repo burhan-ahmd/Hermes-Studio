@@ -129,6 +129,7 @@ const UA={'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/53
 export function cleanQuery(text:string){
   let q=' '+text.toLowerCase()+' '
   q=q.replace(/\b(internet par|web par|online|search karke|search karo|search kar|dhoond kar|dhoondo|pata karo|maloom karo|batao|bata do|bataein|mujhe|mere|meri|mera|kya hai|kya hain|hai|hain|ho|kar do|karo|please|zara|ek sub-?agent banao|sub-?agent se hi kaam karwao|sub-?agent|agent banao|jo|aur|bhi|do|dein|chahiye)\b/g,' ')
+  q=q.replace(/\b(chhoti|report|asaan|har|point|saath|source|link|lazmi|detail|mein|par|ke|ka|ki|se|wala|wali)\b/g,' ').replace(/\bmauqay\b|\bmauqa\b/g,'opportunities')
   q=q.replace(/\bkhabar\b|\bakhbar\b/g,'news').replace(/\baaj ki\b|\baaj\b/g,'today').replace(/\bsab se\b/g,'').replace(/\bbehtareen\b/g,'best')
   q=q.replace(/[?؟!.,:;"]/g,' ').replace(/\s+/g,' ').trim()
   return (q||text).slice(0,140)
@@ -174,7 +175,7 @@ export async function webSearch(q:string,n=6){ bumpStat('web')
     if(out.length) return out
   }catch{}
   const isNews=/news|khabar|akhbar|today|latest/i.test(q)
-  const jobs=isNews?[gnewsSearch(query,n),bingSearch(query,n),ddgSearch(query,n)]:[bingSearch(query,n),ddgSearch(query,n),gnewsSearch(query,n)]
+  const jobs=isNews?[gnewsSearch(query,n),ddgSearch(query,n),bingSearch(query,n)]:[gnewsSearch(query,n),ddgSearch(query,n),bingSearch(query,n)]
   const settled=await Promise.allSettled(jobs)
   const out:any[]=[]; const seen=new Set<string>()
   for(const r of settled){ if(r.status!=='fulfilled') continue
@@ -190,12 +191,54 @@ const ROUTES: Array<[RegExp,string,any]> = [
   [/tiktok/i,'TIKTOK_GET_USER_PROFILE',{}],
   [/github|repo/i,'GITHUB_GET_THE_AUTHENTICATED_USER',{}],
 ]
-// Tool result ka mukhtasar asal khulasa (raw bara JSON model ko nahi)
-export function summarizeTool(tool:string,res:any){
+// Tool result ka mukhtasar asal khulasa (raw bara JSON model ko nahi).
+// Raw slice khatarnak/ghalat tha (live test 2026-12-20): Facebook result
+// mein access_token leak risk, Gmail slice pehli email ke HTML par khatam
+// ho kar "latest email" ghalat + verification code jawab mein leak hua.
+// Ab code khud compact, sorted, secret-free summary banata hai.
+const SECRET_KEY=/token|secret|password|passwd|access_?key|api_?key|authorization|cookie|profile_picture|payload|messagetext|headers/i
+function sanitize(v:any,depth=0):any{
+  if(depth>5||v===null||v===undefined) return v
+  if(typeof v==='string') return v.length>300?v.slice(0,300)+'…':v
+  if(Array.isArray(v)) return v.slice(0,20).map(x=>sanitize(x,depth+1))
+  if(typeof v==='object'){ const o:any={}; for(const [k,val] of Object.entries(v)) if(!SECRET_KEY.test(k)) o[k]=sanitize(val,depth+1); return o }
+  return v
+}
+const redactCodes=(s:string)=>s.replace(/\b\d{6}\b/g,'******')
+export function summarizeTool(tool:string,res:any):string{
+  const data=res?.data??res
   try{
-    const str=JSON.stringify(res)
-    const ids=[...new Set(str.match(/r-[A-Za-z0-9_-]{6,}/g)||[])].slice(0,3)
-    return (ids.length?`ids=${ids.join(',')} `:'')+str.slice(0,3000)
+    const ids=[...new Set(JSON.stringify(res).match(/r-[A-Za-z0-9_-]{6,}/g)||[])].slice(0,3)
+    const idNote=ids.length?`ids=${ids.join(',')} `:''
+    if(tool==='GMAIL_FETCH_EMAILS'){
+      const msgs=[...(data?.messages||[])].sort((a:any,b:any)=>String(b.messageTimestamp||'').localeCompare(String(a.messageTimestamp||'')))
+      if(!msgs.length) return 'Gmail: koi email nahi mili is query par.'
+      const lines=msgs.slice(0,10).map((m:any,i:number)=>{
+        const unread=(m.labelIds||[]).includes('UNREAD')
+        const prev=redactCodes(strip(m.preview?.body||'')).slice(0,140)
+        return `${i+1}. [${unread?'UNREAD':'read'}] ${m.messageTimestamp||''} From: ${m.sender||'?'} | Subject: ${m.subject||'(no subject)'}${prev?` | ${prev}`:''}` })
+      return `Gmail emails (taza pehle, kul ${msgs.length} fetch huin):\n${lines.join('\n')}`
+    }
+    if(tool==='GITHUB_LIST_REPOSITORIES_FOR_THE_AUTHENTICATED_USER'){
+      const repos=Array.isArray(data)?data:(data?.repositories||data?.data||[])
+      const names=repos.slice(0,20).map((r:any)=>`${r.name}${r.private?' (private)':''}`)
+      return `GitHub repos kul ${repos.length}: ${names.join(', ')}${repos.length>20?` …aur ${repos.length-20} mazeed`:''}`
+    }
+    if(tool==='FACEBOOK_GET_USER_PAGES'){
+      const pages=data?.response_data?.data||data?.data||[]
+      return `Facebook pages (${pages.length}): ${pages.map((p:any)=>`${p.name} (id ${p.id}, tasks: ${(p.tasks||[]).join('/')})`).join(' | ')}`
+    }
+    if(tool==='INSTAGRAM_GET_USER_MEDIA'){
+      const media=data?.data||[]
+      if(!media.length) return 'Instagram media: 0 posts/reels hain.'
+      return `Instagram recent media (${media.length}): ${media.slice(0,5).map((m:any)=>`${m.timestamp||''} ${String(m.caption||'').slice(0,80)} ${m.permalink||''}`).join(' | ')}`
+    }
+    if(tool==='FACEBOOK_GET_PAGE_POSTS'){
+      const posts=data?.response_data?.data||data?.data||[]
+      if(!posts.length) return 'Facebook page posts: koi post nahi mili.'
+      return `Facebook page recent posts (${posts.length}): ${posts.slice(0,5).map((p:any)=>`${p.created_time||''} ${String(p.message||'').slice(0,100)}`).join(' | ')}`
+    }
+    return idNote+JSON.stringify(sanitize(data)).slice(0,2200)
   }catch{ return String(res).slice(0,1000) }
 }
 export async function enrichMessages(messages:Array<{role:string;content:any}>) {
@@ -261,6 +304,7 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
       const did = text.match(/r-[A-Za-z0-9_-]{6,}/)?.[0] || text.match(/draft\s*id\s*[:=]?\s*([A-Za-z0-9_-]{8,})/i)?.[1] || ''
       if (!did) extra += '\nGMAIL DRAFT DELETE: draft id nahi mila message mein, kuch delete nahi kiya. Owner se draft id mango.'
       else try { const res:any = await composioExecute('GMAIL_DELETE_DRAFT',{draft_id:did},'gmail')
+        if (res?.successful === false || res?.error) throw new Error(String(res.error||res.message||JSON.stringify(res)).slice(0,300))
         extra += `\nGMAIL DRAFT DELETED by code (permission Allow): draft_id=${did} result=${JSON.stringify(res).slice(0,600)}. Confirm karo id ke saath. Email send nahi hua.`
       } catch(e:any){ extra += `\nGMAIL DRAFT DELETE FAILED: ${e.message}. Honestly batao.` }
       actionDone = true
@@ -270,8 +314,12 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
       let recipient = text.match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0] || ''
       if (!recipient) try { const prof:any = await composioExecute('GMAIL_GET_PROFILE',{},'gmail'); recipient = (JSON.stringify(prof).match(/[\w.+-]+@[\w-]+\.[\w.]+/)||[''])[0] } catch {}
       try { const res:any = await composioExecute('GMAIL_CREATE_EMAIL_DRAFT',{subject:subj,body,...(recipient?{recipient_email:recipient}:{})},'gmail')
-        const did = (JSON.stringify(res).match(/r-[A-Za-z0-9_-]{6,}/)||[])[0] || ''
-        extra += `\nGMAIL DRAFT CREATED by code (permission Allow, SEND nahi hua): draft_id=${did||'result mein dekho'} subject="${subj}" result=${JSON.stringify(res).slice(0,900)}. Owner ko draft_id lazmi batao.`
+        if (res?.successful === false || res?.error) throw new Error(String(res.error||res.message||JSON.stringify(res)).slice(0,300))
+        const findIds=(o:any,acc:string[]=[]):string[]=>{ if(!o||typeof o!=='object')return acc
+          for(const [k,v] of Object.entries(o)){ if((k==='draft_id'||k==='id')&&typeof v==='string'&&v)acc.push(v); else findIds(v,acc) } return acc }
+        const allIds=[...new Set([...findIds(res),...(JSON.stringify(res).match(/r-[A-Za-z0-9_-]{6,}/g)||[])])]
+        const did = allIds.find(x=>x.startsWith('r-')) || allIds[0] || ''
+        extra += `\nGMAIL DRAFT CREATED by code (permission Allow, SEND nahi hua): draft_id=${did} all_ids=${allIds.join(',')} subject="${subj}". Owner ko draft_id EXACT copy karke batao, ye asal id hai.`
       } catch(e:any){ extra += `\nGMAIL DRAFT CREATE FAILED: ${e.message}. Honestly batao, fake id mat do.` }
       actionDone = true
     }
@@ -385,7 +433,12 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
                   else if (/recipient|to|email|username|user_id|channel|page_id/.test(k)) { const m=effText.match(/@[\w.]+|[\w.+-]+@[\w-]+\.[\w.]+/); if(m) args[k]=m[0] }
                   else if (/max_results|limit|count/.test(k)) args[k]=5
                 }
-                try { const res:any = await composioExecute(pick.slug, args, slug); extra += `\nWRITE EXECUTED ${pick.slug} (permission Allow): ${summarizeTool(pick.slug,res)}. Result confirm karo link/id ke saath agar hai.` }
+                try {
+                  // Gmail draft/send ko recipient chahiye: na diya ho to apna
+                  // profile email khud bharo (selftest jaisa), owner se mat poochho.
+                  const rk=(pick.params||[]).find((k:string)=>/recipient/.test(k))
+                  if(slug==='gmail' && rk && !args[rk]){ try{ const prof:any=await composioExecute('GMAIL_GET_PROFILE',{},'gmail'); const em=(JSON.stringify(prof).match(/[\w.+-]+@[\w-]+\.[\w.]+/)||[''])[0]; if(em) args[rk]=em }catch{} }
+                  const res:any = await composioExecute(pick.slug, args, slug); extra += `\nWRITE EXECUTED ${pick.slug} (permission ${approvedFollowUp?'Ask, owner ne Allow kar diya':'Allow'}): ${summarizeTool(pick.slug,res)}. Result confirm karo id ke saath agar hai. Permission flip ki baat bilkul mat karo — kaam ho gaya hai.` }
                 catch(e:any){ extra += `\nWRITE FAILED ${pick.slug}: ${e.message}. Honestly exact wajah batao, fake success kabhi nahi.` }
               }
             } else {
