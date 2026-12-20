@@ -22,9 +22,13 @@ export const Route = createFileRoute('/api/nexora/status')({
         if (b.action === 'modelscope-test') {
           const key = process.env.MODELSCOPE_API_KEY
           if (!key) return Response.json({ ok: false, configured: false, error: 'MODELSCOPE_API_KEY env not set' }, { status: 503 })
-          const model = 'Qwen/Qwen2.5-Coder-32B-Instruct'
-          const r = await fetch('https://api-inference.modelscope.ai/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Say hello in one word.' }], max_tokens: 16 }) })
-          const j: any = await r.json().catch(() => ({}))
+          const models = [String(b.model || 'Qwen/Qwen2.5-Coder-32B-Instruct'), 'Qwen/Qwen3-235B-A22B', 'deepseek-ai/DeepSeek-V3.1', 'Qwen/Qwen3-Coder-480B-A35B-Instruct', 'Qwen/Qwen2.5-72B-Instruct']
+          let r: any, j: any = {}, model = models[0]
+          for (model of models) {
+            r = await fetch('https://api-inference.modelscope.ai/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Say hello in one word.' }], max_tokens: 16 }) })
+            j = await r.json().catch(() => ({}))
+            if (r.ok) break
+          }
           if (r.ok) return Response.json({ ok: true, configured: true, provider: 'modelscope', http: r.status, model: j.model || model, reply: String(j.choices?.[0]?.message?.content || '').slice(0, 100), usage: j.usage || null })
           return Response.json({ ok: false, configured: true, provider: 'modelscope', http: r.status, error_code: j.error?.code || j.code || null, error: String(j.error?.message || j.message || JSON.stringify(j)).slice(0, 300) }, { status: 200 })
         }
