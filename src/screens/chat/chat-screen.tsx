@@ -1221,6 +1221,7 @@ export function ChatScreen({
     const deduped = filtered
       .filter((msg) => dedupedSet.has(msg))
       .map((msg) => stripQueuedWrapperFromUserMessage(msg))
+      .sort((a:any,b:any)=>{const ta=Date.parse(a.createdAt||'')||a.timestamp||a.__receiveTime||Number.MAX_SAFE_INTEGER;const tb=Date.parse(b.createdAt||'')||b.timestamp||b.__receiveTime||Number.MAX_SAFE_INTEGER;return ta-tb})
 
     if (!activeIsRealtimeStreaming) {
       return deduped

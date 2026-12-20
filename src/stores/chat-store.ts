@@ -397,9 +397,9 @@ function getMessageChronologyRank(msg: ChatMessage): number {
 }
 
 function compareMessagesByTime(left: ChatMessage, right: ChatMessage): number {
-  const leftTime = getMessageEventTime(left) ?? getMessageReceiveTime(left) ?? 0
+  const leftTime = getMessageEventTime(left) ?? getMessageReceiveTime(left) ?? Number.MAX_SAFE_INTEGER
   const rightTime =
-    getMessageEventTime(right) ?? getMessageReceiveTime(right) ?? 0
+    getMessageEventTime(right) ?? getMessageReceiveTime(right) ?? Number.MAX_SAFE_INTEGER
   if (leftTime !== rightTime) return leftTime - rightTime
 
   const leftRank = getMessageChronologyRank(left)
