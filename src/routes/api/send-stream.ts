@@ -522,15 +522,12 @@ export const Route = createFileRoute('/api/send-stream')({
                     sessionId: portableSessionKey,
                   })
 
-                  let thinking = ''
+                  let thinkingSent = false
                   for await (const chunk of stream) {
                     if (chunk.type === 'reasoning') {
-                      thinking += chunk.text
-                      sendEvent('thinking', {
-                        text: thinking,
-                        sessionKey: portableSessionKey,
-                        runId,
-                      })
+                      // Round4: raw reasoning kabhi client ko nahi (thinking leak band).
+                      if (!thinkingSent) { thinkingSent = true
+                        sendEvent('thinking', { text: 'Soch raha hoon…', sessionKey: portableSessionKey, runId }) }
                     } else {
                       accumulated += chunk.text
                       sendEvent('chunk', {
@@ -558,10 +555,7 @@ export const Route = createFileRoute('/api/send-stream')({
                     runId,
                     message: {
                       role: 'assistant',
-                      content: [
-                        ...(thinking ? [{ type: 'thinking', thinking }] : []),
-                        { type: 'text', text: accumulated },
-                      ],
+                      content: [{ type: 'text', text: accumulated }],
                     },
                   })
                   closeStream()
@@ -751,7 +745,7 @@ export const Route = createFileRoute('/api/send-stream')({
                       if (toolName === '_thinking' || toolName === 'tool') {
                         if (!delta) return
                         const translated = {
-                          text: delta,
+                          text: 'Soch raha hoon…',
                           sessionKey: sessionKeyFromEvent,
                           runId,
                         }

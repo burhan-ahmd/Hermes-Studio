@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { nexoraStatus, setPermission, addSchedule, composioConnectLink } from '../../../server/nexora-brain'
+import { nexoraStatus, setPermission, addSchedule, composioConnectLink, writeAllowSelfTest } from '../../../server/nexora-brain'
 export const Route = createFileRoute('/api/nexora/status')({
   server: { handlers: {
     GET: async () => Response.json(await nexoraStatus()),
@@ -7,6 +7,7 @@ export const Route = createFileRoute('/api/nexora/status')({
       const b: any = await request.json().catch(() => ({}))
       try {
         if (b.action === 'permission') return Response.json({ ok: true, permissions: setPermission(b.toolkit, b.permission, b.value) })
+        if (b.action === 'write-allow-selftest') return Response.json(await writeAllowSelfTest())
         if (b.action === 'schedule') return Response.json({ ok: true, schedule: addSchedule(String(b.text || '')) })
         if (b.action === 'connect') return Response.json({ ok: true, ...(await composioConnectLink(String(b.toolkit || ''), b.callback_url)) })
         if (b.action === 'alibaba-test') {

@@ -20,8 +20,38 @@ export const SUPERVISOR_SYSTEM =
 const DATA_DIR = process.env.NEXORA_DATA_DIR || join(process.cwd(), '.runtime')
 const STORE = join(DATA_DIR, 'nexora-store.json')
 type Store = { memory: Array<{kind:string;text:string;at:string}>; permissions: Record<string,Record<string,string>>; schedules: Array<any> }
-function load(): Store { try { return JSON.parse(readFileSync(STORE,'utf8')) } catch { return {memory:[],permissions:{},schedules:[]} } }
-function save(s: Store) { try { mkdirSync(DATA_DIR,{recursive:true}); writeFileSync(STORE, JSON.stringify(s,null,2)) } catch {} }
+// Round4 persistent store (free, env-ready, no paid): Upstash Redis REST
+// (UPSTASH_REDIS_REST_URL+TOKEN) ya Vercel KV (KV_REST_API_URL+TOKEN) ya
+// REDIS_URL (ioredis, pehle se dep hai) ya NEXORA_DATA_DIR (Render disk).
+// Env na ho to local file (Render free par redeploy reset — honest limit).
+// Cache + write-through: load() sync rehta hai, remote async hydrate/persist.
+const KV_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || ''
+const KV_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || ''
+const STORE_KEY = process.env.NEXORA_STORE_KEY || 'nexora:store:v1'
+export const persistenceMode = () => KV_URL && KV_TOKEN ? 'upstash-kv-rest' : process.env.REDIS_URL ? 'redis-url' : process.env.NEXORA_DATA_DIR ? 'data-dir' : 'local-file-ephemeral'
+let _cache: any = null, _hydrated = false, _dirtyBeforeHydrate = false
+function fileLoad(): any { try { return JSON.parse(readFileSync(STORE,'utf8')) } catch { return {memory:[],permissions:{},schedules:[]} } }
+async function remoteGet(): Promise<any|null> {
+  if (KV_URL && KV_TOKEN) { const r = await fetch(`${KV_URL.replace(/\/$/,'')}/get/${encodeURIComponent(STORE_KEY)}`, {headers:{Authorization:`Bearer ${KV_TOKEN}`}, signal:AbortSignal.timeout(8000)}); const d:any = await r.json().catch(()=>({})); return d?.result ? JSON.parse(d.result) : null }
+  if (process.env.REDIS_URL) { const { getRedisClient } = await import('./redis-client'); const c = await getRedisClient(); const v = c ? await c.get(STORE_KEY) : null; return v ? JSON.parse(v) : null }
+  return null
+}
+async function remoteSet(v:any) {
+  if (KV_URL && KV_TOKEN) { await fetch(`${KV_URL.replace(/\/$/,'')}/set/${encodeURIComponent(STORE_KEY)}`, {method:'POST', headers:{Authorization:`Bearer ${KV_TOKEN}`,'Content-Type':'application/json'}, body:JSON.stringify(JSON.stringify(v)), signal:AbortSignal.timeout(8000)}); return }
+  if (process.env.REDIS_URL) { const { getRedisClient } = await import('./redis-client'); const c = await getRedisClient(); if (c) await c.set(STORE_KEY, JSON.stringify(v)) }
+}
+function hydrate() {
+  if (_hydrated) return; _hydrated = true
+  if (!(KV_URL && KV_TOKEN) && !process.env.REDIS_URL) return
+  remoteGet().then(remote => {
+    if (remote && !_dirtyBeforeHydrate) { _cache = {memory:[],permissions:{},schedules:[],...remote}; try{mkdirSync(DATA_DIR,{recursive:true});writeFileSync(STORE,JSON.stringify(_cache,null,2))}catch{} }
+    else if (_cache) remoteSet(_cache).catch(()=>{})
+  }).catch(()=>{})
+}
+function load(): Store { if (!_cache) _cache = fileLoad(); hydrate(); return _cache }
+function save(s: Store) { _cache = s; if (!_hydrated) _dirtyBeforeHydrate = true
+  try { mkdirSync(DATA_DIR,{recursive:true}); writeFileSync(STORE, JSON.stringify(s,null,2)) } catch {}
+  remoteSet(s).catch(()=>{}) }
 export function nexoraStore() { return load() }
 export function learnFromMessage(msg: string) {
   const m = msg.trim(); if (m.length < 8) return
@@ -186,7 +216,7 @@ export async function nexoraStatus(){
   return {ok:true, brain:'nexora-supervisor', composio_configured:composioConfigured(),
     connected: accounts.filter((a:any)=>a.status==='ACTIVE').map((a:any)=>a.toolkit),
     accounts, memory_count:s.memory.length, permissions:s.permissions, schedules:s.schedules,
-    internet:'free web search on', sub_agents:'blank, supervisor-created'}
+    internet:'free web search on', sub_agents:'blank, supervisor-created', persistence:persistenceMode()}
 }
 
 // Real blank sub-agents: supervisor spawns worker + reviewer model calls.
@@ -385,7 +415,7 @@ export async function nexoraStats(){
     web_searches:st.web_searches, api_calls:st.api_calls, chat_messages:st.chat_messages,
     memory_count:s.memory.length, schedules:s.schedules.length,
     cost_note:'Composio free tier: 100,000 tool calls/month tak muft (dashboard par asal usage). Model Groq free tier.',
-    free_tool_call_limit:100000, tool_calls_remaining:Math.max(0,100000-st.tool_calls), recent_errors:(s.errors||[]).slice(-10).reverse() }
+    persistence:persistenceMode(), free_tool_call_limit:100000, tool_calls_remaining:Math.max(0,100000-st.tool_calls), recent_errors:(s.errors||[]).slice(-10).reverse() }
 }
 export async function composioTools(toolkit:string){
   if (!composioConfigured()) return { ok:false, setup_required:true, tools:[], error:'COMPOSIO_API_KEY env nahi lagi' }
@@ -419,3 +449,16 @@ export function verifyApiKey(authHeader:string|null){
   return false
 }
 export function apiKeyConfigured(){ const s:any=load(); return Boolean(process.env.NEXORA_API_KEY) || (s.api_keys||[]).some((k:any)=>!k.revoked) }
+
+// Round4 write-Allow safe self-test: Gmail private draft create + delete.
+// Public post/message bilkul nahi. Permission Allow ho tabhi chalta hai.
+export async function writeAllowSelfTest(){
+  const perm = load().permissions['gmail']?.write || 'ask'
+  if (perm !== 'allow') return { ok:false, blocked:true, permission:perm, note:'Gmail write Allow nahi hai, execute nahi kiya.' }
+  const created:any = await composioExecute('GMAIL_CREATE_EMAIL_DRAFT',
+    { subject:'Nexora write-allow selftest (delete me)', body:'Nexora round4 safe write test draft. Ye draft foran delete hoga.' }, 'gmail')
+  const draftId = created?.data?.id || created?.data?.draft_id || created?.id || created?.draft_id || created?.data?.message?.id || null
+  let deleted = false, deleteError = null
+  if (draftId) { try { await composioExecute('GMAIL_DELETE_DRAFT', { draft_id: String(draftId) }, 'gmail'); deleted = true } catch(e:any){ deleteError = e.message } }
+  return { ok:true, permission:perm, created:true, draft_id:draftId, deleted, delete_error:deleteError }
+}
