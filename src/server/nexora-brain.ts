@@ -978,6 +978,32 @@ export function groundAnswer(answer: string, evidence: string, scoped: boolean):
   return rest + '\n(Kuch detail tool data se confirm nahi hui thi, wo hissa hata diya hai.)'
 }
 
+// Tools-count sawal English + Roman Urdu dono: pehle sirf kitne/count
+// trigger tha, "how many tools does each connector have" miss ho jata
+// tha aur supervisor ko count pata hi nahi hota tha (Ustad Ji 14:05).
+export const isToolsCountQuestion = (text:string) =>
+  /tools?\b/i.test(text) && /kitne|kitni|kitna|count|how many|how much|list|naam|names?|dikhao|batao|kaun|kon|what|which|each|every|\bhar\b|\bsab\b|total|\bhave\b|\bhas\b|paas|available|connected/i.test(text)
+export const wantsAllConnectorsTools = (text:string) =>
+  /each|every|all|tamam|\bsab\b|har\s+(connector|app|platform)/i.test(text)
+// Har connected connector ka asal listed count brain note mein: model
+// sirf yahi exact numbers bole, catalog meta (inflated) kabhi nahi.
+export function toolsCountNote(rows:Array<{slug:string;count?:number;error?:string}>){
+  const ok = rows.filter(r=>typeof r.count==='number')
+  const total = ok.reduce((a,r)=>a+(r.count||0),0)
+  const parts = rows.map(r=>typeof r.count==='number'
+    ? `${r.slug}: ${r.count} tools`
+    : `${r.slug}: count confirm nahi hua (${r.error||'tools list nahi mili'}) — is ka count invent mat karo, exact ye limit bolo`)
+  return `TOOLS COUNT HAR CONNECTOR (Composio tools list gin kar asal listed count, sirf yahi exact bolo, is se zyada/kam invent mat karo): ${parts.join(', ')}${ok.length?`. Kul connected tools: ${total}.`:''}`
+}
+export async function connectedToolsCounts(slugs?:string[]){
+  const on = slugs?.length ? [...new Set(slugs)]
+    : [...new Set((await composioAccounts()).filter((a:any)=>a.status==='ACTIVE').map((a:any)=>a.toolkit).filter(Boolean))]
+  const settled = await Promise.allSettled(on.map((slug:string)=>composioTools(slug)))
+  return settled.map((r,i)=> r.status==='fulfilled' && r.value.ok
+    ? { slug:on[i], count:r.value.count }
+    : { slug:on[i], error: r.status==='rejected' ? String((r.reason as any)?.message||r.reason) : (r.value.error||'tools list nahi mili') })
+}
+
 export async function enrichWithGrounding(messages:Array<{role:string;content:any}>, signal?: AbortSignal): Promise<{messages:Array<any>;evidence:string;scoped:boolean}> {
   // Timeout/abort ke baad write execute sakht band (screening 4/5):
   // worker time-out ho jaye to peeche se post/draft/file nahi banna chahiye.
@@ -1003,10 +1029,13 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
   if (s.memory.length) { const rank:any={correction:0,rule:1,dislike:2,like:3,preference:4,fact:5}
     const picked=[...s.memory].sort((a:any,b:any)=>(rank[a.kind]??5)-(rank[b.kind]??5)).slice(0,20)
     extra += `\nLEARNED MEMORY (obey, mistakes se seekho aur dobara mat karo): ${picked.map(x=>`[${x.kind}] ${x.text}`).join(' | ')}` }
-  if (composioConfigured() && /connector|connected|instagram|facebook|gmail|tiktok|github|app/i.test(text+' '+prevText)) {
-    try { const acc=await composioAccounts(); const on=acc.filter((a:any)=>a.status==='ACTIVE').map((a:any)=>a.toolkit)
+  if (composioConfigured() && /connector|connected|instagram|facebook|gmail|tiktok|github|app|tools?\b|how many/i.test(text+' '+prevText)) {
+    try { const acc=await composioAccounts(); const on=[...new Set(acc.filter((a:any)=>a.status==='ACTIVE').map((a:any)=>a.toolkit).filter(Boolean))]
       const catN = catalogCache.items.length
-      extra += `\nCONNECTED APPS (asal status, isi se jawab do): ${on.length} connected — ${on.join(', ') || 'koi nahi'}.${catN ? ` Catalog mein asal ${catN} apps hain (live count).` : ' Catalog ka kul count is turn mein verify nahi hua — koi count invent mat karo.'}` }
+      extra += `\nCONNECTED APPS (asal status, isi se jawab do): ${on.length} connected — ${on.join(', ') || 'koi nahi'}.${catN ? ` Catalog mein asal ${catN} apps hain (live count).` : ' Catalog ka kul count is turn mein verify nahi hua — koi count invent mat karo.'}`
+      // Har connector ka asal tools count hamesha brain mein (cached
+      // list, parallel) — sawal aaye to exact jawab, "pata nahi" band.
+      if (on.length) extra += `\n${toolsCountNote(await connectedToolsCounts(on))}` }
     catch(e:any){ logError('connectors', e.message); extra += '\nCONNECTED APPS status fetch FAIL ho gaya — koi app connected claim mat karo, saaf bolo status check nahi ho saka.' }
   }
   extra += `\nPakistan time now: ${new Date().toLocaleString('en-GB',{timeZone:'Asia/Karachi'})}`
@@ -1137,7 +1166,7 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
     }
   }
   // composio routes: known read direct, generic read/write loop with permission gate
-  const wantsData = isVerifyFollowUp || /follower|following|dm|conversation|inbox|message|post|page|email|mail|profile|stats|kitne|kitny|check|batao|dikhao|connector|connected|connect hai|comment|insight|video|repo|issue|send|bhej|publish|upload|reply|create|draft|allow/i.test(text) || /allow|haan kar do/i.test(text) && /post|draft|publish|send/i.test(prevText) || /connector|instagram/.test(prevText)
+  const wantsData = isVerifyFollowUp || /follower|following|dm|conversation|inbox|message|post|page|email|mail|profile|stats|kitne|kitny|check|batao|dikhao|connector|connected|connect hai|comment|insight|video|repo|issue|send|bhej|publish|upload|reply|create|draft|allow|tools?\b|how many/i.test(text) || /allow|haan kar do/i.test(text) && /post|draft|publish|send/i.test(prevText) || /connector|instagram/.test(prevText)
   if (wantsData && composioConfigured() && !actionDone) {
     let writeIntent = !isVerifyFollowUp && /\b(post|publish|send|bhej|bhejo|upload|reply|comment karo|create|bana do|banao|draft|delete|hatao|remove|update|likh do|save karo|dm karo|message karo|email karo|lagao|laga do)\b/i.test(text) && !/^(kitne|kitny|check|connected|status|dikhao|batao)\b/i.test(text.trim())
     // Ask -> owner approval follow-up: "allow karo/haan kar do" pichli write
@@ -1157,6 +1186,7 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
       }
     }
     const effText = effRaw
+    const toolsCountIntent = !writeIntent && isToolsCountQuestion(effText)
     // Read sawal write nahi hai: "latest post dikhao / posts kitni hain"
     // par Ask-approval block ghalat tha. Explicit action verb ho to write.
     if (writeIntent && !approvedFollowUp && /kitne|kitni|kitny|dikhao|batao|check|latest|recent|status|connected|kya hai/i.test(text)
@@ -1167,7 +1197,7 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
     const toolNote = (tool:string,res:any)=>{ const s=summarizeTool(tool,res)
       return s.startsWith('SAMPLE/SENTINEL') ? `\nCOMPOSIO ${tool} (sample/sentinel data, real BILKUL nahi): ${s}` : `\nCOMPOSIO ${tool} (real data, answer from this only): ${s}` }
     const followListIntent = /following|followers/i.test(routeText) && /list|naam|username|kon kon|kaun kaun|dikhao/i.test(routeText)
-    if (!writeIntent) {
+    if (!writeIntent && !toolsCountIntent) {
       // Multi-tool read routing: ek sawal = jitne tools chahiyein, chain
       // IDs ke saath (FB page_id, GitHub repos list, Gmail unread query).
       const jobs: Array<[string,any,string?]> = []
@@ -1249,6 +1279,7 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
     const plats = PLATFORMS.filter(([re])=>re.test(isVerifyFollowUp ? routeText : effText)).slice(0,5)
     if (plats.length > 1) extra += `\nMULTI-PLATFORM SEQUENCE (${plats.map(([,x])=>x).join(', ')}): har platform ka result ya exact error alag line mein do, sequence mein koi platform chhodo mat, jis ka data nahi aya us ka exact error/limit bolo — doosri platform ka data us ki jagah invent mat karo.`
     for (const [, slug] of plats) {
+      if (toolsCountIntent) continue // count sawal par random tool nahi, sirf asal listed count neeche
       if (!(writeIntent || !routedPlatforms.has(slug) || followListIntent)) continue
       try {
         const acc = await composioAccounts()
@@ -1322,17 +1353,20 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
     // Tools kitne/list: catalog meta count inflated tha (live: Instagram
     // 33 vs listed 16, GitHub 1310 unverified). Asal listed count code
     // /tools list gin kar dega, har mentioned platform ka, exact error ke saath.
-    if (/tool/i.test(effText) && /kitne|kitni|count|list|naam|dikhao|kaun|kon/i.test(effText)) {
-      let slugs = plats.map(([, x]) => x)
-      if (!slugs.length) { try { slugs = (await composioAccounts()).filter((a:any)=>a.status==='ACTIVE').map((a:any)=>a.toolkit).slice(0,5) } catch {} }
-      const settled = await Promise.allSettled(slugs.map((slug) => composioTools(slug)))
-      settled.forEach((r, i) => {
-        const slug = slugs[i]
-        if (r.status === 'fulfilled' && r.value.ok)
-          extra += `\nTOOLS COUNT ${slug}: asal listed ${r.value.count} tools hain (Composio tools list se gina gaya, yahi exact count bolo, is se zyada invent mat karo): ${r.value.tools.map((t:any)=>t.slug).slice(0,60).join(', ')}`
-        else extra += `\nTOOLS COUNT ${slug} failed honestly: ${r.status === 'rejected' ? ((r.reason as any)?.message || r.reason) : (r.value.error || 'tools list nahi mili')}. Is platform ka count invent mat karo, exact ye error bolo.`
-      })
-      if (!slugs.length) extra += '\nTOOLS COUNT: koi platform pehchana nahi gaya aur connected app bhi nahi mili. Count invent mat karo, platform ka naam mango.'
+    if (toolsCountIntent) {
+      // "each/every/har connector" = saaray connected, warna mentioned
+      // platform, warna saaray connected (slice cap nahi — har ek).
+      let slugs = wantsAllConnectorsTools(effText) ? [] : plats.map(([, x]) => x)
+      const rows = await connectedToolsCounts(slugs.length ? slugs : undefined).catch((e:any)=>[{slug:'connected apps',error:e.message}])
+      if (rows.length) extra += `\n${toolsCountNote(rows)}\nJawab mein har connector ka naam + exact count alag line mein do, kul total bhi do. "Pata nahi / confirm nahi" sirf usi connector par bolo jis ka error upar likha hai.`
+      else extra += '\nTOOLS COUNT: koi connected app nahi mili. Count invent mat karo, saaf bolo pehle Connectors page se connect karein.'
+      // Naam list manga ho to asal slugs bhi (count ke saath, invent band)
+      if (/list|naam|names?|dikhao/i.test(effText)) {
+        for (const r of rows) if (typeof r.count==='number') {
+          const t = await composioTools(r.slug).catch(()=>null)
+          if (t?.ok) extra += `\nTOOLS LIST ${r.slug} (${r.count}): ${t.tools.map((x:any)=>x.slug).join(', ')}`
+        }
+      }
     }
   } else if (wantsData && !composioConfigured()) {
     extra += '\nComposio key env mein nahi lagi abhi (setup_required). Honestly batao, fake data kabhi nahi.'
@@ -1377,7 +1411,7 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
   // nahi, warna purana invent khud ko sach sabit kar dega).
   const userText = messages.filter((m:any)=>m.role==='user').map((m:any)=>typeof m.content==='string'?m.content:'').join('\n')
   const scoped = /instagram|insta|facebook|gmail|tiktok|github|youtube|pinterest|linkedin|reddit|slack|notion|shopify|wordpress|telegram|discord|connector|follower|following|\bdm\b|conversation|inbox|email|mail|repo|account|profile|draft|\bmodel\b|provider|alibaba|modelscope|groq/i.test(text + ' ' + prevText)
-    || /COMPOSIO|WRITE EXECUTED|WRITE FAILED|WRITE BLOCKED|APPROVAL REQUIRED|NO TOOL DATA|WEB SEARCH RESULTS|CONNECTED APPS/.test(extra)
+    || /COMPOSIO|WRITE EXECUTED|WRITE FAILED|WRITE BLOCKED|APPROVAL REQUIRED|NO TOOL DATA|WEB SEARCH RESULTS|CONNECTED APPS|TOOLS COUNT/.test(extra)
   return { messages: [sys, ...rest], evidence: extra + '\n' + userText, scoped }
 }
 export async function enrichMessages(messages:Array<{role:string;content:any}>) {
@@ -1709,10 +1743,26 @@ export async function composioTools(toolkit:string){
   if (!composioConfigured()) return { ok:false, setup_required:true, tools:[], count:0, error:'COMPOSIO_API_KEY env nahi lagi' }
   const hit = _toolsCache.get(toolkit)
   if (hit && Date.now()-hit.at < 600_000) return hit.data
-  const d:any = await ccall('GET','/tools',undefined,{toolkit_slug:toolkit,limit:'500'})
-  const tools = items(d).map((t:any)=>({ slug:t.slug||t.name, name:t.name||t.slug,
-    description:String(t.description||'').slice(0,160),
-    params:Object.keys(t.input_parameters?.properties||t.parameters?.properties||{}) }))
+  // Pagination: 500 cap par count adhoora rehta tha (GitHub). Cursor
+  // follow karke poori listed list gino, slug dedupe ke saath.
+  const seen = new Set<string>(); const tools:any[] = []
+  let cursor:any = null
+  for (let page=0; page<20; page++){
+    const params:Record<string,string> = {toolkit_slug:toolkit,limit:'500'}
+    if (cursor) params.cursor = String(cursor)
+    const d:any = await ccall('GET','/tools',undefined,params)
+    const batch = items(d)
+    for (const t of batch){
+      const slug = t.slug||t.name
+      if (!slug || seen.has(slug)) continue
+      seen.add(slug)
+      tools.push({ slug, name:t.name||slug,
+        description:String(t.description||'').slice(0,160),
+        params:Object.keys(t.input_parameters?.properties||t.parameters?.properties||{}) })
+    }
+    cursor = d?.next_cursor || d?.nextCursor || d?.pagination?.next_cursor || d?.pagination?.cursor || null
+    if (!cursor || batch.length < 500) break
+  }
   const out = { ok:true, toolkit, count:tools.length, tools }
   _toolsCache.set(toolkit, { at:Date.now(), data:out })
   return out
