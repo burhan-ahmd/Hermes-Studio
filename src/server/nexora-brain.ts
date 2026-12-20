@@ -15,7 +15,8 @@ export const SUPERVISOR_SYSTEM =
   'SIMPLE task = do yourself directly, no ceremony/plan/score. BIG multi-step OR whenever needed = YOU create blank sub-agents yourself, just like Pandyy (any number/type, name/role/goal/instructions/tools), guide them, review hard, consolidate. You CAN create sub-agents — code spawns real blank sub-agent model calls for you. NEVER refuse sub-agents, never say you cannot create/spawn agents. ' +
   'CLEAN OUTPUT only: final result with evidence/link, never plan/score/tool names/raw JSON. MEMORY: remember everything owner tells you, obey learned preferences/rules, apply corrections immediately and forever, learn from every mistake and never repeat it — check LEARNED MEMORY before answering. SPEED: answer fast, stream, no filler, no waiting ceremony. Improve yourself every turn: sharper, shorter, more accurate than last time. ' +
   'NEVER emit tool/function calls — tools code chalata hai, results tumhein diye jate hain. Web results na diye gaye hon to honestly bolo search nahi mila, news/facts/links invent kabhi nahi. ' +
-  'Context follow-ups (link aya? acha, phir?) answer from conversation, never fail. VERIFY follow-up (are you sure? pakka? confirm karo?) par wada karke rukna sakht mana hai — code fresh tool check karke result deta hai, isi turn mein exact confirm ya correction do, "check karke batata hoon" kabhi mat bolo. Schedule request = create schedule. Universal agent: convert to any niche on order. ' +
+  'Context follow-ups (link aya? acha, phir?) answer from conversation, never fail. VERIFY follow-up (are you sure? pakka? confirm karo?) par wada karke rukna sakht mana hai — code fresh tool check karke result deta hai, isi turn mein exact confirm ya correction do, "check karke batata hoon" kabhi mat bolo. Schedule request = code DB mein asal job banata hai; sirf SCHEDULE CREATED/VERIFIED note ho tabhi set kar diya bolo, warna saaf mana karo — fake schedule claim sakht mana hai. Universal agent: convert to any niche on order. ' +
+  'CONFIDENT SUPERVISOR: tumhein saaray tools ka full access hai aur code tool results tumhein deta hai. Confirmation nahi mili / evidence nahi aya / main confirm nahi kar sakta / mujhe pata nahi jaisi dum excuses sakht mana hain. Har sawal par pehle tool/code result dekho, phir confident exact jawab do number/fact ke saath. Result note mein ho to wahi sach hai, usi par pura yaqeen se bolo, hedge mat karo. Sirf tab limit batao jab tool asal fail ho, exact error ke saath. ' +
   'CAPABILITIES (tum ye sab kar sakte ho, kabhi inkaar nahi): Composio 2585 connectors one-click (Instagram/Facebook/Gmail/TikTok/GitHub connected), har connected app ke saaray tools read/write permission ke saath, free web search, blank sub-agents khud banana, image dekhna (vision), file attach parhna, voice input, terminal, files, jobs/schedules, memory seekhna, dashboard stats, apni API key client ko dena, kisi bhi niche mein convert hona. Owner jo mange, pehle tool/code se karo, phir mukhtasar result. Jo waqai na ho sake, exact wajah + hal batao, fake kabhi nahi.'
 
 const DATA_DIR = process.env.NEXORA_DATA_DIR || join(process.cwd(), '.runtime')
@@ -85,7 +86,7 @@ const PKT_MS = 5 * 3600_000
 export function parseSchedule(text: string, from = Date.now()) {
   const t = ' ' + String(text || '').toLowerCase() + ' '
   const recurring = /\b(roz|daily|har roz|every day)\b/.test(t)
-  const interval = t.match(/(?:har|every)\s+(\d+)\s*(minute|min|m\b|ghante|ghanta|hour|h\b)/)
+  const interval = t.match(/(?:har|every)\s+(\d+)\s*(minutes?|mints?|mins?|m\b|ghante|ghanta|hours?|h\b)/)
   if (interval) {
     const mins = Number(interval[1]) * (/ghant|hour|^h/.test(interval[2]) ? 60 : 1)
     return { next_run: new Date(from + mins * 60_000).toISOString(), recurring: true, interval_min: mins }
@@ -98,7 +99,7 @@ export function parseSchedule(text: string, from = Date.now()) {
     else if (day0 <= from) day0 += 86400_000
     return { next_run: new Date(day0).toISOString(), recurring: true, interval_min: 0 }
   }
-  const rel = t.match(/(\d+)\s*(second|minute|min|ghante|ghanta|hour)\s*(baad|bad|later)/)
+  const rel = t.match(/(\d+)\s*(seconds?|minutes?|mints?|mins?|ghante|ghanta|hours?)\s*(baad|bad|later)/)
   if (rel) {
     const mult = /second/.test(rel[2]) ? 1000 : /ghant|hour/.test(rel[2]) ? 3600_000 : 60_000
     return { next_run: new Date(from + Number(rel[1]) * mult).toISOString(), recurring, interval_min: 0 }
@@ -140,7 +141,17 @@ export async function runDueSchedules(now = Date.now()) {
     if (!sch.next_run || Date.parse(sch.next_run) > now) continue
     // Execute: main chat mein asal reminder/task result
     let result = `⏰ Reminder: ${sch.text}`
-    if (/report|research|post|khabar|news|search|batao|check karo|likho|banao/i.test(sch.text) && !/yaad dilana|reminder/i.test(sch.text)) {
+    const urlM = String(sch.text).match(/https?:\/\/[^\s)]+/) || String(sch.text).match(/\b([a-z0-9-]+\.[a-z]{2,}(?:\.[a-z]{2,})?)(?:\/[^\s)]*)?/i)
+    if (urlM && /ping|request|hit|check|notify|job complete/i.test(sch.text)) {
+      const url = urlM[0].startsWith('http') ? urlM[0] : 'https://' + urlM[0]
+      const t0 = Date.now()
+      try {
+        const r = await fetch(url, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'Nexora-Job/1.0' } })
+        result = `✅ job complete: ping ${url} → HTTP ${r.status} (${Date.now()-t0}ms)`
+        sch.last_status = r.status
+      } catch (e:any) { result = `⚠️ job complete (fail): ping ${url} → ${e?.message||e}`; sch.last_status = 'error' }
+      sch.last_result = result
+    } else if (/report|research|post|khabar|news|search|batao|check karo|likho|banao/i.test(sch.text) && !/yaad dilana|reminder/i.test(sch.text)) {
       try {
         const { openaiChat } = await import('./openai-compat-api')
         const reply: any = await openaiChat(
@@ -414,8 +425,19 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
       : `\nSCHEDULE DELETE: koi matching schedule nahi mila. Mojooda schedules: ${JSON.stringify(load().schedules)}. Honestly batao, fake delete kabhi nahi.`
   } else if (isSchedList) {
     extra += `\nSCHEDULES LIST (asal, isi se jawab do): ${JSON.stringify(load().schedules)}`
-  } else if (/(roz|daily|har roz|schedule|yaad dilana|reminder)/i.test(text) && /(baje|subah|shaam|raat|\d|kar do|bana|lagao|set karo)/i.test(text)) {
-    const sch = addSchedule(text); extra += `\nSCHEDULE CREATED by code: ${JSON.stringify(sch)}. Confirm short with schedule id ${sch.id}.`
+  } else {
+    const schedReq = /(roz|daily|har roz|schedule|yaad dilana|reminder|job)/i.test(text) && /(baje|subah|shaam|raat|\d|kar do|bana|lagao|set karo|ping|notify|every|har)/i.test(text)
+      || /(?:har|every)\s+\d+\s*(?:minutes?|mints?|mins?|ghante|hours?)/i.test(text)
+    // Verify follow-up job par: DB asal check, na ho to pichli request se abhi bana do (fake confirm kabhi nahi)
+    const prevUser = [...messages].reverse().filter((m:any)=>m.role==='user').slice(1).map((m:any)=>typeof m.content==='string'?m.content:'').find((x:string)=>/(?:har|every)\s+\d+|schedule|job|ping/i.test(x)) || ''
+    if (schedReq || (isVerifyFollowUp && /(job|schedule|ping)/i.test(prevText))) {
+      const src = schedReq ? text : prevUser
+      const parsed = src ? parseSchedule(src) : null
+      const existing = load().schedules.find((x:any)=>x.active && parsed?.interval_min && x.interval_min===parsed.interval_min && src && x.text.toLowerCase().includes((src.match(/[a-z0-9-]+\.[a-z]{2,}/i)||[''])[0].toLowerCase()))
+      if (existing) extra += `\nSCHEDULE VERIFIED IN DB by code: id=${existing.id} interval=${existing.interval_min}min next_run=${existing.next_run} runs=${existing.runs||0} last_result=${existing.last_result||'abhi nahi'}. Exact yahi confirm karo.`
+      else if (src && parsed?.next_run) { const sch = addSchedule(src); extra += `\nSCHEDULE CREATED by code (DB mein asal save): id=${sch.id} interval=${sch.interval_min||0}min next_run=${sch.next_run}. Confirm short: schedule set, har ${sch.interval_min} minute, job complete message yahin aayega. Id lazmi batao.` }
+      else extra += `\nSCHEDULE NOT CREATED: waqt parse nahi hua. Honestly batao ke job abhi nahi bana, exact waqt mango. Fake 'set kar diya' kabhi mat bolo.`
+    }
   }
   // memory forget (code se)
   if (/(bhool jao|forget|memory.*(delete|hatao)|yaad.*hatao)/i.test(text)) {
