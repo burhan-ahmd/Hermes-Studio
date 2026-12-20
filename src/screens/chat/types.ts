@@ -67,7 +67,9 @@ export type SessionSummary = {
   label?: string
   title?: string
   derivedTitle?: string
-  updatedAt?: number
+  updatedAt?: number | string
+  preview?: string
+  messageCount?: number
   lastMessage?: ChatMessage | null
   friendlyId?: string
   titleStatus?: SessionTitleStatus
@@ -92,6 +94,8 @@ export type SessionMeta = {
   derivedTitle?: string
   label?: string
   updatedAt?: number
+  preview?: string
+  messageCount?: number
   lastMessage?: ChatMessage | null
   titleStatus?: SessionTitleStatus
   titleSource?: SessionTitleSource

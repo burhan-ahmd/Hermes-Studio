@@ -21,7 +21,7 @@ function normalizeLabel(value: string | undefined): string {
 
 function getSessionTitle(session: SessionMeta): string {
   const label = normalizeLabel(session.label)
-  if (label) return label
+  if (label && label !== 'main') return label
   const derivedTitle = normalizeLabel(session.derivedTitle)
   if (derivedTitle) return derivedTitle
   const title = normalizeLabel(session.title)
@@ -136,8 +136,11 @@ export function MobileSessionsPanel({
                       <div className="truncate text-sm font-medium text-ink">
                         {getSessionTitle(session)}
                       </div>
+                      {(session as any).preview ? (
+                        <div className="mt-0.5 truncate text-xs text-primary-500">{(session as any).preview}</div>
+                      ) : null}
                       <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-primary-500">
-                        <span className="truncate">{session.friendlyId}</span>
+                        <span>{(session as any).messageCount ?? 0} messages</span>
                         {timestamp ? <span>{timestamp}</span> : null}
                       </div>
                     </button>

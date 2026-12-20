@@ -247,8 +247,9 @@ export function normalizeSessions(
       title: explicitTitle,
       derivedTitle,
       label,
-      updatedAt:
-        typeof session.updatedAt === 'number' ? session.updatedAt : undefined,
+      updatedAt: typeof session.updatedAt === 'string' ? Date.parse(session.updatedAt) : session.updatedAt,
+      preview: (session as any).preview,
+      messageCount: (session as any).messageCount,
       lastMessage: session.lastMessage ?? null,
       titleStatus,
       titleSource,

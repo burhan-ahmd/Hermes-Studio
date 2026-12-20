@@ -282,8 +282,12 @@ export function appendLocalMessage(
   if (session) {
     session.messageCount = store.messages[sessionId].length
     session.updatedAt = Date.now()
+    // Auto-rename: pehla user message hi session ka naam (main hardcoded nahi).
+    if (!session.title && message.role === 'user' && message.content?.trim()) {
+      session.title = message.content.trim().replace(/\s+/g, ' ').slice(0, 60)
+    }
   }
-  scheduleSave()
+  saveToDisk()
   if (getRedisClientSync()) void appendMessageToRedis(getRedisClientSync()!, sessionId, message)
 }
 
@@ -293,19 +297,24 @@ export function appendLocalMessage(
 export function toLocalSessionSummary(
   session: LocalSession,
 ): Record<string, unknown> {
+  const msgs = store.messages[session.id] || []
+  const firstUser = msgs.find((m) => m.role === 'user')?.content?.trim().replace(/\s+/g, ' ')
+  const lastMsg = [...msgs].reverse().find((m) => m.content?.trim())?.content?.trim().replace(/\s+/g, ' ')
+  const title = session.title || (firstUser ? firstUser.slice(0, 60) : session.id === 'main' ? 'New Chat' : 'Previous chat')
   return {
     key: session.id,
     friendlyId: session.id,
     kind: 'chat',
     status: 'idle',
     model: session.model || '',
-    label: session.title || session.id,
-    title: session.title || session.id,
-    derivedTitle: session.title || session.id,
+    label: title,
+    title,
+    derivedTitle: title,
+    preview: lastMsg ? lastMsg.slice(0, 90) : '',
     tokenCount: 0,
     totalTokens: 0,
-    message_count: session.messageCount,
-    messageCount: session.messageCount,
+    message_count: msgs.length,
+    messageCount: msgs.length,
     createdAt: new Date(session.createdAt).toISOString(),
     updatedAt: new Date(session.updatedAt).toISOString(),
     source: 'local',
