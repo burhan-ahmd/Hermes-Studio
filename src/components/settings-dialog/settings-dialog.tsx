@@ -865,10 +865,7 @@ function ThemeSwatch({
 
 function EnterpriseThemePicker() {
   const { updateSettings } = useSettings()
-  const [current, setCurrent] = useState(() => {
-    if (typeof window === 'undefined') return 'nexora-dark'
-    return getTheme()
-  })
+  const [current, setCurrent] = useState<ThemeId>('nexora-dark')
 
   useEffect(() => {
     setCurrent(getTheme())

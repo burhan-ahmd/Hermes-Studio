@@ -108,13 +108,16 @@ export function CommandPalette({ pathname, sessions }: CommandPaletteProps) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [selectedIndex, setSelectedIndex] = useState(0)
-  const [isDesktop, setIsDesktop] = useState(() => {
-    if (typeof window === 'undefined') return true
-    return window.matchMedia('(min-width: 768px)').matches
-  })
-  const isMacPlatform = useMemo(() => {
-    if (typeof navigator === 'undefined') return true
-    return navigator.platform.toLowerCase().includes('mac')
+  // SSR-safe initial (server value), effect mein asal sync — hydration #418 fix.
+  const [isDesktop, setIsDesktop] = useState(true)
+  const [isMacPlatform, setIsMacPlatform] = useState(true)
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 768px)')
+    const update = () => setIsDesktop(media.matches)
+    update()
+    media.addEventListener('change', update)
+    setIsMacPlatform(navigator.platform.toLowerCase().includes('mac'))
+    return () => media.removeEventListener('change', update)
   }, [])
 
   const runSlashCommand = (command: string) => {

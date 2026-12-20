@@ -63,6 +63,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
     }),
     {
       name: 'hermes-workspace-v1',
+      skipHydration: true,
       partialize: (state) => ({
         // sidebarCollapsed intentionally NOT persisted — sidebar always opens fresh.
         // Persisting collapsed=true led to users getting stuck with no way back.

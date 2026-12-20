@@ -67,8 +67,9 @@ export function ConnectionStartupScreen({ onConnected }: Props) {
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null)
   const [showManual, setShowManual] = useState(false)
 
-  const platform = useRef<Platform>(detectPlatform())
-  const steps = getSetupSteps(platform.current)
+  const [platform, setPlatform] = useState<Platform>('unknown')
+  useEffect(() => { setPlatform(detectPlatform()) }, [])
+  const steps = getSetupSteps(platform)
 
   const onConnectedRef = useRef(onConnected)
   useEffect(() => {

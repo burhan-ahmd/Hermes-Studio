@@ -33,13 +33,15 @@ export const Route = createFileRoute('/connectors')({
     const [tools, setTools] = useState<Array<any>>([])
     const sentinel = useRef<HTMLDivElement>(null)
 
-    const load = async () => {
+    const load = async (attempt = 0) => {
       try {
         const r = await fetch('/api/nexora/catalog')
         const d = await r.json()
         setApps(d.toolkits || []); setCats(d.categories || [])
         setTotal(d.total || 0)
         setSetup(d.setup_required ? d.setup_message : null)
+        // Server warm ho raha ho to popular foran dikhao, full peeche aa jayega.
+        if (d.warming && attempt < 6) setTimeout(() => load(attempt + 1), 3000)
       } catch { setSetup('Catalog load nahi ho saka — refresh karein.') }
       setLoading(false)
     }
@@ -170,7 +172,7 @@ export const Route = createFileRoute('/connectors')({
                   style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-card)', color: 'var(--theme-text)' }}
                   onFocus={e => { e.target.style.borderColor = '#6d28d9'; e.target.style.boxShadow = '0 0 0 4px rgba(109,40,217,.12)' }}
                   onBlur={e => { e.target.style.borderColor = 'var(--theme-border)'; e.target.style.boxShadow = 'none' }} />
-                <button onClick={load}
+                <button onClick={() => load()}
                   className="shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold transition active:scale-[.97]"
                   style={{ background: 'var(--theme-card2)', color: 'var(--theme-text)' }}>Refresh status</button>
               </div>

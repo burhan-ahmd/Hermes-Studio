@@ -66,11 +66,11 @@ export function WorkspaceShell() {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   })
-  const isElectron = useMemo(
-    () =>
-      typeof navigator !== 'undefined' && /Electron/.test(navigator.userAgent),
-    [],
-  )
+  // SSR-safe: server aur pehla client render aik jaisa (false), phir effect sync.
+  const [isElectron, setIsElectron] = useState(false)
+  useEffect(() => {
+    setIsElectron(/Electron/.test(navigator.userAgent))
+  }, [])
 
   const { settings } = useSettings()
   const sidebarCollapsed = useWorkspaceStore((s) => s.sidebarCollapsed)
@@ -83,10 +83,9 @@ export function WorkspaceShell() {
   useMobileKeyboard()
 
   const [creatingSession, setCreatingSession] = useState(false)
-  const [isMobile, setIsMobile] = useState(() => {
-    if (typeof window === 'undefined') return false
-    return window.matchMedia('(max-width: 767px)').matches
-  })
+  // Hydration #418 fix: initial hamesha server jaisa false; neeche wala
+  // matchMedia effect mount par asal value set kar deta hai.
+  const [isMobile, setIsMobile] = useState(false)
 
   // Slide transition direction tracking (mobile only)
   const [slideClass, setSlideClass] = useState<string>('')
@@ -106,14 +105,14 @@ export function WorkspaceShell() {
     return -1
   }, [])
 
-  const isClient = typeof window !== 'undefined'
-  // Both SSR and client start with the same value to avoid hydration mismatch.
-  // The ConnectionStartupScreen overlay verifies the real status on mount.
+  // Hydration #418 root cause yahi tha: pehle checked server par true aur
+  // client par false tha, ConnectionStartupScreen sirf client par render
+  // hota tha. Ab dono par false start, verify honay par true.
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null)
   const [connectionVerified, setConnectionVerified] = useState(false)
 
   const authState = {
-    checked: !isClient || connectionVerified,
+    checked: connectionVerified,
     authenticated: authStatus?.authenticated ?? true,
     authRequired: authStatus?.authRequired ?? false,
   }

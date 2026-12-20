@@ -505,11 +505,11 @@ export function ChatScreen({
     friendlyId: string
     clientId: string
   } | null>(null)
-  const [fileExplorerCollapsed, setFileExplorerCollapsed] = useState(() => {
-    if (typeof window === 'undefined') return true
+  const [fileExplorerCollapsed, setFileExplorerCollapsed] = useState(true)
+  useEffect(() => {
     const stored = localStorage.getItem('hermes-file-explorer-collapsed')
-    return stored === null ? true : stored === 'true'
-  })
+    if (stored !== null) setFileExplorerCollapsed(stored === 'true')
+  }, [])
   const activeProfile = useActiveProfile()
   const { isMobile } = useChatMobile(queryClient)
   const mobileKeyboardInset = useWorkspaceStore((s) => s.mobileKeyboardInset)

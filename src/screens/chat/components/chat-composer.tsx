@@ -779,10 +779,8 @@ function ChatComposerComponent({
   const [focusAfterSubmitTick, setFocusAfterSubmitTick] = useState(0)
   const { settings: composerSettings } = useSettings()
   const chatNavMode = composerSettings.mobileChatNavMode ?? 'dock'
-  const [isMobileViewport, setIsMobileViewport] = useState(() => {
-    if (typeof window === 'undefined') return false
-    return window.matchMedia('(max-width: 767px)').matches
-  })
+  // SSR-safe initial false; matchMedia effect mount par sync karta hai (#418).
+  const [isMobileViewport, setIsMobileViewport] = useState(false)
   const [isModelMenuOpen, setIsModelMenuOpen] = useState(false)
   const [isProviderSwitcherExpanded, setIsProviderSwitcherExpanded] =
     useState(false)

@@ -10,7 +10,9 @@ import { MobilePromptTrigger } from '@/components/mobile-prompt/MobilePromptTrig
 import { Toaster } from '@/components/ui/toast'
 import { OnboardingTour } from '@/components/onboarding/onboarding-tour'
 import { KeyboardShortcutsModal } from '@/components/keyboard-shortcuts-modal'
-import { initializeSettingsAppearance } from '@/hooks/use-settings'
+import { initializeSettingsAppearance, useSettingsStore } from '@/hooks/use-settings'
+import { useWorkspaceStore } from '@/stores/workspace-store'
+import { useTerminalPanelStore } from '@/stores/terminal-panel-store'
 import { HermesOnboarding } from '@/components/onboarding/hermes-onboarding'
 
 const APP_CSP = [
@@ -18,11 +20,10 @@ const APP_CSP = [
   "base-uri 'self'",
   "object-src 'none'",
   "form-action 'self'",
-  "frame-ancestors 'none'",
   "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "img-src 'self' data: blob: https:",
-  "font-src 'self' data:",
+  "font-src 'self' data: https://fonts.gstatic.com",
   "connect-src 'self' ws: wss: http: https:",
   "worker-src 'self' blob:",
   "media-src 'self' blob: data:",
@@ -180,6 +181,10 @@ function RootLayout() {
   // Unregister any existing service workers — they cause stale asset issues
   // after Docker image updates and behind reverse proxies (Pangolin, Cloudflare, etc.)
   useEffect(() => {
+    // Persisted stores hydration ke BAAD rehydrate — pehla render server jaisa.
+    void useSettingsStore.persist.rehydrate()
+    void useWorkspaceStore.persist.rehydrate()
+    void useTerminalPanelStore.persist.rehydrate()
     initializeSettingsAppearance()
 
     if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
@@ -238,35 +243,20 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: themeColorScript }} />
       </head>
       <body>
+        {/* Splash SSR JSX hai — script DOM nahi banata, warna hydration #418.
+            Rang styles.css mein html[data-theme] se aata hai. */}
+        <div id="splash-screen" suppressHydrationWarning>
+          <img src="/logo-icon.png" alt="Nexora" className="splash-logo" />
+          <div className="splash-title">Nexora</div>
+          <div className="splash-sub">Studio</div>
+          <div className="splash-track">
+            <div id="splash-bar" suppressHydrationWarning />
+          </div>
+        </div>
         <script
           dangerouslySetInnerHTML={{
             __html: `
           (function(){
-            if (document.getElementById('splash-screen')) return;
-            var bg = '#ffffff', txt = '#0f172a', muted = '#64748b', accent = '#0d9488';
-            try {
-              var theme = localStorage.getItem('${THEME_STORAGE_KEY}') || localStorage.getItem('hermes-theme') || '${DEFAULT_THEME}';
-              if (theme === 'nexora-dark') {
-                bg = '#0A0E1A';
-                txt = '#E6EAF2';
-                muted = '#9AA5BD';
-                accent = '#6366F1';
-              }
-            } catch(e){}
-
-            var isDark = theme === 'nexora-dark';
-            var quips = ["Consulting the oracle...","Loading ancient knowledge...","Warming up the messenger...","Calibrating tool chain...","Summoning Nexora...","Preparing the workspace...","Bridging realms...","Initializing agent runtime..."];
-            var quip = quips[Math.floor(Math.random() * quips.length)];
-
-            var d = document.createElement('div');
-            d.id = 'splash-screen';
-            d.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:'+bg+';transition:opacity 0.5s ease;';
-            d.innerHTML = '<img src="/logo-icon.png" alt="Nexora" style="width:80px;height:80px;margin-bottom:20px;border-radius:16px;filter:drop-shadow(0 8px 32px color-mix(in srgb,'+accent+' 45%, transparent))" />'
-              + '<div style="font:800 34px/1.1 system-ui,-apple-system,sans-serif;letter-spacing:-0.02em;color:'+txt+'">Nexora</div>'
-              + '<div style="font:400 14px/1 system-ui,-apple-system,sans-serif;letter-spacing:0.04em;color:'+muted+'">Studio</div>'
-              + '<div style="margin-top:28px;width:140px;height:3px;background:'+(isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)')+';border-radius:3px;overflow:hidden;position:relative"><div id=splash-bar style="width:0%;height:100%;background:'+accent+';border-radius:3px;transition:width 0.4s ease"></div></div>';
-            document.body.prepend(d);
-
             var bar = document.getElementById('splash-bar');
             if (bar) {
               setTimeout(function(){ bar.style.width='15%' }, 300);
@@ -275,24 +265,17 @@ function RootDocument({ children }: { children: React.ReactNode }) {
               setTimeout(function(){ bar.style.width='85%' }, 2500);
               setTimeout(function(){ bar.style.width='92%' }, 3200);
             }
-
             window.__dismissSplash = function() {
               var el = document.getElementById('splash-screen');
               if (!el) return;
               if (bar) bar.style.width = '100%';
               setTimeout(function(){
                 el.style.opacity = '0';
+                el.style.pointerEvents = 'none';
                 setTimeout(function(){ el.remove(); }, 500);
               }, 300);
             };
-            // Fallback: always dismiss after 5s
-            setTimeout(function(){ window.__dismissSplash && window.__dismissSplash(); }, 5000);
-            // Fast dismiss: returning users skip quickly
-            try {
-              if (localStorage.getItem('hermes-hermes-url') || localStorage.getItem('hermes-url')) {
-                setTimeout(function(){ window.__dismissSplash && window.__dismissSplash(); }, 600);
-              }
-            } catch(e) {}
+            setTimeout(function(){ window.__dismissSplash && window.__dismissSplash(); }, 6000);
           })()
         `,
           }}

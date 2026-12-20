@@ -128,10 +128,12 @@ const httpServer = createServer(async (req, res) => {
   try {
     const response = await server.fetch(request)
 
-    res.writeHead(
-      response.status,
-      Object.fromEntries(response.headers.entries()),
-    )
+    res.writeHead(response.status, {
+      ...Object.fromEntries(response.headers.entries()),
+      // frame-ancestors sirf header mein asar karta hai (meta mein console error tha)
+      'Content-Security-Policy': "frame-ancestors 'none'",
+      'X-Frame-Options': 'DENY',
+    })
 
     if (response.body) {
       const reader = response.body.getReader()
@@ -160,4 +162,14 @@ const httpServer = createServer(async (req, res) => {
 
 httpServer.listen(port, host, () => {
   console.log(`Hermes Workspace running at http://${host}:${port}`)
+  // Catalog warm-up (Round 3): deploy ke baad pehli catalog call ~15s leti thi.
+  // Server start par background mein cache bhar do, pehla user bhi fast paye.
+  // Har 10 min halki self-call cache ko stale honay par peeche refresh rakhti hai
+  // (fresh cache par koi Composio call nahi hoti).
+  const warm = () => {
+    fetch(`http://127.0.0.1:${port}/api/nexora/catalog`).then((r) => r.text()).catch(() => {})
+    fetch(`http://127.0.0.1:${port}/api/connection-status`).then((r) => r.text()).catch(() => {})
+  }
+  setTimeout(warm, 500)
+  setInterval(warm, 10 * 60 * 1000).unref?.()
 })

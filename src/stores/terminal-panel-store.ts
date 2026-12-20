@@ -34,7 +34,7 @@ type TerminalPanelState = {
 
 function createDefaultTab(counter: number, cwd = '~'): TerminalTab {
   return {
-    id: crypto.randomUUID(),
+    id: `terminal-${counter}`,
     title: `Terminal ${counter}`,
     cwd,
     sessionId: null,
@@ -138,6 +138,7 @@ export const useTerminalPanelStore = create<TerminalPanelState>()(
     }),
     {
       name: 'terminal-panel-state',
+      skipHydration: true,
       partialize: function partialize(state) {
         return {
           isPanelOpen: state.isPanelOpen,

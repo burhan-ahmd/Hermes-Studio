@@ -278,16 +278,28 @@ function parseToolkit(t:any){
     logo: meta.logo || t.logo || `https://logos.composio.dev/api/${slug}`,
     tools_count: tools, managed_auth: null, curated: false }
 }
-let _catalogRefreshing = false
+let _catalogInFlight: Promise<Array<any>> | null = null
+function catalogFreshShared(){
+  // Ek hi pagination chalegi — parallel calls Composio par bojh nahi dalengi.
+  if (!_catalogInFlight) _catalogInFlight = composioFullCatalogFresh().finally(()=>{ _catalogInFlight = null })
+  return _catalogInFlight
+}
 export async function composioFullCatalog(){
   if (!composioConfigured()) return []
   if (catalogCache.items.length && Date.now()-catalogCache.ts < 1800_000) return catalogCache.items
   if (catalogCache.items.length) { // stale-while-revalidate: foran purana, peeche refresh
-    if (!_catalogRefreshing) { _catalogRefreshing = true; composioFullCatalogFresh().catch(()=>{}).finally(()=>{ _catalogRefreshing = false }) }
+    catalogFreshShared().catch(()=>{})
     return catalogCache.items
   }
-  return composioFullCatalogFresh()
+  return catalogFreshShared()
 }
+// Server start warm-up: pehla user catalog ka 15s wala bojh na uthaye.
+export function warmCatalog(){
+  if (!composioConfigured()) return
+  composioAccounts().catch(()=>{})
+  catalogFreshShared().catch(()=>{})
+}
+export const catalogWarm = () => catalogCache.items.length > 0
 async function composioFullCatalogFresh(){
   const out:Array<any> = [], seen = new Set<string>()
   let cursor:any = null
@@ -308,8 +320,14 @@ let _catalogCache:{at:number,data:any}|null=null
 async function composioFullCatalogCached(){ if(_catalogCache && Date.now()-_catalogCache.at<600000) return _catalogCache.data; const d=await composioFullCatalog(); _catalogCache={at:Date.now(),data:d}; return d }
 export async function composioCatalog(search=''){
   let accounts:Array<any> = [], live:Array<any> = [], liveError:any = null
+  let warming = false
   if (composioConfigured()){
-    const [aRes,lRes] = await Promise.allSettled([composioAccounts(), composioFullCatalogCached()])
+    const livePromise = composioFullCatalogCached()
+    const raced = catalogWarm() ? livePromise : Promise.race([
+      livePromise,
+      new Promise<Array<any>>((resolve)=>setTimeout(()=>{ warming = true; resolve([]) }, 2500)),
+    ])
+    const [aRes,lRes] = await Promise.allSettled([composioAccounts(), raced])
     if (aRes.status==='fulfilled') accounts=aRes.value; else liveError=(aRes.reason as any)?.message
     if (lRes.status==='fulfilled') live=lRes.value; else liveError=liveError||(lRes.reason as any)?.message
   }
@@ -337,7 +355,7 @@ export async function composioCatalog(search=''){
   return { ok:true, setup_required: !composioConfigured(),
     setup_message: composioConfigured() ? null : 'COMPOSIO_API_KEY server env mein nahi lagi. Catalog preview hai — Connect key lagne ke baad chalega.',
     toolkits: shown, total: list.length, categories,
-    connected_count: list.filter(i=>i.connected).length, live_error: liveError }
+    connected_count: list.filter(i=>i.connected).length, live_error: liveError, warming }
 }
 
 // ---- Usage stats + own API keys (hashed, show-once) ----

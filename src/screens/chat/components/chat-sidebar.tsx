@@ -69,7 +69,10 @@ import {
 type WorkspaceStats = Record<string, unknown>
 
 function ThemeToggleMini() {
-  const [dark, setDark] = useState(() => typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'nexora-dark')
+  const [dark, setDark] = useState(false)
+  useEffect(() => {
+    setDark(document.documentElement.getAttribute('data-theme') === 'nexora-dark')
+  }, [])
   return (
     <button
       type="button"
@@ -439,16 +442,14 @@ function CollapsibleSection({
 // ── Persist helper ──────────────────────────────────────────────────────
 
 function usePersistedBool(key: string, defaultValue: boolean) {
-  const [value, setValue] = useState(() => {
+  const [value, setValue] = useState(defaultValue)
+  useEffect(() => {
     try {
       const stored = localStorage.getItem(key)
-      if (stored === 'true') return true
-      if (stored === 'false') return false
-      return defaultValue
-    } catch {
-      return defaultValue
-    }
-  })
+      if (stored === 'true') setValue(true)
+      else if (stored === 'false') setValue(false)
+    } catch {}
+  }, [key])
 
   function toggle() {
     setValue((prev) => {
