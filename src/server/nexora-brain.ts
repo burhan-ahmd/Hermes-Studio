@@ -460,7 +460,7 @@ export async function writeAllowSelfTest(){
     for(const [k,v] of Object.entries(o)){ if((k==='draft_id'||k==='id')&&typeof v==='string'&&v)acc.push(v); else findIds(v,acc) } return acc }
   let recipient = ''
   try { const prof:any = await composioExecute('GMAIL_GET_PROFILE', {}, 'gmail')
-    recipient = prof?.data?.emailAddress || prof?.data?.email || prof?.emailAddress || '' } catch {}
+    recipient = (JSON.stringify(prof).match(/[\w.+-]+@[\w-]+\.[\w.]+/) || [''])[0] } catch {}
   const created:any = await composioExecute('GMAIL_CREATE_EMAIL_DRAFT',
     { subject, body:'Nexora round4 safe write test draft. Ye draft foran delete hoga.', ...(recipient ? { recipient_email: recipient } : {}) }, 'gmail')
   let ids=findIds(created)
