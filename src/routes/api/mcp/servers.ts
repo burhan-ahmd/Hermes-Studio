@@ -144,7 +144,7 @@ export const Route = createFileRoute('/api/mcp/servers')({
     handlers: {
       GET: async ({ request }) => {
         const authResult = isAuthenticated(request) as AuthResult
-        if (authResult !== true) return authResult
+        if (authResult !== true) return Response.json({ error: 'Unauthorized', authRequired: true }, { status: 401 })
 
         await ensureGatewayProbed()
         if (!getCapabilities().config) {
@@ -183,7 +183,7 @@ export const Route = createFileRoute('/api/mcp/servers')({
 
       PUT: async ({ request }) => {
         const authResult = isAuthenticated(request) as AuthResult
-        if (authResult !== true) return authResult
+        if (authResult !== true) return Response.json({ error: 'Unauthorized', authRequired: true }, { status: 401 })
         const csrfCheck = requireJsonContentType(request)
         if (csrfCheck) return csrfCheck
 

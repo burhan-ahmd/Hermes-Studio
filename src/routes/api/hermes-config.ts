@@ -160,7 +160,7 @@ export const Route = createFileRoute('/api/hermes-config')({
     handlers: {
       GET: async ({ request }) => {
         const authResult = isAuthenticated(request) as AuthResult
-        if (authResult !== true) return authResult
+        if (authResult !== true) return Response.json({ error: 'Unauthorized', authRequired: true }, { status: 401 })
         await ensureGatewayProbed()
         const config = readConfig()
         const env = readEnv()
@@ -227,7 +227,7 @@ export const Route = createFileRoute('/api/hermes-config')({
 
       PATCH: async ({ request }) => {
         const authResult = isAuthenticated(request) as AuthResult
-        if (authResult !== true) return authResult
+        if (authResult !== true) return Response.json({ error: 'Unauthorized', authRequired: true }, { status: 401 })
         await ensureGatewayProbed()
         const body = (await request.json()) as Record<string, unknown>
 

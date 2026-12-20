@@ -15,7 +15,7 @@ export const Route = createFileRoute('/api/mcp/reload')({
     handlers: {
       POST: async ({ request }) => {
         const authResult = isAuthenticated(request) as AuthResult
-        if (authResult !== true) return authResult
+        if (authResult !== true) return Response.json({ error: 'Unauthorized', authRequired: true }, { status: 401 })
 
         for (const path of RELOAD_PATHS) {
           try {

@@ -4,6 +4,10 @@ import { GROQ_FALLBACK_MODEL, PRIMARY_SELECTION, getManualKey, getSelection, gro
 
 /** Optional bearer token for authenticated OpenAI-compatible endpoints (e.g. Codex OAuth). */
 const BEARER_TOKEN = process.env.HERMES_API_TOKEN || ''
+// ModelScope 429/insufficient-balance par har call dobara try = quota/error
+// spam + fallback contradiction. 30 min cooldown, phir DeepSeek asal try.
+let _msCooldownUntil = 0
+export const modelscopeCooldownActive = () => Date.now() < _msCooldownUntil
 
 /** Cached first available model from /v1/models — used as fallback when no model is specified. */
 let _cachedDefaultModel: string | null = null
@@ -252,7 +256,7 @@ export async function openaiChat(
       logError('manual-provider', `${e?.message || e} — Groq fallback`)
     }
   }
-  if (process.env.MODELSCOPE_API_KEY && !hasImage && (selection?.provider === 'modelscope' || !selection) && process.env.NEXORA_PRIMARY_PROVIDER !== 'groq') {
+  if (process.env.MODELSCOPE_API_KEY && !hasImage && (selection?.provider === 'modelscope' || !selection) && process.env.NEXORA_PRIMARY_PROVIDER !== 'groq' && !modelscopeCooldownActive()) {
     try {
       const msModel = selection?.provider === 'modelscope' ? selection.model : PRIMARY_SELECTION.model // sirf halka Flash, flagship band (Ustad Ji order)
       const msRes = await fetch('https://api-inference.modelscope.ai/v1/chat/completions', {
@@ -270,7 +274,8 @@ export async function openaiChat(
         logError('modelscope', 'empty content, Groq fallback')
       } else {
         const t = await msRes.text().catch(() => '')
-        logError('modelscope', `${msRes.status} ${t.slice(0, 200)} — Groq fallback`)
+        if (msRes.status === 429 || msRes.status === 402 || /insufficient|balance|quota/i.test(t)) _msCooldownUntil = Date.now() + 30 * 60_000
+        logError('modelscope', `${msRes.status} ${t.slice(0, 200)} — Groq fallback${_msCooldownUntil > Date.now() ? ' (30m cooldown)' : ''}`)
       }
     } catch (e: any) {
       if (options.signal?.aborted) throw e // caller abort = ruk jao; cap timeout = Groq fallback

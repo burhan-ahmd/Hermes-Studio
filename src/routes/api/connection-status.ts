@@ -55,7 +55,7 @@ export const Route = createFileRoute('/api/connection-status')({
     handlers: {
       GET: async ({ request }) => {
         const authResult = isAuthenticated(request)
-        if (authResult !== true) return authResult as unknown as Response
+        if (authResult !== true) return Response.json({ error: 'Unauthorized', authRequired: true }, { status: 401 })
 
         const caps = await ensureGatewayProbed()
         const { getSelection, getActual } = await import('../../server/model-selection')
@@ -89,7 +89,7 @@ export const Route = createFileRoute('/api/connection-status')({
         } else if (chatReady && modelConfigured) {
           status = 'connected'
           label = 'Connected'
-          detail = 'Core chat is ready on this backend.'
+          detail = act?.fallback ? `Primary ${sel.provider}/${sel.model} fail hua, asal jawab fallback ${act.provider}/${act.model} se aa raha hai.` : 'Core chat is ready on this backend.'
         } else {
           status = 'partial'
           label = 'Partial'

@@ -207,7 +207,11 @@ export function repairScheduleTiming(sch:any, now = Date.now()){
   }
   return sch
 }
-export function addSchedule(text:string, opts:{name?:string;schedule_display?:string}={}){ const s=load(); const sch:any={id:Date.now().toString(36)+Math.floor(Math.random()*999),text,name:opts.name||'',schedule_display:opts.schedule_display||'',created:new Date().toISOString(),active:true}; applyTiming(sch, scheduleTiming(text, opts.schedule_display)); s.schedules.push(sch); save(s); return sch }
+export function addSchedule(text:string, opts:{name?:string;schedule_display?:string}={}){ const s=load();
+  // Duplicate band: wahi text+schedule active job dobara nahi banta (ping spam).
+  const dup=s.schedules.find((x:any)=>x.active && !x.done && String(x.text||'').trim().toLowerCase()===String(text||'').trim().toLowerCase() && String(x.schedule_display||'').trim().toLowerCase()===String(opts.schedule_display||'').trim().toLowerCase())
+  if(dup) return dup
+  const sch:any={id:Date.now().toString(36)+Math.floor(Math.random()*999),text,name:opts.name||'',schedule_display:opts.schedule_display||'',created:new Date().toISOString(),active:true}; applyTiming(sch, scheduleTiming(text, opts.schedule_display)); s.schedules.push(sch); save(s); return sch }
 export async function addScheduleConfirmed(text:string, opts:{name?:string;schedule_display?:string}={}){
   await ensureHydrated()
   const schedule = addSchedule(text, opts)
@@ -418,6 +422,11 @@ async function doRunDueSchedules(now:number) {
           result = `✅ job complete (#${sch.runs}, ${new Date(now).toLocaleTimeString('en-GB',{timeZone:'Asia/Karachi'})} PKT): ping ${url} → HTTP ${r.status} (${Date.now()-t0}ms)`
           sch.last_status = r.status
         } catch (e:any) { result = `⚠️ job complete (fail, #${sch.runs}): ping ${url} → ${e?.message||e}`; sch.last_status = 'error' }
+      } else if (/ping|ping-ok|sirf\s+\S+\s+likho|exact.*likho/i.test(sch.text)) {
+        // Ping/exact-text job local chalta hai — har 2 minute model call
+        // quota burn band. Exact token text se nikaal kar wahi result.
+        const tok = String(sch.text).match(/\b(PING-OK|[A-Z][A-Z0-9_-]{2,})\b/)?.[1]
+        result = tok || '✅ job complete (ping)'
       } else if (/report|research|post|khabar|news|search|batao|check karo|likho|banao/i.test(sch.text) && !/yaad dilana|reminder/i.test(sch.text)) {
         try {
           const { openaiChat } = await import('./openai-compat-api')
@@ -430,6 +439,10 @@ async function doRunDueSchedules(now:number) {
       if (advance.missed >= 1 && advance.active)
         result += `\n(${advance.missed} missed run soye hue thay — ek hi dafa chala diya, agli dafa ${advance.next_run}. Burst spam nahi.)`
       sch.last_result = result
+      // Duplicate spam band: wahi identical result (PING-OK) dobara chat
+      // mein nahi ghusega; status badle to naya message aayega.
+      if ((sch as any)._last_notified === result) { ran.push({ id: sch.id, text: sch.text, next_run: sch.next_run, active: sch.active, missed: advance.missed, duplicate_suppressed: true }); continue }
+      ;(sch as any)._last_notified = result
       try {
         const { appendLocalMessage } = await import('./local-session-store')
         const msgId = 'sched-' + sch.id + '-' + now
