@@ -622,6 +622,35 @@ export async function composioSearchTools(useCase:string): Promise<ComposioSkill
   _skillCache.set(key,{at:Date.now(),plan})
   return plan
 }
+// Skill plan sirf note nahi: primary tools asal sequence mein chalte hain
+// (resolve target pehle, phir write — masalan FB pages -> photo post,
+// IG container -> publish, GitHub get-file/SHA -> update). Sirf wohi
+// chain jo is toolkit ke asal listed tools mein ho aur write par khatam
+// ho; warna purana single-tool rasta. Cap 4 steps, quota hifazat.
+export const SKILL_WRITE_RE = /CREATE|SEND|POST|PUBLISH|REPLY|UPLOAD|UPDATE|DELETE|ADD|SET/
+export function skillChain(plan:ComposioSkillPlan|null, slug:string, tools:any[]): any[] {
+  if (!plan || plan.primary.length < 2) return []
+  const bySlug = new Map((tools||[]).map((t:any)=>[t.slug,t]))
+  const prefix = slug.toUpperCase() + '_'
+  const chain = plan.primary.filter(s=>s.startsWith(prefix) && bySlug.has(s)).slice(0,4).map(s=>bySlug.get(s))
+  if (chain.length < 2) return []
+  if (!SKILL_WRITE_RE.test(chain[chain.length-1].slug)) return []
+  return chain
+}
+// Pichle step ke result se agle step ka ID/SHA nikalo: exact key pehle,
+// phir aam aliases (page_id/container_id/creation_id ke liye id).
+export function chainedValue(param:string, results:any[]): any {
+  const aliases = [param, ...(param==='sha' ? [] : /_id$|^id$/.test(param) ? ['creation_id','container_id','page_id','id'] : [])]
+  const find = (o:any, key:string, seen:Set<any>): any => {
+    if (!o || typeof o!=='object' || seen.has(o)) return undefined; seen.add(o)
+    if ((typeof o[key]==='string' || typeof o[key]==='number') && String(o[key]).length) return o[key]
+    for (const v of Object.values(o)) { const hit = find(v,key,seen); if (hit!==undefined) return hit }
+    return undefined
+  }
+  for (const key of aliases)
+    for (let i=results.length-1;i>=0;i--) { const hit = find(results[i],key,new Set()); if (hit!==undefined) return hit }
+  return undefined
+}
 export async function composioConnectLink(toolkit:string, callback?:string) {
   const cfgs = items(await ccall('GET','/auth_configs',undefined,{toolkit_slug:toolkit,limit:'50'}))
   let id = cfgs[0]?.id
@@ -1382,7 +1411,11 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
             if(followListIntent && /FOLLOW/.test(t.slug)) sc+=6
             if(/DELETE/.test(t.slug) && !/delete|hatao|remove/i.test(effText.replace(/["“][^"”]*["”]/g,' '))) sc-=6
             return {t,sc} }).sort((a:any,b:any)=>b.sc-a.sc)
-          const pick = scored[0]?.t
+          let pick = scored[0]?.t
+          // Skill chain ho to final write tool plan ka aakhri step hai,
+          // keyword-score wala pick nahi (resolve step pick ho sakta tha).
+          const chain = writeIntent ? skillChain(skillPlan, slug, tools) : []
+          if (chain.length >= 2) pick = chain[chain.length-1]
           if (writeIntent && !(pick && scored[0].sc > 0)) {
             const perm = load().permissions[slug]?.write || 'ask'
             if (perm === 'deny') extra += `\nWRITE BLOCKED: ${slug} write permission Deny hai. Execute bilkul nahi kiya. Owner ko batao.`
@@ -1402,16 +1435,47 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
                 const quoted = effText.match(/["“]([^"”]{2,500})["”]/)?.[1] || effText.split(/:\s*/).slice(1).join(': ') || effText
                 const subjM = effText.match(/subject[:\s]+["“]([^"”]+)["”]/i)?.[1] || effText.match(/subject[:\s]+([^,\n]+)/i)?.[1]?.trim()
                 const bodyM = effText.match(/body[:\s]+["“]?([^"”\n]+)["”]?/i)?.[1]?.trim()
-                const args:any = {}
-                for (const k of (pick.params||[])) {
-                  if (k==='user_id' || k==='is_html') continue
-                  else if (/draft_id|_id$|^id$/.test(k)) { const m=effText.match(/r-[A-Za-z0-9_-]{6,}/)?.[0] || effText.match(/\bid\s*[:=]\s*([A-Za-z0-9_-]{6,})/i)?.[1]; if(m) args[k]=m }
-                  else if (/text|message|content|caption|body|description|comment/.test(k)) args[k]=bodyM||quoted
-                  else if (/title|subject|name/.test(k)) args[k]=(subjM||quoted).slice(0,120)
-                  else if (/recipient|to|email|username|user_id|channel|page_id/.test(k)) { const m=effText.match(/@[\w.]+|[\w.+-]+@[\w-]+\.[\w.]+/); if(m) args[k]=m[0] }
-                  else if (/max_results|limit|count/.test(k)) args[k]=5
+                const buildArgs = (tool:any, prev:any[] = []) => {
+                  const a:any = {}
+                  for (const k of (tool.params||[])) {
+                    if (k==='user_id' || k==='is_html') continue
+                    const chained = prev.length ? chainedValue(k, prev) : undefined
+                    if (chained!==undefined && (/draft_id|_id$|^id$|^sha$/.test(k))) a[k]=chained
+                    else if (/draft_id|_id$|^id$/.test(k)) { const m=effText.match(/r-[A-Za-z0-9_-]{6,}/)?.[0] || effText.match(/\bid\s*[:=]\s*([A-Za-z0-9_-]{6,})/i)?.[1]; if(m) a[k]=m }
+                    else if (/image_url|video_url|media_url|^url$|link/.test(k)) { const m=effText.match(/https?:\/\/\S+/); if(m) a[k]=m[0] }
+                    else if (/text|message|content|caption|body|description|comment/.test(k)) a[k]=bodyM||quoted
+                    else if (/title|subject|name/.test(k)) a[k]=(subjM||quoted).slice(0,120)
+                    else if (/recipient|to|email|username|user_id|channel|page_id/.test(k)) { const m=effText.match(/@[\w.]+|[\w.+-]+@[\w-]+\.[\w.]+/); if(m) a[k]=m[0] }
+                    else if (/^owner$/.test(k)) { const m=effText.match(/\b([\w.-]+)\/([\w.-]+)\b/); if(m) a[k]=m[1] }
+                    else if (/^repo(sitory)?$/.test(k)) { const m=effText.match(/\b([\w.-]+)\/([\w.-]+)\b/); if(m) a[k]=m[2] }
+                    else if (/^path$|^branch$/.test(k)) { const m=effText.match(/\b[\w.-]+(?:\/[\w.-]+)+\.[a-z]{1,5}\b/i); if(m && k==='path') a[k]=m[0]; else if(k==='branch') a[k]='main' }
+                    else if (/max_results|limit|count/.test(k)) a[k]=5
+                  }
+                  return a
                 }
+                const args:any = buildArgs(pick)
                 try {
+                  // Skill chain ke pehle steps asal order mein: resolve
+                  // (read) seedha, darmiyani write (masalan IG container)
+                  // write-once guard se — fail ho to final write bilkul
+                  // nahi, blind retry nahi, partial sach note hoga.
+                  if (chain.length >= 2) {
+                    const prev:any[] = []
+                    for (const step of chain.slice(0,-1)) {
+                      if (!writeAlive()) throw new Error('timeout — skill chain rok di, final write execute nahi kiya')
+                      const stepArgs = buildArgs(step, prev)
+                      let res:any
+                      if (SKILL_WRITE_RE.test(step.slug)) {
+                        const gw = await executeWriteOnce(writeKey([step.slug, stepArgs, turnFp]), step.slug, () => composioExecute(step.slug, stepArgs, slug))
+                        if (gw.duplicate) throw new Error(`${step.slug} is turn par pehle shuru ho chuka tha, result confirm nahi — chain rok di, dobara execute nahi kiya`)
+                        res = gw.result
+                      } else res = await composioExecute(step.slug, stepArgs, slug)
+                      prev.push(res)
+                      extra += `\nSKILL STEP DONE ${step.slug}: ${summarizeTool(step.slug,res)}`
+                    }
+                    Object.assign(args, buildArgs(pick, prev))
+                    extra += `\nSKILL CHAIN: plan ke ${chain.length} steps mein se pehle ${chain.length-1} ho gaye, ab final ${pick.slug} chalega asal chained ID/SHA ke saath.`
+                  }
                   // Gmail draft/send ko recipient chahiye: na diya ho to apna
                   // profile email khud bharo (selftest jaisa), owner se mat poochho.
                   const rk=(pick.params||[]).find((k:string)=>/recipient/.test(k))

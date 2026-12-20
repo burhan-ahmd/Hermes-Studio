@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseComposioSkillPlan, composioSkillNote, skillUseCase } from '../server/nexora-brain'
+import { parseComposioSkillPlan, composioSkillNote, skillUseCase, skillChain, chainedValue } from '../server/nexora-brain'
 
 describe('Composio skills (COMPOSIO_SEARCH_TOOLS plan)', () => {
   it('parses skill plan + pitfalls from nested search response', () => {
@@ -28,5 +28,20 @@ describe('Composio skills (COMPOSIO_SEARCH_TOOLS plan)', () => {
     expect(uc).not.toContain('john@example.com')
     expect(uc).not.toContain('secret text')
     expect(uc).toContain('using gmail')
+  })
+  it('skill chain keeps plan order, only listed tools of that toolkit, ends in write', () => {
+    const plan = parseComposioSkillPlan({ data: { primary_tool_slugs: ['FACEBOOK_GET_CURRENT_USER_PAGES','FACEBOOK_CREATE_PHOTO_POST','INSTAGRAM_CREATE_MEDIA_CONTAINER'] } })
+    const tools = [{slug:'FACEBOOK_CREATE_PHOTO_POST'},{slug:'FACEBOOK_GET_CURRENT_USER_PAGES'}]
+    expect(skillChain(plan,'facebook',tools).map((t:any)=>t.slug))
+      .toEqual(['FACEBOOK_GET_CURRENT_USER_PAGES','FACEBOOK_CREATE_PHOTO_POST'])
+    const readOnly = parseComposioSkillPlan({ data: { primary_tool_slugs: ['GMAIL_FETCH_EMAILS','GMAIL_GET_PROFILE'] } })
+    expect(skillChain(readOnly,'gmail',[{slug:'GMAIL_FETCH_EMAILS'},{slug:'GMAIL_GET_PROFILE'}])).toEqual([])
+    expect(skillChain(null,'gmail',tools)).toEqual([])
+  })
+  it('chained value resolves page/container ids and sha from prior steps', () => {
+    expect(chainedValue('page_id',[{data:{data:[{id:'12345'}]}}])).toBe('12345')
+    expect(chainedValue('creation_id',[{data:{id:'cont_9'}}])).toBe('cont_9')
+    expect(chainedValue('sha',[{data:{sha:'abc123'}}])).toBe('abc123')
+    expect(chainedValue('page_id',[{data:{name:'x'}}])).toBeUndefined()
   })
 })
