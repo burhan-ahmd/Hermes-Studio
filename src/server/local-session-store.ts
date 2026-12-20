@@ -192,7 +192,7 @@ function scheduleSave(): void {
 // ─── Public API ─────────────────────────────────────────────────────────────
 
 export function listLocalSessions(): Array<LocalSession> {
-  return Object.values(store.sessions).sort((a, b) => b.updatedAt - a.updatedAt)
+  ensureLocalSession('main'); return Object.values(store.sessions).sort((a, b) => (a.id==='main'?-1:b.id==='main'?1:b.updatedAt-a.updatedAt))
 }
 
 export function getLocalSession(sessionId: string): LocalSession | null {
@@ -238,6 +238,7 @@ export function touchLocalSession(sessionId: string): void {
 }
 
 export function deleteLocalSession(sessionId: string): void {
+  if (sessionId === 'main') return // Main chat permanent, delete kabhi nahi
   delete store.sessions[sessionId]
   delete store.messages[sessionId]
   saveToDisk()
@@ -300,7 +301,7 @@ export function toLocalSessionSummary(
   const msgs = store.messages[session.id] || []
   const firstUser = msgs.find((m) => m.role === 'user')?.content?.trim().replace(/\s+/g, ' ')
   const lastMsg = [...msgs].reverse().find((m) => m.content?.trim())?.content?.trim().replace(/\s+/g, ' ')
-  const title = session.title || (firstUser ? firstUser.slice(0, 60) : session.id === 'main' ? 'New Chat' : 'Previous chat')
+  const title = session.id === 'main' ? 'Main chat' : (session.title || (firstUser ? firstUser.slice(0, 60) : 'Side chat'))
   return {
     key: session.id,
     friendlyId: session.id,

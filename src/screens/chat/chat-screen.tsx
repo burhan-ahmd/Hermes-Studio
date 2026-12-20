@@ -651,23 +651,11 @@ export function ChatScreen({
     setError(null)
     void fetch('/api/history?sessionKey=main', { method: 'DELETE' }).catch(() => {})
   }, [activeFriendlyId, clearCompletedStreaming, queryClient])
-  // New Chat: purani chat archive (sessions mein mehfooz), delete kabhi nahi.
+  // New Chat = Side chat (Muse style). Main chat permanent, kabhi archive/clear nahi.
   const handleNewChatArchive = useCallback(async () => {
-    // Race fix: pehle archive mukammal, phir local clear. Server DELETE
-    // yahan nahi — archive ke baad main pehle hi khaali hai, warna
-    // previous chat delete ho jati thi aur sessions mein clue nahi milta tha.
-    try {
-      await fetch('/api/history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'archive-main' }) })
-    } catch {}
-    markChatCleared()
-    queryClient.setQueriesData({ queryKey: ['chat', 'history'] }, (old: any) =>
-      old ? { ...old, messages: [] } : { sessionKey: 'main', messages: [] })
-    const store = useChatStore.getState()
-    store.clearSession('main'); store.clearRealtimeBuffer('main')
-    if (activeFriendlyId) store.clearSession(activeFriendlyId)
     clearCompletedStreaming(); setWaitingForResponse(false); setPendingGeneration(false); setSending(false); setError(null)
     await queryClient.invalidateQueries({ queryKey: ['chat', 'sessions'] })
-  }, [activeFriendlyId, clearCompletedStreaming, queryClient])
+  }, [clearCompletedStreaming, queryClient])
   // Dashboard/sidebar se /chat/new par aao to bhi fresh khaali chat.
   const newChatClearedRef = useRef(false)
   useEffect(() => {
@@ -2655,7 +2643,7 @@ export function ChatScreen({
             void handleNewChatArchive().then(() =>
               navigate({
                 to: '/chat/$sessionKey',
-                params: { sessionKey: 'main' },
+                params: { sessionKey: 'new' },
               }),
             )
           }}

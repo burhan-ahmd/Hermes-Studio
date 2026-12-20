@@ -248,7 +248,7 @@ function ChatHeaderComponent({
             : undefined
         }
       >
-        <div className="px-3 h-12 flex items-center gap-0">
+        <div className="px-4 h-16 py-2 flex items-center gap-1">
           {/* Hamburger lines — ChatGPT style, large tap target */}
           <button
             type="button"
@@ -324,7 +324,7 @@ function ChatHeaderComponent({
 
   return (
     <div ref={wrapperRef} className="shrink-0 bg-[var(--theme-card)]">
-      <div className="px-4 h-12 flex items-center">
+      <div className="px-6 h-16 py-2 flex items-center">
         {showFileExplorerButton ? (
           <TooltipProvider>
             <TooltipRoot>
