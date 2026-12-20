@@ -316,7 +316,16 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
       extra += `\nGMAIL DRAFT ${isDelete?'DELETE':'CREATE'} BLOCKED: write permission ${perm} hai, execute nahi kiya. Owner ko batao Connectors se Gmail write Allow karein to foran hoga. Email send bilkul nahi hoga.`
       actionDone = true
     } else if (isDelete) {
-      const did = text.match(/r-[A-Za-z0-9_-]{6,}/)?.[0] || text.match(/draft\s*id\s*[:=]?\s*([A-Za-z0-9_-]{8,})/i)?.[1] || ''
+      let did = text.match(/r-[A-Za-z0-9_-]{6,}/)?.[0] || text.match(/draft\s*id\s*[:=]?\s*([A-Za-z0-9_-]{8,})/i)?.[1] || ''
+      if (did && /^r\d{10,}$/.test(did)) did = 'r-' + did.slice(1) // model kabhi hyphen gira deta hai
+      // Subject se delete: "selftest wala draft delete karo" — list se asal id nikalo
+      if (!did) try {
+        const kw = /selftest/i.test(text) ? 'selftest' : (text.match(/subject\s*[:=]\s*["“]([^"”]+)["”]/i)?.[1] || '')
+        if (kw) { const list:any = await composioExecute('GMAIL_LIST_DRAFTS',{max_results:20,verbose:true},'gmail')
+          const drafts=list?.data?.drafts||list?.drafts||list?.data||[]
+          const hit=(Array.isArray(drafts)?drafts:[]).find((d:any)=>JSON.stringify(d).toLowerCase().includes(kw.toLowerCase()))
+          if (hit) did = hit.id || hit.draft_id || (JSON.stringify(hit).match(/r-[A-Za-z0-9_-]{6,}/)||[])[0] || '' }
+      } catch {}
       if (!did) extra += '\nGMAIL DRAFT DELETE: draft id nahi mila message mein, kuch delete nahi kiya. Owner se draft id mango.'
       else try { const res:any = await composioExecute('GMAIL_DELETE_DRAFT',{draft_id:did},'gmail')
         if (res?.successful === false || res?.error) throw new Error(String(res.error||res.message||JSON.stringify(res)).slice(0,300))
