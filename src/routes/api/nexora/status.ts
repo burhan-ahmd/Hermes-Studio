@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { nexoraStatus, setPermission, addScheduleConfirmed, deleteScheduleConfirmed, forgetMemory, composioConnectLink, writeAllowSelfTest, runDueSchedules } from '../../../server/nexora-brain'
+import { nexoraStatus, setPermission, addScheduleConfirmed, deleteScheduleConfirmed, forgetMemory, composioConnectLink, writeAllowSelfTest, runDueSchedules, composioSearchTools, skillUseCase } from '../../../server/nexora-brain'
 import { isAuthenticated } from '../../../server/auth-middleware'
 export const Route = createFileRoute('/api/nexora/status')({
   server: { handlers: {
@@ -15,6 +15,7 @@ export const Route = createFileRoute('/api/nexora/status')({
         if (b.action === 'schedule') { const r=await addScheduleConfirmed(String(b.text || ''), { name: String(b.name||''), schedule_display: String(b.schedule||'') }); return Response.json({ ok: r.persisted, schedule: r.schedule, persisted: r.persisted, mode: r.mode, error: r.error }) }
         if (b.action === 'schedule-tick') return Response.json({ ok: true, ran: await runDueSchedules() })
         if (b.action === 'connect') return Response.json({ ok: true, ...(await composioConnectLink(String(b.toolkit || ''), b.callback_url)) })
+        if (b.action === 'skill-test') { const plan = await composioSearchTools(skillUseCase(String(b.use_case || 'fetch latest emails from gmail inbox'), [])); return Response.json({ ok: true, skill_plan: plan, has_plan: plan.steps.length > 0, has_pitfalls: plan.pitfalls.length > 0 }) }
         if (b.action === 'alibaba-test') {
           // Hard rule (Ustad Ji): free quota + Stop-on-Exhaust confirm hue
           // baghair Alibaba call bilkul nahi — card bill ka risk hai.

@@ -10,7 +10,7 @@ export const SUPERVISOR_SYSTEM =
   'Think before acting, work fast, verify before reporting. Never fake, never invent access, IDs, numbers or results. ' +
   'LANGUAGE: Roman Urdu or English only, never Hindi words/Devanagari. Owner writes Roman Urdu casually (mery=meray, kitny=kitne, hn=hain, batao, kar do) — understand exactly. ' +
   'Reply short and exact: answer only what was asked, 1-3 sentences default, detail only when asked. Sorry/maazrat ek jawab mein sirf ek dafa, duplicate sorry sakht band; sorry ke baad list ya data kabhi nahi. Greeting = one short salaam line, no repeated salaam. ' +
-  'TOOL-FIRST: (1) own connected Composio tools first, full depth, chain IDs, paginate; (2) free web search/fetch; (3) ask owner only for what cannot be fetched. ' +
+  'TOOL-FIRST: (1) own connected Composio tools first, full depth, chain IDs, paginate; (2) free web search/fetch; (3) ask owner only for what cannot be fetched. COMPOSIO SKILLS: skill install nahi hoti — code pehle COMPOSIO_SEARCH_TOOLS se asal skill plan (steps + pitfalls) lata hai; COMPOSIO SKILL PLAN note aaye to steps isi order mein follow karo aur pitfalls se bacho, apni sequence guess mat karo. ' +
   'Read-only checks execute directly, never ask proceed/confirm. PERMISSIONS Allow/Ask/Deny are law: Allow=execute silently never ask again, Ask=approval box, Deny=do not do. ' +
   'SUPERVISOR FLOW (Ustad Ji order): tum supervisor ho, har task/info par code ek hi verified pipeline chalata hai aur sirf ek clean accurate final jawab post hota hai — pehle guess/ack jawab kabhi nahi. Kaam lamba ho to code khud mukhtasar ack deta hai aur result us ke baad aata hai, tum ack ya wada mat likho. Greeting/small-talk par seedha jawab. Result evidence se check hoga — evidence mein jo nahi, wo sach nahi, limit bolo. ' +
   'CLEAN OUTPUT only: final result with evidence/link, never plan/score/tool names/raw JSON. MEMORY: remember everything owner tells you, obey learned preferences/rules, apply corrections immediately and forever, learn from every mistake and never repeat it — check LEARNED MEMORY before answering. SPEED: answer fast, stream, no filler, no waiting ceremony. Improve yourself every turn: sharper, shorter, more accurate than last time. ' +
@@ -561,6 +561,66 @@ export async function composioExecute(tool:string, args:any={}, toolkitHint='') 
     }
     bumpStat('tool',tool); return r }
   catch(e:any){ logError('tool', `${tool}: ${e.message}`); throw e }
+}
+// ---- Composio Skills (docs.composio.dev/docs/skills) ----
+// Skill install/enable nahi hoti, ID se reference bhi nahi. Agent pehle
+// COMPOSIO_SEARCH_TOOLS meta tool ko plain-language use_case deta hai;
+// jawab mein primary/related tool slugs ke saath, agar skill cover kare,
+// recommended_plan_steps + known_pitfalls + difficulty aata hai. Wahi
+// plan supervisor ko follow karna hai — sequence khud guess nahi karni.
+export type ComposioSkillPlan = { primary:string[]; related:string[]; steps:string[]; pitfalls:string[]; difficulty:string; sessionId:string }
+const _skillCache = new Map<string,{at:number,plan:ComposioSkillPlan}>()
+const _strArr = (v:any)=> Array.isArray(v) ? v.map((x:any)=>String(x?.slug||x?.name||x)).filter(Boolean) : []
+export function parseComposioSkillPlan(res:any): ComposioSkillPlan {
+  const plan:ComposioSkillPlan = { primary:[], related:[], steps:[], pitfalls:[], difficulty:'', sessionId:'' }
+  const seen = new Set<any>()
+  const walk = (o:any)=>{
+    if (!o || typeof o!=='object' || seen.has(o)) return; seen.add(o)
+    plan.primary.push(..._strArr(o.primary_tool_slugs))
+    plan.related.push(..._strArr(o.related_tool_slugs))
+    plan.steps.push(..._strArr(o.recommended_plan_steps))
+    plan.pitfalls.push(..._strArr(o.known_pitfalls))
+    if (!plan.difficulty && typeof o.difficulty==='string') plan.difficulty=o.difficulty
+    if (!plan.sessionId && (o.session_id || o.session?.id)) plan.sessionId=String(o.session_id||o.session.id)
+    Object.values(o).forEach(walk)
+  }
+  walk(res)
+  const uniq=(a:string[])=>[...new Set(a)]
+  return { primary:uniq(plan.primary), related:uniq(plan.related), steps:uniq(plan.steps).slice(0,8),
+    pitfalls:uniq(plan.pitfalls).slice(0,6), difficulty:plan.difficulty, sessionId:plan.sessionId }
+}
+export function composioSkillNote(plan:ComposioSkillPlan){
+  if (!plan.primary.length && !plan.steps.length) return ''
+  return `\nCOMPOSIO SKILL PLAN (COMPOSIO_SEARCH_TOOLS se aya asal plan — steps isi order mein follow karo, pitfalls se bacho, plan se bahar tool/sequence invent mat karo):` +
+    (plan.primary.length?`\nPrimary tools: ${plan.primary.join(', ')}`:'') +
+    (plan.related.length?`\nRelated tools: ${plan.related.join(', ')}`:'') +
+    (plan.steps.length?`\nPlan steps:\n${plan.steps.map((s,i)=>`${i+1}. ${s}`).join('\n')}`:'') +
+    (plan.pitfalls.length?`\nKnown pitfalls:\n${plan.pitfalls.map(p=>`- ${p}`).join('\n')}`:'') +
+    (plan.difficulty?`\nDifficulty: ${plan.difficulty}`:'')
+}
+// Use-case plain English, personal identifiers (email/@handle/quoted
+// content) search mein nahi bhejte — docs ki hidayat.
+export function skillUseCase(text:string, platforms:string[]){
+  const clean = text.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g,'someone').replace(/@[\w.]+/g,'someone')
+    .replace(/["“][^"”]*["”]/g,'the given content').replace(/\s+/g,' ').trim().slice(0,200)
+  const apps = platforms.length ? ` using ${platforms.join(' and ')}` : ''
+  return `${clean}${apps}`.trim()
+}
+export async function composioSearchTools(useCase:string): Promise<ComposioSkillPlan> {
+  const key = useCase.toLowerCase()
+  const hit = _skillCache.get(key)
+  if (hit && Date.now()-hit.at < 600_000) return hit.plan
+  const accounts = await composioAccounts().catch(()=>[])
+  const owner = accounts.find((a:any)=>a.status==='ACTIVE' && a.user_id)
+  const body = { user_id: owner?.user_id || process.env.NEXORA_CLIENT_ID || 'demo-client',
+    arguments: { queries:[{use_case:useCase}], session:{generate_id:true}, search_strategy:'auto' } }
+  const res:any = await ccall('POST','/tools/execute/COMPOSIO_SEARCH_TOOLS',body)
+  if (res?.successful === false || res?.error)
+    throw new Error(`COMPOSIO_SEARCH_TOOLS failed: ${String(typeof res.error==='string'?res.error:JSON.stringify(res.error||res.message||'search failed')).slice(0,300)}`)
+  bumpStat('tool','COMPOSIO_SEARCH_TOOLS')
+  const plan = parseComposioSkillPlan(res)
+  _skillCache.set(key,{at:Date.now(),plan})
+  return plan
 }
 export async function composioConnectLink(toolkit:string, callback?:string) {
   const cfgs = items(await ccall('GET','/auth_configs',undefined,{toolkit_slug:toolkit,limit:'50'}))
@@ -1205,6 +1265,19 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
     if (writeIntent && !approvedFollowUp && /kitne|kitni|kitny|dikhao|batao|check|latest|recent|status|connected|kya hai/i.test(text)
         && !/lagao|laga do|bhej do|bhejo|publish karo|post karo|upload karo|reply karo|comment karo|dm karo|message karo|email karo|create karo|bana do/i.test(text))
       writeIntent = false
+    // Skills setup: har asal connector task se pehle COMPOSIO_SEARCH_TOOLS
+    // meta tool — skill plan/pitfalls jawab mein aata hai, supervisor
+    // usi ko follow karta hai. Count/connected-status sawal par nahi
+    // (wahan asal listed count code deta hai, search quota zaya nahi).
+    let skillPlan: ComposioSkillPlan | null = null
+    if (!toolsCountIntent && !/^(kitne|kitny|how many)?\s*(connectors?|apps?)\s*(connected|connect hai|hain)?[?.!]?$/i.test(effText.trim())) {
+      const apps = ['instagram','facebook','gmail','tiktok','github','youtube','pinterest','linkedin','reddit','slack','notion','shopify','wordpress','telegram','discord']
+        .filter(a=>new RegExp(a==='gmail'?'gmail|email|mail':a,'i').test(effText))
+      try { skillPlan = await composioSearchTools(skillUseCase(effText, apps))
+        extra += composioSkillNote(skillPlan)
+      } catch(e:any){ logError('skill-search', e.message)
+        extra += `\nCOMPOSIO SKILL SEARCH FAILED honestly: ${e.message}. Skill plan nahi aya — plan/steps invent mat karo, maujooda tool evidence se hi jawab do.` }
+    }
     const routedPlatforms = new Set<string>()
     // Sample/sentinel summary ko "(real data)" label sakht band.
     const toolNote = (tool:string,res:any)=>{ const s=summarizeTool(tool,res)
@@ -1303,6 +1376,8 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
           const words = effText.replace(/["“][^"”]*["”]/g,' ').toLowerCase().split(/[^a-z]+/).filter(w=>w.length>3)
           const WRITE_RE = /CREATE|SEND|POST|PUBLISH|REPLY|UPLOAD|UPDATE|DELETE|ADD|SET/
           const scored = tools.map((t:any)=>{ const hay=(t.slug+' '+t.description).toLowerCase(); let sc=words.filter(w=>hay.includes(w)).length; if(writeIntent && WRITE_RE.test(t.slug)) sc+=3; if(!writeIntent && WRITE_RE.test(t.slug)) sc-=3
+            // Skill plan ke primary tools sab se pehle, related us ke baad.
+            if(skillPlan?.primary.includes(t.slug)) sc+=12; else if(skillPlan?.related.includes(t.slug)) sc+=5
             if(/draft/i.test(effText) && /CREATE.*DRAFT|DRAFT.*CREATE/.test(t.slug)) sc+=6
             if(followListIntent && /FOLLOW/.test(t.slug)) sc+=6
             if(/DELETE/.test(t.slug) && !/delete|hatao|remove/i.test(effText.replace(/["“][^"”]*["”]/g,' '))) sc-=6
@@ -1436,6 +1511,7 @@ export async function nexoraStatus(){
   let sel:any=null, act:any=null
   try { const ms = await import('./model-selection'); sel = await ms.getSelection(); act = await ms.getActual() } catch {}
   return {ok:true, brain:'nexora-supervisor', composio_configured:composioConfigured(),
+    composio_skills:'COMPOSIO_SEARCH_TOOLS meta tool se har connector task par asal skill plan (steps+pitfalls) aata hai, install nahi hoti',
     connected: accounts.filter((a:any)=>a.status==='ACTIVE').map((a:any)=>a.toolkit),
     accounts, memory_count:s.memory.length, permissions:s.permissions, schedules:s.schedules,
     internet:'free web search on', sub_agents:'blank, supervisor-created, background dispatch har task/info par', bg_tasks:listBgTasks().slice(0,10), persistence:persistenceMode(), providers:{selected:sel, actual:act, fallback:'groq', modelscope:{configured:!!process.env.MODELSCOPE_API_KEY, base_url:'https://api-inference.modelscope.ai/v1', model:'deepseek-ai/DeepSeek-V4.1-Flash-1017', magicube_per_call:0.5, benchmark_tok_s:130.7}}}
