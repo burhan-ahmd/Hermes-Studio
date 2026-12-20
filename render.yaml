@@ -33,12 +33,16 @@ services:
       # Apni API key (khud choose karo): Render Environment only.
       - key: NEXORA_API_KEY
         sync: false
-      # Round4 persistent memory/stats/API keys — FREE options, ek choose karo:
-      # Upstash Redis free tier: UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
-      - key: UPSTASH_REDIS_REST_URL
-        sync: false
-      - key: UPSTASH_REDIS_REST_TOKEN
-        sync: false
-      # Ya koi bhi Redis: REDIS_URL (ioredis pehle se hai)
-      - key: REDIS_URL
-        sync: false
+      # Persistence sirf Render par (Upstash nahi): free Postgres neeche
+      # databases mein hai, DATABASE_URL wahi se auto aata hai.
+      # HONEST: free Postgres 30 din baad expire, 14 din grace, phir delete.
+      - key: DATABASE_URL
+        fromDatabase:
+          name: nexora-db
+          property: connectionString
+databases:
+  - name: nexora-db
+    databaseName: nexora
+    user: nexora
+    plan: free
+    region: singapore

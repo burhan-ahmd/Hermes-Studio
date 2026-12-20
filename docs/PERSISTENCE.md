@@ -1,7 +1,11 @@
-# Nexora persistence (free, round4)
-Memory/stats/API keys/permissions/schedules/errors ek store mein hain.
-Render free filesystem redeploy par reset hota hai. Permanent ke liye ek free env set karo (Render > Environment), code ready hai:
-1. **Upstash Redis free** (recommended): upstash.com free DB banao, `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` paste karo.
-2. **REDIS_URL**: koi bhi Redis (Upstash/Redis Cloud free) ka URL.
-3. **NEXORA_DATA_DIR**: Render persistent disk path (paid disk, sirf agar ho).
-Verify: `/api/nexora/stats` mein `persistence` field — `upstash-kv-rest`/`redis-url` aaye to permanent hai, `local-file-ephemeral` aaye to env abhi nahi laga.
+# Nexora persistence — sirf Render (Ustad Ji order, Upstash nahi)
+
+- **Render free Postgres** (`nexora-db`, render.yaml blueprint): memory, stats,
+  API keys, permissions, schedules, sessions — `nexora_kv` table, DATABASE_URL auto.
+- **Expiry honest:** free Postgres **30 din** baad expire hota hai, 14 din grace,
+  phir Render delete kar deta hai. 1GB cap, backups nahi. Expiry se pehle naya
+  free DB bana kar data migrate karna hoga, ya paid ($6/mo) — paid faisla Ustad Ji ka.
+- **Render disk:** sirf paid service par ($0.25/GB-mo) — nahi lagaya.
+- **Render Key Value free:** 25MB in-memory, restart par data gaya — persistence nahi.
+- Blueprint sync: Render dashboard > Blueprint > Sync par database banta hai.
+  Verify: `/api/nexora/stats` persistence=`render-postgres`.

@@ -20,29 +20,31 @@ export const SUPERVISOR_SYSTEM =
 const DATA_DIR = process.env.NEXORA_DATA_DIR || join(process.cwd(), '.runtime')
 const STORE = join(DATA_DIR, 'nexora-store.json')
 type Store = { memory: Array<{kind:string;text:string;at:string}>; permissions: Record<string,Record<string,string>>; schedules: Array<any> }
-// Round4 persistent store (free, env-ready, no paid): Upstash Redis REST
-// (UPSTASH_REDIS_REST_URL+TOKEN) ya Vercel KV (KV_REST_API_URL+TOKEN) ya
-// REDIS_URL (ioredis, pehle se dep hai) ya NEXORA_DATA_DIR (Render disk).
-// Env na ho to local file (Render free par redeploy reset — honest limit).
+// Persistence sirf Render par (Ustad Ji order, Upstash nahi):
+// DATABASE_URL = Render free Postgres (blueprint, 30-day expiry, 1GB).
+// REDIS_URL = Render Key Value free (in-memory, restart par data gaya —
+// sirf cache). Env na ho to local file (redeploy reset — honest limit).
 // Cache + write-through: load() sync rehta hai, remote async hydrate/persist.
 const KV_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || ''
 const KV_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || ''
 const STORE_KEY = process.env.NEXORA_STORE_KEY || 'nexora:store:v1'
-export const persistenceMode = () => KV_URL && KV_TOKEN ? 'upstash-kv-rest' : process.env.REDIS_URL ? 'redis-url' : process.env.NEXORA_DATA_DIR ? 'data-dir' : 'local-file-ephemeral'
+export const persistenceMode = () => process.env.DATABASE_URL ? 'render-postgres' : process.env.REDIS_URL ? 'render-keyvalue-memory' : 'local-file-ephemeral'
 let _cache: any = null, _hydrated = false, _dirtyBeforeHydrate = false
 function fileLoad(): any { try { return JSON.parse(readFileSync(STORE,'utf8')) } catch { return {memory:[],permissions:{},schedules:[]} } }
 async function remoteGet(): Promise<any|null> {
+  if (process.env.DATABASE_URL) { const { pgGet } = await import('./pg-store'); return pgGet(STORE_KEY) }
   if (KV_URL && KV_TOKEN) { const r = await fetch(`${KV_URL.replace(/\/$/,'')}/get/${encodeURIComponent(STORE_KEY)}`, {headers:{Authorization:`Bearer ${KV_TOKEN}`}, signal:AbortSignal.timeout(8000)}); const d:any = await r.json().catch(()=>({})); return d?.result ? JSON.parse(d.result) : null }
   if (process.env.REDIS_URL) { const { getRedisClient } = await import('./redis-client'); const c = await getRedisClient(); const v = c ? await c.get(STORE_KEY) : null; return v ? JSON.parse(v) : null }
   return null
 }
 async function remoteSet(v:any) {
+  if (process.env.DATABASE_URL) { const { pgSet } = await import('./pg-store'); await pgSet(STORE_KEY, v); return }
   if (KV_URL && KV_TOKEN) { await fetch(`${KV_URL.replace(/\/$/,'')}/set/${encodeURIComponent(STORE_KEY)}`, {method:'POST', headers:{Authorization:`Bearer ${KV_TOKEN}`,'Content-Type':'application/json'}, body:JSON.stringify(JSON.stringify(v)), signal:AbortSignal.timeout(8000)}); return }
   if (process.env.REDIS_URL) { const { getRedisClient } = await import('./redis-client'); const c = await getRedisClient(); if (c) await c.set(STORE_KEY, JSON.stringify(v)) }
 }
 function hydrate() {
   if (_hydrated) return; _hydrated = true
-  if (!(KV_URL && KV_TOKEN) && !process.env.REDIS_URL) return
+  if (!process.env.DATABASE_URL && !(KV_URL && KV_TOKEN) && !process.env.REDIS_URL) return
   remoteGet().then(remote => {
     if (remote && !_dirtyBeforeHydrate) { _cache = {memory:[],permissions:{},schedules:[],...remote}; try{mkdirSync(DATA_DIR,{recursive:true});writeFileSync(STORE,JSON.stringify(_cache,null,2))}catch{} }
     else if (_cache) remoteSet(_cache).catch(()=>{})

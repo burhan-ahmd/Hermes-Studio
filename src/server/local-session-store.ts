@@ -60,6 +60,10 @@ function saveToDisk(): void {
   } catch {
     // ignore cache write failures
   }
+  if (process.env.DATABASE_URL) {
+    const snapshot = store
+    import('./pg-store').then(({ pgSet }) => pgSet('nexora:sessions:v1', snapshot)).catch(() => {})
+  }
 }
 
 // ─── Redis backend (optional) ────────────────────────────────────────────────
@@ -149,6 +153,11 @@ async function deleteSessionFromRedis(
 // container startup), retry with exponential backoff before giving up.
 loadFromDisk()
 void (async () => {
+  if (process.env.DATABASE_URL) {
+    try { const { pgGet } = await import('./pg-store'); const remote = await pgGet('nexora:sessions:v1')
+      if (remote?.sessions) { store = { sessions: { ...store.sessions, ...remote.sessions }, messages: { ...store.messages, ...remote.messages } }; console.log('[session-store] Render Postgres backend active') }
+    } catch {}
+  }
   if (!process.env.REDIS_URL) return // no Redis configured — skip entirely
 
   const delays = [2_000, 4_000, 8_000, 16_000] // max ~30s total
