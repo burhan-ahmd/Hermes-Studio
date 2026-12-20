@@ -295,8 +295,9 @@ export async function enrichMessages(messages:Array<{role:string;content:any}>) 
   // Gmail draft asal create/delete (draft manga ho to SEND kabhi nahi)
   if (/gmail|email|mail/i.test(text) && /draft/i.test(text) && composioConfigured()) {
     const perm = load().permissions['gmail']?.write || 'ask'
-    const isDelete = /delete|hatao|remove|mita/i.test(text)
-    const isCreate = /create|banao|bana do|likho|save/i.test(text)
+    const bare = text.replace(/["“][^"”]*["”]/g,' ') // subject/body ke andar ka delete/create intent nahi
+    const isDelete = /(draft[^.]{0,20}(delete|hatao|remove|mita)|(delete|hatao|remove)[^.]{0,20}draft)/i.test(bare)
+    const isCreate = /create|banao|bana do|likho|save/i.test(bare) && !isDelete
     if ((isDelete || isCreate) && perm !== 'allow') {
       extra += `\nGMAIL DRAFT ${isDelete?'DELETE':'CREATE'} BLOCKED: write permission ${perm} hai, execute nahi kiya. Owner ko batao Connectors se Gmail write Allow karein to foran hoga. Email send bilkul nahi hoga.`
       actionDone = true
