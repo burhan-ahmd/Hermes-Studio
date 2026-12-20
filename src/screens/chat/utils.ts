@@ -165,6 +165,8 @@ export function getMessageTimestamp(message: ChatMessage): number {
     (message as any).createdAt,
     (message as any).created_at,
     (message as any).timestamp,
+    (message as any).__receiveTime,
+    (message as any).__createdAt,
     (message as any).time,
     (message as any).ts,
   ]
@@ -174,7 +176,10 @@ export function getMessageTimestamp(message: ChatMessage): number {
     if (normalized) return normalized
   }
 
-  return Date.now()
+  // Bina time wala message har render par Date.now() le kar end par
+  // koodta tha aur sequence bigaadta tha. 0 stable hai: history
+  // index / asal order tie-break karega.
+  return 0
 }
 
 function deriveTitleStatus(

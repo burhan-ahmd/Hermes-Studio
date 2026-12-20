@@ -186,7 +186,7 @@ export async function openaiChat(
         {...options, stream:false, __sub:true, maxTokens:700} as any) as Promise<string>
       const sub = await spawnBlankSubAgents(lastUserText, call)
       // Teesri supervisor call nahi — reviewer final seedha jawab hai (tez).
-      const finalText = `🤖 Agent-1 (Research + main work) — done ✅ | 🤖 Agent-2 (Review) — done ✅\n\n${(sub.review || sub.work).trim()}`
+      const finalText = (sub.review || sub.work).trim() // supervisor khud jawab deta hai, agent naam nahi
       if (options.stream) {
         return (async function* () { yield { type: 'content', text: finalText } as any })()
       }

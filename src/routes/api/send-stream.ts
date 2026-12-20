@@ -509,18 +509,31 @@ export const Route = createFileRoute('/api/send-stream')({
                   // kaam peeche, result khud chat mein follow-up message.
                   if (needsBackgroundAgent(message, Boolean(attachments?.length))) {
                     const bg = registerBgTask(message, portableSessionKey)
+                    // Sequence guard: result kabhi ack se pehle chat mein
+                    // nahi aayega, chahe worker ack se tez khatam ho jaye.
+                    let ackTs = 0
+                    let releaseResult!: () => void
+                    const ackReady = new Promise<void>((r) => { releaseResult = r })
+                    const stripAgentNames = (t: string) => t
+                      .replace(/^.*Agent-\d+[^\n]*done[^\n]*\n+/gim, '')
+                      .replace(/Agent-\d+\s*(result)?:?/gi, '')
+                      .trim()
                     const workerPromise = (async () => {
                       try {
                         const reply = await Promise.race([openaiChat([...history, { role: 'user', content: userContent }] as any, { model: typeof body.model === 'string' ? body.model : undefined, stream: false, sessionId: portableSessionKey } as any) as unknown as Promise<string>, new Promise<string>((_,rej)=>setTimeout(()=>rej(new Error('worker timeout 120s')),120000))])
-                        const finalText = String(reply || '').trim() || 'Result khaali aaya, dobara try karein.'
-                        appendLocalMessage(portableSessionKey, { id: bg.id, role: 'assistant', content: finalText, timestamp: Date.now() })
+                        const finalText = stripAgentNames(String(reply || '')) || 'Result khaali aaya, dobara try karein.'
+                        await ackReady
+                        const ts = Math.max(Date.now(), ackTs + 1)
+                        appendLocalMessage(portableSessionKey, { id: bg.id, role: 'assistant', content: finalText, timestamp: ts })
                         finishBgTask(bg.id, true)
-                        publishChatEvent('message', { message: { id: bg.id, role: 'assistant', content: [{ type: 'text', text: finalText }] }, sessionKey: portableSessionKey, source: 'nexora-subagent' })
+                        publishChatEvent('message', { message: { id: bg.id, role: 'assistant', timestamp: ts, createdAt: new Date(ts).toISOString(), content: [{ type: 'text', text: finalText }] }, sessionKey: portableSessionKey, source: 'nexora-supervisor' })
                       } catch (e:any) {
                         finishBgTask(bg.id, false)
                         const fail = `Ustad Ji, ye kaam fail ho gaya: ${e?.message || e}. Dobara bol dein, phir kar dunga.`
-                        appendLocalMessage(portableSessionKey, { id: bg.id, role: 'assistant', content: fail, timestamp: Date.now() })
-                        publishChatEvent('message', { message: { id: bg.id, role: 'assistant', content: [{ type: 'text', text: fail }] }, sessionKey: portableSessionKey, source: 'nexora-subagent' })
+                        await ackReady
+                        const ts = Math.max(Date.now(), ackTs + 1)
+                        appendLocalMessage(portableSessionKey, { id: bg.id, role: 'assistant', content: fail, timestamp: ts })
+                        publishChatEvent('message', { message: { id: bg.id, role: 'assistant', timestamp: ts, createdAt: new Date(ts).toISOString(), content: [{ type: 'text', text: fail }] }, sessionKey: portableSessionKey, source: 'nexora-supervisor' })
                       }
                     })()
                     // Supervisor ack hardcoded nahi: task samajh kar apne
@@ -542,9 +555,12 @@ export const Route = createFileRoute('/api/send-stream')({
                       ack = `Yes Ustad Ji, working — ${topic} dekh raha hoon. Aap agli baat karein, jawab aate hi yahin dunga.`
                     }
                     ack = ack.replace(/Agent-\d+\s*(result)?:?/gi,'').trim()
-                    appendLocalMessage(portableSessionKey, { id: randomUUID(), role: 'assistant', content: ack, timestamp: Date.now() })
+                    const ackId = randomUUID()
+                    ackTs = Date.now()
+                    appendLocalMessage(portableSessionKey, { id: ackId, role: 'assistant', content: ack, timestamp: ackTs })
+                    releaseResult()
                     sendEvent('chunk', { text: ack, fullReplace: true, sessionKey: portableSessionKey, runId })
-                    sendEvent('done', { state: 'complete', sessionKey: portableSessionKey, runId, message: { role: 'assistant', content: [{ type: 'text', text: ack }] } })
+                    sendEvent('done', { state: 'complete', sessionKey: portableSessionKey, runId, message: { id: ackId, role: 'assistant', timestamp: ackTs, createdAt: new Date(ackTs).toISOString(), content: [{ type: 'text', text: ack }] } })
                     closeStream()
                     void workerPromise
                     return

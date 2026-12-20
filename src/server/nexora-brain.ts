@@ -163,7 +163,11 @@ export async function runDueSchedules(now = Date.now()) {
     }
     try {
       const { appendLocalMessage } = await import('./local-session-store')
-      appendLocalMessage('main', { id: 'sched-' + sch.id + '-' + now, role: 'assistant', content: result, timestamp: now })
+      const msgId = 'sched-' + sch.id + '-' + now
+      appendLocalMessage('main', { id: msgId, role: 'assistant', content: result, timestamp: now })
+      // Follow-up khud chat mein foran aaye, refresh ka intezar nahi.
+      const { publishChatEvent } = await import('./chat-event-bus')
+      publishChatEvent('message', { message: { id: msgId, role: 'assistant', timestamp: now, createdAt: new Date(now).toISOString(), content: [{ type: 'text', text: result }] }, sessionKey: 'main', source: 'nexora-schedule' })
     } catch {}
     sch.last_run = new Date(now).toISOString(); sch.runs = (sch.runs || 0) + 1
     if (sch.interval_min) sch.next_run = new Date(now + sch.interval_min * 60_000).toISOString()
