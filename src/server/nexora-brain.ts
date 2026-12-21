@@ -815,6 +815,36 @@ function participantNote(c:any):{note:string;sentinel:number;hasName:boolean}{
   if(idOnly.length) return {note:`participants ke naam tool data mein nahi aaye (sirf IDs: ${idOnly.join(', ')}) — naam invent sakht band`,sentinel,hasName:false}
   return {note:'participants ke naam tool data mein nahi aaye — naam invent sakht band',sentinel,hasName:false}
 }
+// Participant IDs se asal naam resolve (2026-12-21 screenshot: sirf IDs
+// aaye, naam nahi — GET_USER_INFO ig_user_id se username milta hai).
+export function igParticipantIds(...ress:any[]):string[]{
+  const ids:string[]=[]
+  const push=(v:any)=>{ const id=String(v??'').trim(); if(id&&!isSentinelVal(id)&&!ids.includes(id)) ids.push(id) }
+  for(const res of ress){
+    const data=res?.data??res
+    for(const c of sortedConversations(res).slice(0,1)) for(const pt of convParticipants(c)) push(pt?.id)
+    const c=data?.data&&!Array.isArray(data.data)?data.data:data
+    if(c&&typeof c==='object') for(const pt of convParticipants(c)) push(pt?.id)
+    for(const m of unwrapList(data,['messages','items','results']).slice(0,10)) push(m?.from?.id||m?.sender?.id)
+  }
+  return ids.slice(0,4)
+}
+export function igOwnId(res:any):string{
+  const d=res?.data??res; const c=d?.data&&!Array.isArray(d.data)?d.data:d
+  const id=String(c?.id||c?.user_id||c?.ig_user_id||'').trim()
+  return id&&!isSentinelVal(id)?id:''
+}
+export function igUsernameOf(res:any):string{
+  const d=res?.data??res; const c=d?.data&&!Array.isArray(d.data)?d.data:d
+  const u=String(c?.username||c?.name||'').trim().replace(/^@/,'')
+  return u&&!isSentinelVal(u)?u:''
+}
+export function resolvedParticipantsNote(rows:Array<{id:string;username?:string;error?:string}>,ownId:string):string{
+  const parts=rows.map(r=>r.username?`@${r.username} (id ${r.id}${ownId&&r.id===ownId?', ye owner ka apna account hai':''})`:`id ${r.id} ka naam resolve nahi hua (${r.error||'username tool data mein nahi aaya'}) — is ka naam invent mat karo`)
+  const other=rows.find(r=>r.username&&(!ownId||r.id!==ownId))
+  return `RESOLVED PARTICIPANTS (IDs se asal naam fetch kiye): ${parts.join(', ')}.${other?` SAB SE LAST CONVERSATION KA NAAM exact yahi hai: @${other.username}. Owner naam poochhe to yahi bolo, sirf IDs wala purana limit jawab ab mat do.`:''}`
+}
+export const isApprovalPhrase=(t:string)=>/^(allow( karo| kar do)?|haan( kar do| karo)?|kar do|yes|ok kar do|theek hai kar do)[.!]?$/i.test(t.trim())||/approval\s*(dy|de|dediya|de diya)|approved|allow kar diya|send\s*(krdo|kar do|kardo)|bhej\s*(do|dena)/i.test(t)
 function summarizeConversations(res:any):string{
   const data=res?.data??res
   const raw=unwrapList(data,['conversations','items','results'])
@@ -1274,13 +1304,15 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
     // Ask -> owner approval follow-up: "allow karo/haan kar do" pichli write
     // request ko hi execute kare (deny phir bhi block). Asal request history se.
     let approvedFollowUp = false; let effRaw = text
-    if (!writeIntent && /^(allow( karo| kar do)?|haan( kar do| karo)?|kar do|yes|ok kar do|theek hai kar do)[.!]?$/i.test(text.trim())) {
+    // "Approval dy diya, send krdo" bhi approval hai (2026-12-21 loop bug:
+    // ye phrase match nahi hota tha, supervisor phir approval mangta tha).
+    if (isApprovalPhrase(text) && !/["“][^"”]{2,}["”]/.test(text)) {
       // Stale-haan band: approval sirf tab jab FORAN pichla assistant
       // message approval/Allow maang raha tha. Purani write request par
       // aam "haan" ab execute nahi karegi.
       const prevAssistant = [...messages].slice(0,-1).reverse().find((m:any)=>m.role==='assistant' && typeof m.content==='string')
-      const approvalPending = Boolean(prevAssistant && /allow karun|allow karo|permission|approval|kar dun\?/i.test(String(prevAssistant.content)))
-      const prevUser = approvalPending ? [...messages].slice(0,-1).reverse().find((m:any)=>m.role==='user' && typeof m.content==='string' && /\b(post|publish|send|bhej|upload|reply|draft|banao|lagao)\b/i.test(m.content)) : null
+      const approvalPending = Boolean(prevAssistant && /allow karun|allow karo|permission|approval|kar dun\?|confirmation|bhejne|sent/i.test(String(prevAssistant.content)))
+      const prevUser = approvalPending ? [...messages].slice(0,-1).reverse().find((m:any)=>m.role==='user' && typeof m.content==='string' && /\b(post|publish|send|bhej|upload|reply|draft|banao|lagao)\b|isi ko/i.test(m.content)) : null
       if (prevUser) { approvedFollowUp = true; writeIntent = true
         extra += `\nOWNER APPROVED pichli write request: "${String(prevUser.content).slice(0,300)}". Permission Ask thi, owner ne allow kar diya — ab execute hoga (Deny ho to phir bhi block).`
         // effective text platform detection ke liye prev request use karo
@@ -1312,7 +1344,48 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
     const toolNote = (tool:string,res:any)=>{ const s=summarizeTool(tool,res)
       return s.startsWith('SAMPLE/SENTINEL') ? `\nCOMPOSIO ${tool} (sample/sentinel data, real BILKUL nahi): ${s}` : `\nCOMPOSIO ${tool} (real data, answer from this only): ${s}` }
     const followListIntent = /following|followers/i.test(routeText) && /list|naam|username|kon kon|kaun kaun|dikhao/i.test(routeText)
-    if (!writeIntent && !toolsCountIntent) {
+    // Instagram last-conversation reply (2026-12-21 screenshot loop):
+    // "isi ko reply send kro" mein platform naam nahi hota tha, generic
+    // route miss, approval ke baad bhi send nahi hota tha. Ab asal
+    // chain: last conversation -> doosra participant recipient -> naam
+    // resolve -> Ask par ek approval, approval/Allow par asal send.
+    let igReplyHandled = false
+    const igReplyIntent = writeIntent && /reply|isi ko|us ko|message\s+(bhej|send)|dm\s+(bhej|send|karo)/i.test(effText)
+      && /instagram|insta|conversation|isi ko|last/i.test(effText+' '+prevText)
+    if (igReplyIntent) {
+      igReplyHandled = true; routedPlatforms.add('instagram')
+      const replyText = effText.match(/["“]([^"”]{1,500})["”]/)?.[1]?.trim() || ''
+      if (!replyText) extra += '\nIG REPLY: bhejna kya hai wo exact text nahi mila. Owner se sirf message text mango, approval dobara mat mango, send nahi hua.'
+      else try {
+        const [convRes, ownRes] = await Promise.all([
+          composioExecute('INSTAGRAM_LIST_ALL_CONVERSATIONS',{limit:10},'instagram'),
+          composioExecute('INSTAGRAM_GET_USER_INFO',{},'instagram').catch(()=>null),
+        ])
+        const convId = latestConversationId(convRes)
+        const ownId = igOwnId(ownRes)
+        const pids = igParticipantIds(convRes)
+        const recipientId = pids.find(id=>!ownId||id!==ownId) || ''
+        if (!convId || !recipientId) extra += `\nIG REPLY FAILED honestly: last conversation ka recipient resolve nahi hua (conversation_id=${convId||'nahi mila'}, participants=${pids.join(',')||'nahi mile'}, own_id=${ownId||'confirm nahi'}). Send nahi hua, naam/recipient invent mat karo, approval dobara mat mango — exact ye wajah batao.`
+        else {
+          let recipName = ''
+          try { recipName = igUsernameOf(await composioExecute('INSTAGRAM_GET_USER_INFO',{ig_user_id:recipientId},'instagram')) } catch {}
+          const who = recipName ? `@${recipName}` : `participant id ${recipientId} (naam resolve nahi hua, naam invent mat karo)`
+          const perm = load().permissions['instagram']?.write || 'ask'
+          if (perm === 'deny') extra += `\nWRITE BLOCKED: instagram write permission Deny hai, ${who} ko "${replyText}" send nahi hua. Owner ko batao.`
+          else if (perm === 'ask' && !approvedFollowUp) extra += `\nWRITE APPROVAL REQUIRED: instagram last conversation ${who} ko exact ye bhejna hai: "${replyText}". Abhi send nahi hua. Owner se ek line poochho: "Allow karun to abhi ${who} ko ye bhej dun?"`
+          else if (!writeAlive()) extra += '\nIG REPLY SKIPPED: timeout ho gaya tha, send execute nahi kiya. Honestly batao, approval dobara mat mango.'
+          else {
+            const gw = await executeWriteOnce(writeKey(['INSTAGRAM_SEND_TEXT_MESSAGE',recipientId,replyText,turnFp]), 'instagram-send-text',
+              () => composioExecute('INSTAGRAM_SEND_TEXT_MESSAGE',{recipient_id:recipientId,text:replyText},'instagram'))
+            if (gw.duplicate) extra += `\nWRITE EXECUTED INSTAGRAM_SEND_TEXT_MESSAGE (pehle hi is turn par bhej chuka tha — dobara nahi bheja): ${who} ko "${replyText}". Confirm karo, doosri dafa ka dawa mat karo.`
+            else { const res:any = gw.result
+              if (res?.successful === false || res?.error) throw new Error(String(res.error||res.message||JSON.stringify(res)).slice(0,300))
+              extra += `\nWRITE EXECUTED INSTAGRAM_SEND_TEXT_MESSAGE (permission ${approvedFollowUp?'Ask, owner ne approval de diya':'Allow'}): ${who} ko exact "${replyText}" bhej diya, conversation_id=${convId}, result=${JSON.stringify(sanitize(res?.data??res)).slice(0,300)}. Owner ko confirm karo ke bhej diya, approval dobara bilkul mat mango.` }
+          }
+        }
+      } catch(e:any){ extra += `\nWRITE FAILED INSTAGRAM_SEND_TEXT_MESSAGE: ${e.message}. Send nahi hua — exact wajah batao, fake sent kabhi mat bolo, approval dobara mat mango.` }
+    }
+    if (!writeIntent && !toolsCountIntent && !igReplyHandled) {
       // Multi-tool read routing: ek sawal = jitne tools chahiyein, chain
       // IDs ke saath (FB page_id, GitHub repos list, Gmail unread query).
       const jobs: Array<[string,any,string?]> = []
@@ -1345,13 +1418,14 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
       }
       if (jobs.length) {
         const results = await Promise.allSettled(jobs.map(([tool,args])=>composioExecute(tool,args)))
-        let fbPageId = ''; let igConvId = ''; let igConvFailed = false
+        let fbPageId = ''; let igConvId = ''; let igConvFailed = false; let igConvRes:any=null; let igOwnRes:any=null
         results.forEach((r,i)=>{
           const tool=jobs[i][0]
           if (r.status==='fulfilled') {
             extra += toolNote(tool,r.value)
             if (tool==='FACEBOOK_GET_USER_PAGES') fbPageId = String(((r.value as any)?.data?.response_data?.data||[])[0]?.id||'')
-            if (tool==='INSTAGRAM_LIST_ALL_CONVERSATIONS') igConvId = latestConversationId(r.value)
+            if (tool==='INSTAGRAM_LIST_ALL_CONVERSATIONS'){ igConvId = latestConversationId(r.value); igConvRes=r.value }
+            if (tool==='INSTAGRAM_GET_USER_INFO') igOwnRes=r.value
             if (tool==='GMAIL_FETCH_EMAILS' && /unread/i.test(text)) {
               const n=((r.value as any)?.data?.messages||[]).length
               extra += `\nUNREAD COUNT NOTE: ${n>=25?'kam az kam 25 unread hain (fetch cap 25, exact count is tool se nahi milta — "25+" bolo, exact invent mat karo)':`exact ${n} unread hain`}.`
@@ -1372,8 +1446,18 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
               ['INSTAGRAM_GET_CONVERSATION',{conversation_id:igConvId}],
             ]
             const cr = await Promise.allSettled(chain.map(([tool,args])=>composioExecute(tool,args,'instagram')))
-            cr.forEach((r,i)=>{ if (r.status==='fulfilled') extra += toolNote(chain[i][0],r.value)
+            const chainRes:any[]=[]
+            cr.forEach((r,i)=>{ if (r.status==='fulfilled'){ extra += toolNote(chain[i][0],r.value); chainRes.push(r.value) }
               else extra += `\nCOMPOSIO ${chain[i][0]} failed honestly: ${(r.reason as any)?.message||r.reason}. ${chain[i][0]==='INSTAGRAM_LIST_ALL_MESSAGES'?'Message text fetch nahi hua — koi message invent mat karo, sirf conversation list wala asal hissa aur ye ek line limit bolo.':'Participants detail fetch nahi hui — naam invent mat karo.'}` })
+            // IDs se naam resolve karo — sirf IDs de kar rukna band.
+            const pids = igParticipantIds(igConvRes, ...chainRes)
+            if (pids.length) {
+              const rr = await Promise.allSettled(pids.map(id=>composioExecute('INSTAGRAM_GET_USER_INFO',{ig_user_id:id},'instagram')))
+              const rows = rr.map((r,i)=> r.status==='fulfilled'
+                ? { id:pids[i], username:igUsernameOf(r.value) }
+                : { id:pids[i], error:String((r.reason as any)?.message||r.reason).slice(0,160) })
+              extra += `\n${resolvedParticipantsNote(rows, igOwnId(igOwnRes))}`
+            }
           } else if (!igConvFailed) {
             extra += '\nDM MESSAGES FETCH NAHI HUE: conversation list mein koi asal conversation_id nahi mila, is liye messages fetch nahi ho sake. Koi contact ya message invent mat karo, sirf ek line exact limit bolo.'
           } else {
@@ -1391,7 +1475,7 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
     }
     // Generic loop: koi bhi connected app, tool keyword-score se chuno.
     const PLATFORMS: Array<[RegExp,string]> = [[/instagram|insta|\big\b/i,'instagram'],[/facebook|\bfb\b/i,'facebook'],[/gmail|email|mail/i,'gmail'],[/tiktok/i,'tiktok'],[/github|repo/i,'github'],[/youtube/i,'youtube'],[/pinterest/i,'pinterest'],[/linkedin/i,'linkedin'],[/reddit/i,'reddit'],[/slack/i,'slack'],[/notion/i,'notion'],[/shopify/i,'shopify'],[/wordpress/i,'wordpress'],[/telegram/i,'telegram'],[/discord/i,'discord'],[/drive/i,'googledrive'],[/calendar/i,'googlecalendar'],[/sheets?/i,'googlesheets']]
-    const plats = PLATFORMS.filter(([re])=>re.test(isVerifyFollowUp ? routeText : effText)).slice(0,5)
+    const plats = PLATFORMS.filter(([re,slug])=>!(igReplyHandled&&slug==='instagram')&&re.test(isVerifyFollowUp ? routeText : effText)).slice(0,5)
     if (plats.length > 1) extra += `\nMULTI-PLATFORM SEQUENCE (${plats.map(([,x])=>x).join(', ')}): har platform ka result ya exact error alag line mein do, sequence mein koi platform chhodo mat, jis ka data nahi aya us ka exact error/limit bolo — doosri platform ka data us ki jagah invent mat karo.`
     for (const [, slug] of plats) {
       if (toolsCountIntent) continue // count sawal par random tool nahi, sirf asal listed count neeche
