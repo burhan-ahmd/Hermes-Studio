@@ -132,7 +132,7 @@ describe('Instagram DM grounding', () => {
       'Ustad Ji, Instagram DM access nahi hai.\nLast conversation 20 Dec 2026 ko hui, conversation_id=aWdfZAG06abc hai, naam tool data mein nahi aaya.',
       DM_EV, true)
     expect(out).not.toContain('access nahi hai')
-    expect(out).toContain('aWdfZAG06abc')
+    expect(out).not.toContain('aWdfZAG06abc') // internal ID user ko band
   })
   it('asal naam + asal message evidence se rehne deta hai', () => {
     const ev = DM_EV + '\nInstagram DM messages kul 1 fetch hue:\n1. 20 Dec 2026, 10:30 PKT | sender: @real_buyer | "watch ki price kya hai"'

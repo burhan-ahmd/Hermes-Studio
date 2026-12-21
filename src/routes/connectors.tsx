@@ -8,7 +8,7 @@ import { MobilePageHeader } from '@/components/mobile-page-header'
 // green Connected badge, pill Connect button, 2-col mobile grid.
 type App = {
   slug: string; name: string; category: string; description: string
-  logo?: string; tools_count?: number | null; managed_auth?: boolean | null
+  logo?: string; tools_count?: number | null; tools_truncated?: boolean; managed_auth?: boolean | null
   curated?: boolean; connected?: boolean; connection_status?: string | null
   write_permission?: string
 }
@@ -22,6 +22,8 @@ export const Route = createFileRoute('/connectors')({
     const [apps, setApps] = useState<Array<App>>([])
     const [cats, setCats] = useState<Array<string>>([])
     const [total, setTotal] = useState(0)
+    const [warming, setWarming] = useState(false)
+    const toolsReq = useRef(0)
     const [setup, setSetup] = useState<string | null>(null)
     const [loading, setLoading] = useState(true)
     const [q, setQ] = useState('')
@@ -40,7 +42,7 @@ export const Route = createFileRoute('/connectors')({
         const r = await fetch('/api/nexora/catalog')
         const d = await r.json()
         setApps(d.toolkits || []); setCats(d.categories || [])
-        setTotal(d.total || 0)
+        setTotal(d.total || 0); setWarming(Boolean(d.warming))
         setSetup(d.setup_required ? d.setup_message : null)
         // Server warm ho raha ho to popular foran dikhao, full peeche aa jayega.
         if (d.warming && attempt < 6) setTimeout(() => load(attempt + 1), 3000)
@@ -56,15 +58,15 @@ export const Route = createFileRoute('/connectors')({
     }, [])
 
     const filtered = useMemo(() => {
-      const needle = q.trim().toLowerCase()
+      const needle = q.trim().toLowerCase().replace(/[\s_-]+/g, ' ')
       return apps.filter(a =>
         (cat === 'All' || (cat === 'Popular' ? a.curated : a.category === cat)) &&
-        (!needle || a.slug.includes(needle) || a.name.toLowerCase().includes(needle) ||
+        (!needle || a.slug.replace(/[\s_-]+/g, ' ').includes(needle) || a.name.toLowerCase().includes(needle) ||
           a.category.toLowerCase().includes(needle) || a.description.toLowerCase().includes(needle)))
     }, [apps, q, cat])
-    const page = filtered.slice(0, shown)
-    const conn = page.filter(a => a.connected)
-    const rest = page.filter(a => !a.connected)
+    const conn = filtered.filter(a => a.connected)
+    const rest = filtered.filter(a => !a.connected).slice(0, shown)
+    const page = [...conn, ...rest]
 
     const connect = async (slug: string) => {
       setBusy(slug); setMsg('')
@@ -85,9 +87,10 @@ export const Route = createFileRoute('/connectors')({
     const showTools = async (slug: string) => {
       if (toolsFor === slug) { setToolsFor(''); return }
       setToolsFor(slug); setTools([]); setToolsShown(25); setToolsMeta({ count: 0, truncated: false })
+      const req = ++toolsReq.current
       try {
         const r = await fetch(`/api/nexora/tools?toolkit=${encodeURIComponent(slug)}`)
-        const d = await r.json(); setTools(d.tools || [])
+        const d = await r.json(); if (req !== toolsReq.current) return; setTools(d.tools || [])
         setToolsMeta({ count: typeof d.count === 'number' ? d.count : (d.tools || []).length, truncated: Boolean(d.truncated) })
         if (!d.ok) setMsg(d.error || 'Tools load nahi hue')
       } catch { setMsg('Tools load nahi hue') }
@@ -111,7 +114,7 @@ export const Route = createFileRoute('/connectors')({
         </span>
         <b className="line-clamp-2 max-w-full break-words text-[15.5px] leading-tight" style={{ color: 'var(--theme-text)' }}>{a.name}</b>
         <span className="line-clamp-2 text-[11.5px]" style={{ color: 'var(--theme-muted)' }}>
-          {a.category}{a.tools_count ? ` · ${a.tools_count} tools` : ''}{a.managed_auth === false ? ' · own app needed' : ''}
+          {a.category}{a.tools_count ? ` · ${a.tools_count}${a.tools_truncated ? '+' : ''} tools` : ''}{a.managed_auth === false ? ' · own app needed' : ''}
         </span>
         <p className="line-clamp-2 min-h-[2.9em] text-xs leading-relaxed" style={{ color: 'var(--theme-muted)' }}>
           {a.description || 'One-click connect karein, supervisor is app ke tools use karega.'}
@@ -206,7 +209,7 @@ export const Route = createFileRoute('/connectors')({
                 ))}
               </div>
               <p className="m-0 pb-1 text-xs" style={{ color: 'var(--theme-muted)' }}>
-                {`Showing ${page.length} of ${filtered.length} platforms${total ? ` · full Composio catalog: ${total}` : ''} · popular first`}
+                {`Showing ${page.length} of ${filtered.length} platforms${total ? warming ? ' · catalog load ho raha hai…' : ` · full Composio catalog: ${total}` : ''} · popular first`}
               </p>
               {msg && <p className="m-0 pb-1 text-sm" style={{ color: 'var(--theme-muted)' }}>{msg}</p>}
             </div>

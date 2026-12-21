@@ -147,23 +147,46 @@ export async function executeWriteOnce<T>(key: string, label: string, fn: () => 
   try {
     const result = await fn()
     entry.status = 'done'
-    entry.note = (() => { try { return JSON.stringify(result).slice(0, 600) } catch { return '' } })()
+    entry.note = (() => { try { return JSON.stringify(sanitize(result)).slice(0, 600) } catch { return '' } })()
     save(s)
     return { result, duplicate: false }
   } catch (e) {
-    entry.status = 'failed'; entry.note = String((e as any)?.message || e).slice(0, 300); save(s)
+    entry.status = 'failed'; entry.note = redactText((e as any)?.message || e).slice(0, 300); save(s)
     throw e
   }
 }
 
+export function classifyMemory(msg: string): { kind: string; text: string } | null {
+  const m = msg.trim(); if (m.length < 8) return null
+  if (/(bhool jao|forget|memory.*(delete|hatao)|yaad.*hatao)/i.test(m)) return null
+  if (redactText(m) !== m) return null // secret memory mein kabhi nahi
+  const explicit = /(yaad rakho|yaad rakhna|remember|note kar lo)/i.test(m)
+  if (!explicit && (/[?؟]\s*$/.test(m) ||
+      /^(kya|kyun|kaise|kab|kahan|kitn[ae]|kaun|what|why|how|when|where|who|is|are|do|does|can)\b/i.test(m))) return null
+  if (!explicit && /\b(post|publish|draft|send|bhej\w*|upload|reply|comment|check|search|batao|bata do|dikhao|banao|create|likho|delete|hatao|schedule|reminder|job|ping|file|document|list)\b/i.test(m)) return null
+  if (!explicit && /["“][^"”]*["”]/.test(m)) return null
+  const text = m.replace(/^(yaad rakho|yaad rakhna|remember( this| that)?|note kar lo)[:,\s]*/i, '').trim()
+  const kinds: Array<[RegExp, string]> = [
+    [/(galat|ghalat) (hai|tha)|sahi ye hai|aise nahi|dobara (ye )?mat|tumne (ghalat|galat)/i, 'correction'],
+    [/^mujhe\s+.+\s+napasand\s+hai\.?$/i, 'dislike'],
+    [/^mujhe\s+.+\s+pasand\s+hai\.?$/i, 'like'],
+    [/\bI (like|love|dislike|hate)\b/i, 'like'],
+    [/^(mera naam|my name is)\s+\S+/i, 'fact'],
+    [/^main\s+[\w ]{2,40}\s+hoon\.?$/i, 'fact'],
+    [/^(hamesha|always|kabhi nahi|never)\b|rule hai|order hai/i, 'rule'],
+    [/^(?!ye\b|isay\b|isko\b|wo\b).{3,60}\bmat karo\.?$/i, 'dislike'],
+  ]
+  for (const [re, kind] of kinds) if (re.test(text)) return { kind, text: text.slice(0, 300) }
+  if (explicit) return { kind: 'rule', text: text.slice(0, 300) }
+  return null
+}
 export function learnFromMessage(msg: string) {
-  const m = msg.trim(); if (m.length < 8) return
-  // Write commands / quoted post text memory nahi hai (part2 bug: "do not
-  // publish" dislike ban gaya tha). Sirf explicit yaad/remember par seekho.
-  if (/\b(post|publish|draft|send|bhej|upload|reply|comment)\b/i.test(m) && !/yaad rakho|remember/i.test(m)) return
-  if (/["“][^"”]*(do not|don't|mat karo)[^"”]*["”]/i.test(m)) return
-  const kinds: Array<[RegExp,string]> = [[/galat|ghalat|wrong|correction|sahi ye|aise nahi|dobara mat|ye nahi|tumne.*(ghalat|galat)|mistake|bhool gaye/i,'correction'],[/yaad rakho|remember|hamesha|always|kabhi nahi|never|rule hai|order hai/i,'rule'],[/napasand|dislike|mat karo|na karo|don't|do not|zehar lagta/i,'dislike'],[/pasand|like|love|acha lag|bohat acha/i,'like'],[/mera naam|my name|main .* hoon|meri .* hai|my .* is/i,'fact']]
-  for (const [re,kind] of kinds) if (re.test(m)) { const s=load(); if(!s.memory.some(x=>x.text===m)){s.memory.push({id:'mem-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),kind,text:m.slice(0,300),at:new Date().toISOString()} as any); s.memory=s.memory.slice(-200); save(s)} return }
+  const hit = classifyMemory(msg); if (!hit) return
+  const s = load(); const norm = (x: string) => x.trim().toLowerCase()
+  if (s.memory.some((x: any) => norm(x.text) === norm(hit.text))) return
+  s.memory.push({ id: 'mem-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+    kind: hit.kind, text: hit.text, at: new Date().toISOString() } as any)
+  s.memory = s.memory.slice(-200); save(s)
 }
 export function setPermission(toolkit:string, action:string, value:string){ const s=load(); s.permissions[toolkit]={...(s.permissions[toolkit]||{}),[action]:value}; save(s); return s.permissions }
 // Jobs UI preset/custom schedule_display mein aata hai ('every 30m',
@@ -503,7 +526,7 @@ function ensureMemoryIds(s:any){ let changed=false
     if(!MEMORY_KINDS.includes(m.kind)) m.kind='fact'; return m })
   if(changed) save(s); return s.memory }
 export function listMemory(){ const s=load(); return [...ensureMemoryIds(s)].reverse() }
-export function addMemory(text:string, kind='fact'){ const t=String(text||'').trim().slice(0,1000); if(!t) return null
+export function addMemory(text:string, kind='fact'){ const t=String(text||'').trim().slice(0,1000); if(!t||redactText(t)!==t) return null
   const s=load(); ensureMemoryIds(s)
   const hit=s.memory.find((x:any)=>x.text.toLowerCase()===t.toLowerCase()); if(hit) return hit
   const m={id:'mem-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),kind:MEMORY_KINDS.includes(kind)?kind:'fact',text:t,at:new Date().toISOString()}
@@ -753,12 +776,28 @@ const ROUTES: Array<[RegExp,string,any]> = [
 // mein access_token leak risk, Gmail slice pehli email ke HTML par khatam
 // ho kar "latest email" ghalat + verification code jawab mein leak hua.
 // Ab code khud compact, sorted, secret-free summary banata hai.
-const SECRET_KEY=/token|secret|password|passwd|access_?key|api_?key|authorization|cookie|profile_picture|payload|messagetext|headers/i
-function sanitize(v:any,depth=0):any{
-  if(depth>5||v===null||v===undefined) return v
-  if(typeof v==='string') return v.length>300?v.slice(0,300)+'…':v
-  if(Array.isArray(v)) return v.slice(0,20).map(x=>sanitize(x,depth+1))
-  if(typeof v==='object'){ const o:any={}; for(const [k,val] of Object.entries(v)) if(!SECRET_KEY.test(k)) o[k]=sanitize(val,depth+1); return o }
+export function redactText(input:any):string{
+  let t=String(input??'')
+  t=t.replace(/-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?-----END [^-]*PRIVATE KEY-----/g,'[redacted]')
+  t=t.replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi,'$1 [redacted]')
+  t=t.replace(/([?&](?:access_token|refresh_token|id_token|code|auth_code|key|api_key|sig|signature|token|auth|session)=)[^&#\s"']+/gi,'$1[redacted]')
+  t=t.replace(/((?:access_token|refresh_token|id_token|client_secret|private_key|api[_-]?key|x-api-key|auth_code|verification_code|signed_request|session_key|password|secret|token|code|key)\s*["']?\s*[:=]\s*["']?)[^\s"',}&#]+/gi,'$1[redacted]')
+  t=t.replace(/\bEAA[A-Za-z0-9_-]{20,}\b/g,'[redacted]').replace(/\bya29\.[A-Za-z0-9_-]+/g,'[redacted]')
+    .replace(/\b1\/\/[A-Za-z0-9_-]{10,}/g,'[redacted]').replace(/\bAIza[A-Za-z0-9_-]{20,}\b/g,'[redacted]')
+    .replace(/\bGOCSPX-[A-Za-z0-9_-]+/g,'[redacted]').replace(/\beyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,'[redacted]')
+  return t
+}
+const SECRET_NORM=/token|secret|password|passwd|apikey|accesskey|privatekey|authorization|authcode|verificationcode|credential|cookie|signedrequest|session|bearer|jwt|oauth|otp|profilepicture|payload|messagetext|headers/
+const SECRET_EXACT=new Set(['code','key','sig','signature','assertion','pin','refresh','access','proof'])
+export function sanitize(v:any,depth=0,seen=new WeakSet()):any{
+  if(v===null||v===undefined) return v
+  if(typeof v==='string'){ const r=redactText(v); return r.length>300?r.slice(0,300)+'…':r }
+  if(depth>5) return '[truncated]'
+  if(Array.isArray(v)) return v.slice(0,20).map(x=>sanitize(x,depth+1,seen))
+  if(typeof v==='object'){ if(seen.has(v)) return '[circular]'; seen.add(v); const o:any={}
+    for(const [k,val] of Object.entries(v).slice(0,50)){ const nk=k.toLowerCase().replace(/[^a-z0-9]/g,'')
+      if(!SECRET_NORM.test(nk)&&!SECRET_EXACT.has(nk)) o[k]=sanitize(val,depth+1,seen) }
+    return o }
   return v
 }
 const redactCodes=(s:string)=>s.replace(/\b\d{6}\b/g,'******')
@@ -845,6 +884,16 @@ export function resolvedParticipantsNote(rows:Array<{id:string;username?:string;
   return `RESOLVED PARTICIPANTS (IDs se asal naam fetch kiye): ${parts.join(', ')}.${other?` SAB SE LAST CONVERSATION KA NAAM exact yahi hai: @${other.username}. Owner naam poochhe to yahi bolo, sirf IDs wala purana limit jawab ab mat do.`:''}`
 }
 export const isApprovalPhrase=(t:string)=>/^(allow( karo| kar do)?|haan( kar do| karo)?|kar do|yes|ok kar do|theek hai kar do)[.!]?$/i.test(t.trim())||/approval\s*(dy|de|dediya|de diya)|approved|allow kar diya|send\s*(krdo|kar do|kardo)|bhej\s*(do|dena)/i.test(t)
+export const isIgReplyIntent = (t: string, ctx = '') => {
+  const bare = t.replace(/["“][^"”]*["”]/g, ' ')
+  if (/gmail|email|whatsapp|facebook|tiktok/i.test(bare)) return false
+  const deictic = /\b(?:is|us|isi|usi)\s*ko\b|\b(?:isko|usko|isay|usay)\b/i.test(bare)
+  const msg = /\b(?:mesg|msg|message|dm|reply|jawab)\b/i.test(bare)
+  const send = /\b(?:send|bhej\w*)\b/i.test(bare)
+  const intent = /\breply\b/i.test(bare) || (deictic && (msg || send))
+    || (msg && (send || /\b(?:kro|karo|kar do|krdo|kardo)\b/i.test(bare)))
+  return intent && /instagram|insta|\big\b|conversation|last|isko|isi ko/i.test(bare + ' ' + ctx)
+}
 function summarizeConversations(res:any):string{
   const data=res?.data??res
   const raw=unwrapList(data,['conversations','items','results'])
@@ -958,13 +1007,16 @@ export function summarizeTool(tool:string,res:any):string{
 // ho aur jawab success ka dawa kare to wo line bhi girti hai. Kuch na
 // bache to saaf honest limit — fake naam/number kabhi bahar nahi jata.
 export function groundAnswer(answer: string, evidence: string, scoped: boolean): string {
-  let text = String(answer || '')
+  let text = redactText(String(answer || ''))
   // Duplicate sorry band: pehli apology line rahegi, baqi gir jayengi.
   let sorrySeen = false
   text = text.split('\n').filter((l) => {
     if (/\b(sorry|maazrat|maafi)\b/i.test(l)) { if (sorrySeen) return false; sorrySeen = true }
     return true
   }).join('\n')
+  text = text.replace(/[,;]?\s*\bconversation[_ ]?id\s*[:=]\s*[A-Za-z0-9_-]+/gi,'')
+    .replace(/[,;]?\s*\(\s*(?:participant\s+)?id\s*[:=]?\s*[A-Za-z0-9_-]+[^)]*\)/gi,'')
+    .replace(/\bparticipant id\s+[A-Za-z0-9_-]+/gi,'doosra participant').replace(/[ \t]{2,}/g,' ')
   if (!scoped || !text.trim()) return text
   const ev = String(evidence || '')
   const evLow = ev.toLowerCase()
@@ -984,15 +1036,15 @@ export function groundAnswer(answer: string, evidence: string, scoped: boolean):
   // andar gear chhupa kar fake handle pass ho jata tha) — exact token lazmi.
   const evTokens = new Set(evLow.split(/[^a-z0-9._]+/).filter(Boolean))
   const MODEL_RE = /\b(gpt-\d[\w.]*|chatgpt|claude[\w.-]*|gemini[\w.-]*|llama[\w.-]*|qwen[\w./-]*|deepseek[\w./-]*|groq|modelscope|alibaba|dashscope|openai|anthropic|mistral[\w.-]*|gemma[\w.-]*|gpt-oss[\w.-]*)/gi
-  const NAME_STOP = new Set(['ustad','ji','main','side','chat','nexora','pakistan','roman','urdu','english','instagram','facebook','gmail','tiktok','github','youtube','google','watchgearx','connectors','settings','dashboard','memory','sorry','maazrat','assalamualaikum','allah','hafiz','subah','bakhair','owner','allow','deny','ask','write','executed','failed','blocked','draft','created','schedule','verified','deleted','file','tool','data','real','result','status','profile','followers','following','count','total','model','provider','selected','actual','fallback','primary','brain','supervisor','agent','sub-agent','worker','reviewer','monday','tuesday','wednesday','thursday','friday','saturday','sunday','january','february','march','april','may','june','july','august','september','october','november','december','pkt','utc','drive','calendar','sheets','docs','photos','maps','play','store','business','page','pages','studio','modelscope','groq','deepseek','flash','custom','connected','apps','catalog','live','check','fresh','dobara','exact','detail','confirm','nahi','hain','hai','mein','aur','batao','kar','karo','diya','gaya','gayi','ho','ye','yeh','wo','woh','is','us','ab','phir','bhi','sirf','kul','sab','har','ek','do','teen'])
+  const NAME_STOP = new Set(['ustad','ji','main','side','chat','nexora','pakistan','roman','urdu','english','instagram','facebook','gmail','tiktok','github','youtube','google','watchgearx','connectors','settings','dashboard','memory','sorry','maazrat','assalamualaikum','allah','hafiz','subah','bakhair','owner','allow','deny','ask','write','executed','failed','blocked','draft','created','schedule','verified','deleted','file','tool','data','real','result','status','profile','followers','following','count','total','model','provider','selected','actual','fallback','primary','brain','supervisor','agent','sub-agent','worker','reviewer','monday','tuesday','wednesday','thursday','friday','saturday','sunday','january','february','march','april','may','june','july','august','september','october','november','december','pkt','utc','drive','calendar','sheets','docs','photos','maps','play','store','business','page','pages','studio','modelscope','groq','deepseek','flash','custom','connected','apps','catalog','live','check','fresh','dobara','exact','detail','confirm','nahi','hain','hai','mein','aur','batao','kar','karo','diya','gaya','gayi','ho','ye','yeh','wo','woh','is','us','ab','phir','bhi','sirf','kul','sab','har','ek','do','teen','good','morning','evening','night','date','time','waqt','tareekh','last','latest','conversation'])
   const followCtx = /following|followers/i.test(ev)
   // DM context (2026-12-20 bug): fake contact ek akela naam ("Ahmed se
   // baat hui") ya bina @ username, aur ghara hua quoted message, purane
   // checks se pass ho jata tha — @/number/2-naam hi pakre jate thay.
   const dmCtx = /\bdm\b|conversation|inbox|kis se baat|last chat/i.test(ev)
   const dmDataPresent = /SAB SE LAST CONVERSATION|conversation_id=|DM messages kul/.test(ev)
-  const dmNameMissing = /participants ke naam tool data mein nahi|sender naam tool data mein nahi|sender naam sample\/sentinel/.test(ev)
-  const dmAnyName = /participants: @|sender: @/.test(ev)
+  const dmAnyName = /participants: @|sender: @/i.test(ev) || /SAB SE LAST CONVERSATION KA NAAM exact yahi hai: @[a-z0-9._]+/i.test(ev)
+  const dmNameMissing = /participants ke naam tool data mein nahi|sender naam tool data mein nahi|sender naam sample\/sentinel/.test(ev) && !dmAnyName
   const DM_STOP = new Set([...NAME_STOP,'last','latest','akhri','conversation','conversations','message','messages','chat','baat','access','contact','contacts','participant','participants','sender','naam','inbox','limit','detail','confirm','nahi','mila','mili','hue','hui','tha','thi','kal','aaj','sorry','maazrat','business','creator','permission','sample','sentinel','real'])
   const lineBad = (line: string): boolean => {
     if (writeBad && !writeOk && successClaim.test(line) && !/(nahi|nahin|fail|block|allow|permission)/i.test(line)) return true
@@ -1094,7 +1146,7 @@ export function groundAnswer(answer: string, evidence: string, scoped: boolean):
     // Spelled number (five/paanch followers) bhi count context mein check.
     if (COUNT_CTX.test(line)) {
       for (const w of line.toLowerCase().split(/[^a-z]+/)) {
-        const v = SPELLED[w]
+        const v = (w==='do'||w==='ek') ? undefined : SPELLED[w]
         if (v !== undefined && !evNums.has(v) && !evTokens.has(w)) return true
       }
     }
@@ -1107,7 +1159,7 @@ export function groundAnswer(answer: string, evidence: string, scoped: boolean):
   const rest = kept.join('\n').trim()
   if (rest.length < 15)
     return 'Ustad Ji, is ki exact detail tool data se confirm nahi hui, is liye main naam ya number invent nahi karunga. Platform ka naam bata dein ya dobara bol dein, fresh check kar dunga.'
-  return rest + '\n(Kuch detail tool data se confirm nahi hui thi, wo hissa hata diya hai.)'
+  return rest
 }
 
 // Tools-count sawal English + Roman Urdu dono: pehle sirf kitne/count
@@ -1119,20 +1171,21 @@ export const wantsAllConnectorsTools = (text:string) =>
   /each|every|all|tamam|\bsab\b|har\s+(connector|app|platform)/i.test(text)
 // Har connected connector ka asal listed count brain note mein: model
 // sirf yahi exact numbers bole, catalog meta (inflated) kabhi nahi.
-export function toolsCountNote(rows:Array<{slug:string;count?:number;error?:string}>){
+export function toolsCountNote(rows:Array<{slug:string;count?:number;truncated?:boolean;error?:string}>){
   const ok = rows.filter(r=>typeof r.count==='number')
   const total = ok.reduce((a,r)=>a+(r.count||0),0)
+  const capped = ok.some(r=>r.truncated)
   const parts = rows.map(r=>typeof r.count==='number'
-    ? `${r.slug}: ${r.count} tools`
+    ? (r.truncated ? `${r.slug}: ${r.count}+ tools listed (list capped hai, asal kul confirm nahi — exact kul invent mat karo)` : `${r.slug}: ${r.count} tools`)
     : `${r.slug}: count confirm nahi hua (${r.error||'tools list nahi mili'}) — is ka count invent mat karo, exact ye limit bolo`)
-  return `TOOLS COUNT HAR CONNECTOR (Composio tools list gin kar asal listed count, sirf yahi exact bolo, is se zyada/kam invent mat karo): ${parts.join(', ')}${ok.length?`. Kul connected tools: ${total}.`:''}`
+  return `TOOLS COUNT HAR CONNECTOR (Composio tools list gin kar asal listed count, sirf yahi exact bolo, is se zyada/kam invent mat karo): ${parts.join(', ')}${ok.length?(capped?`. Kul kam az kam ${total} listed tools (kuch list capped hai).`:`. Kul connected tools: ${total}.`):''}`
 }
 export async function connectedToolsCounts(slugs?:string[]){
   const on = slugs?.length ? [...new Set(slugs)]
     : [...new Set((await composioAccounts()).filter((a:any)=>a.status==='ACTIVE').map((a:any)=>a.toolkit).filter(Boolean))]
   const settled = await Promise.allSettled(on.map((slug:string)=>composioTools(slug)))
   return settled.map((r,i)=> r.status==='fulfilled' && r.value.ok
-    ? { slug:on[i], count:r.value.count }
+    ? { slug:on[i], count:r.value.count, truncated:Boolean(r.value.truncated) }
     : { slug:on[i], error: r.status==='rejected' ? String((r.reason as any)?.message||r.reason) : (r.value.error||'tools list nahi mili') })
 }
 
@@ -1143,7 +1196,7 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
   const lastUser = [...messages].reverse().find(m=>m.role==='user')
   const text = typeof lastUser?.content==='string'?lastUser.content:Array.isArray(lastUser?.content)?lastUser.content.filter((c:any)=>c?.type==='text').map((c:any)=>c.text).join(' '):''
   if (!text) return { messages, evidence: '', scoped: false }
-  bumpStat('chat'); learnFromMessage(text)
+  bumpStat('chat')
   // Turn fingerprint: wahi turn retry ho to write key wahi, naya turn
   // (history badh gayi) to naya key — jaiz repeat execute hoga.
   const turnFp = writeKey(messages.slice(-8).map((m: any) => [m.role, typeof m.content === 'string' ? m.content : JSON.stringify(m.content).slice(0, 500)]))
@@ -1159,15 +1212,21 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
     extra += '\nCONTEXT TOPIC: pichli baat connectors/connected apps ki thi — jawab usi topic par do.'
   const s = load()
   if (s.memory.length) { const rank:any={correction:0,rule:1,dislike:2,like:3,preference:4,fact:5}
-    const picked=[...s.memory].sort((a:any,b:any)=>(rank[a.kind]??5)-(rank[b.kind]??5)).slice(0,20)
-    extra += `\nLEARNED MEMORY (obey, mistakes se seekho aur dobara mat karo): ${picked.map(x=>`[${x.kind}] ${x.text}`).join(' | ')}` }
+    const words=new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>3))
+    const rel=(x:any)=>x.text.toLowerCase().split(/[^a-z0-9]+/).some((w:string)=>words.has(w))?0:1
+    const seenM=new Set<string>()
+    const picked=[...s.memory].sort((a:any,b:any)=>(rank[a.kind]??5)-(rank[b.kind]??5)||rel(a)-rel(b)||Date.parse(b.at||'')-Date.parse(a.at||''))
+      .filter((x:any)=>{const k=x.text.trim().toLowerCase(); if(seenM.has(k))return false; seenM.add(k); return true}).slice(0,20)
+    let mem=''; for(const x of picked){ const line=`[${x.kind}] ${x.text}`; if(mem.length+line.length>3000)break; mem+=(mem?' | ':'')+line }
+    if(mem) extra += `\nLEARNED MEMORY (obey, mistakes se seekho aur dobara mat karo): ${mem}` }
+  learnFromMessage(text)
   if (composioConfigured() && /connector|connected|instagram|facebook|gmail|tiktok|github|app|tools?\b|how many/i.test(text+' '+prevText)) {
     try { const acc=await composioAccounts(); const on=[...new Set(acc.filter((a:any)=>a.status==='ACTIVE').map((a:any)=>a.toolkit).filter(Boolean))]
       const catN = catalogCache.items.length
       extra += `\nCONNECTED APPS (asal status, isi se jawab do): ${on.length} connected — ${on.join(', ') || 'koi nahi'}.${catN ? ` Catalog mein asal ${catN} apps hain (live count).` : ' Catalog ka kul count is turn mein verify nahi hua — koi count invent mat karo.'}`
       // Har connector ka asal tools count hamesha brain mein (cached
       // list, parallel) — sawal aaye to exact jawab, "pata nahi" band.
-      if (on.length) extra += `\n${toolsCountNote(await connectedToolsCounts(on))}` }
+      if (on.length && !isToolsCountQuestion(text)) extra += `\n${toolsCountNote(await connectedToolsCounts(on))}` }
     catch(e:any){ logError('connectors', e.message); extra += '\nCONNECTED APPS status fetch FAIL ho gaya — koi app connected claim mat karo, saaf bolo status check nahi ho saka.' }
   }
   extra += `\nPakistan time now: ${new Date().toLocaleString('en-GB',{timeZone:'Asia/Karachi'})}`
@@ -1218,9 +1277,13 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
   }
   // memory forget (code se)
   if (/(bhool jao|forget|memory.*(delete|hatao)|yaad.*hatao)/i.test(text)) {
-    const kw = (text.match(/[A-Z]{3,}\d+/)||[])[0] || ''
-    const n = kw ? forgetMemory(kw) : 0
-    extra += `\nMEMORY FORGET by code: ${n} entries removed${kw?` matching ${kw}`:''}. Confirm short, fake kabhi nahi.`
+    const quoted = (text.match(/["“]([^"”]{3,})["”]/) || [])[1]
+    const kw = (text.match(/[A-Z]{3,}\d+/) || [])[0] || quoted ||
+      text.replace(/bhool jao|forget( karo)?|memory se (delete|hatao)|yaad (se )?hatao|wali baat|ko|kar do|karo|please/gi, ' ').replace(/\s+/g, ' ').trim()
+    if (kw.length < 3) extra += `\nMEMORY FORGET NOT DONE: konsi baat bhoolni hai clear nahi — owner se exact baat poochho, bhoolne ka fake confirm bilkul nahi.`
+    else { const n = forgetMemory(kw)
+      extra += n ? `\nMEMORY FORGET by code: ${n} entries removed matching "${kw}". Confirm short.`
+                 : `\nMEMORY FORGET: "${kw}" se matching koi entry nahi mili — bhool gaye ka confirm mat karo, exact yehi batao.` }
   }
   let actionDone = false
   // File/document asal create chat se (Files workspace mein, fake path kabhi nahi)
@@ -1251,7 +1314,7 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
     if (isList) {
       try { const res:any = await composioExecute('GMAIL_LIST_DRAFTS',{max_results:20,verbose:true},'gmail')
         if (res?.successful === false || res?.error) throw new Error(String(res.error||res.message||'').slice(0,300))
-        extra += `\nGMAIL DRAFTS LIST (asal, ids EXACT copy karo hyphen samet): ${JSON.stringify(res).slice(0,3500)}`
+        extra += `\nGMAIL DRAFTS LIST (asal, ids EXACT copy karo hyphen samet): ${JSON.stringify(sanitize(res)).slice(0,3500)}`
       } catch(e:any){ extra += `\nGMAIL DRAFTS LIST FAILED: ${e.message}. Honestly batao.` }
       actionDone = true
     } else
@@ -1275,7 +1338,7 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
         if (dw.duplicate) extra += `\nGMAIL DRAFT DELETED by code (pehle hi delete ho chuka tha is turn par — dobara execute nahi kiya): draft_id=${did}. Confirm karo id ke saath.`
         else { const res:any = dw.result
           if (res?.successful === false || res?.error) throw new Error(String(res.error||res.message||JSON.stringify(res)).slice(0,300))
-          extra += `\nGMAIL DRAFT DELETED by code (permission Allow): draft_id=${did} result=${JSON.stringify(res).slice(0,600)}. Confirm karo id ke saath. Email send nahi hua.` }
+          extra += `\nGMAIL DRAFT DELETED by code (permission Allow): draft_id=${did} result=${JSON.stringify(sanitize(res)).slice(0,600)}. Confirm karo id ke saath. Email send nahi hua.` }
       } catch(e:any){ extra += `\nGMAIL DRAFT DELETE FAILED: ${e.message}. Honestly batao.` }
       actionDone = true
     } else if (isCreate) {
@@ -1298,7 +1361,7 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
     }
   }
   // composio routes: known read direct, generic read/write loop with permission gate
-  const wantsData = isVerifyFollowUp || /follower|following|dm|conversation|inbox|message|post|page|email|mail|profile|stats|kitne|kitny|check|batao|dikhao|connector|connected|connect hai|comment|insight|video|repo|issue|send|bhej|publish|upload|reply|create|draft|allow|tools?\b|how many/i.test(text) || /allow|haan kar do/i.test(text) && /post|draft|publish|send/i.test(prevText) || /connector|instagram/.test(prevText)
+  const wantsData = isVerifyFollowUp || /mesg|msg|follower|following|dm|conversation|inbox|message|post|page|email|mail|profile|stats|kitne|kitny|check|batao|dikhao|connector|connected|connect hai|comment|insight|video|repo|issue|send|bhej|publish|upload|reply|create|draft|allow|tools?\b|how many/i.test(text) || /allow|haan kar do/i.test(text) && /post|draft|publish|send/i.test(prevText) || /connector|instagram/.test(prevText)
   if (wantsData && composioConfigured() && !actionDone) {
     let writeIntent = !isVerifyFollowUp && /\b(post|publish|send|bhej|bhejo|upload|reply|comment karo|create|bana do|banao|draft|delete|hatao|remove|update|likh do|save karo|dm karo|message karo|email karo|lagao|laga do)\b/i.test(text) && !/^(kitne|kitny|check|connected|status|dikhao|batao)\b/i.test(text.trim())
     // Ask -> owner approval follow-up: "allow karo/haan kar do" pichli write
@@ -1324,7 +1387,7 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
     // Read sawal write nahi hai: "latest post dikhao / posts kitni hain"
     // par Ask-approval block ghalat tha. Explicit action verb ho to write.
     if (writeIntent && !approvedFollowUp && /kitne|kitni|kitny|dikhao|batao|check|latest|recent|status|connected|kya hai/i.test(text)
-        && !/lagao|laga do|bhej do|bhejo|publish karo|post karo|upload karo|reply karo|comment karo|dm karo|message karo|email karo|create karo|bana do/i.test(text))
+        && !/lagao|laga do|bhej do|bhejo|publish karo|post karo|upload karo|reply karo|comment karo|dm karo|message karo|email karo|create karo|bana do/i.test(text) && !isIgReplyIntent(text, prevText))
       writeIntent = false
     // Skills setup: har asal connector task se pehle COMPOSIO_SEARCH_TOOLS
     // meta tool — skill plan/pitfalls jawab mein aata hai, supervisor
@@ -1350,8 +1413,8 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
     // chain: last conversation -> doosra participant recipient -> naam
     // resolve -> Ask par ek approval, approval/Allow par asal send.
     let igReplyHandled = false
-    const igReplyIntent = writeIntent && /reply|isi ko|us ko|message\s+(bhej|send)|dm\s+(bhej|send|karo)/i.test(effText)
-      && /instagram|insta|conversation|isi ko|last/i.test(effText+' '+prevText)
+    const igReplyIntent = isIgReplyIntent(effText, prevText)
+    if (igReplyIntent) writeIntent = true
     if (igReplyIntent) {
       igReplyHandled = true; routedPlatforms.add('instagram')
       const replyText = effText.match(/["“]([^"”]{1,500})["”]/)?.[1]?.trim() || ''
@@ -1364,7 +1427,7 @@ export async function enrichWithGrounding(messages:Array<{role:string;content:an
         const convId = latestConversationId(convRes)
         const ownId = igOwnId(ownRes)
         const pids = igParticipantIds(convRes)
-        const recipientId = pids.find(id=>!ownId||id!==ownId) || ''
+        const recipientId = ownId ? (pids.find(id=>id!==ownId) || '') : (pids.length===1 ? pids[0] : '')
         if (!convId || !recipientId) extra += `\nIG REPLY FAILED honestly: last conversation ka recipient resolve nahi hua (conversation_id=${convId||'nahi mila'}, participants=${pids.join(',')||'nahi mile'}, own_id=${ownId||'confirm nahi'}). Send nahi hua, naam/recipient invent mat karo, approval dobara mat mango — exact ye wajah batao.`
         else {
           let recipName = ''
@@ -1858,9 +1921,7 @@ function parseToolkit(t:any){
   const cats = meta.categories || t.categories || []
   const c0 = Array.isArray(cats) ? cats[0] : null
   const category = (c0 && typeof c0==='object' ? c0.name : c0) || meta.category || t.category || 'Catalog'
-  let tools:any = null
-  for (const src of [t,meta]) { for (const k of ['tools_count','tool_count','toolsCount']) if (typeof src?.[k]==='number'){tools=src[k];break} if(tools!==null)break }
-  if (tools===null && Array.isArray(t.tools)) tools = t.tools.length
+  const tools:any = null // catalog meta count inflated hai, source par band
   return { slug, name: t.name || slug.replace(/_/g,' ').replace(/\b\w/g,(c:string)=>c.toUpperCase()),
     category, description: String(meta.description || t.description || '').slice(0,200),
     logo: meta.logo || t.logo || `https://logos.composio.dev/api/${slug}`,
@@ -1899,7 +1960,7 @@ async function composioFullCatalogFresh(){
     if (!batch.length) break
     for (const t of batch){ const it = parseToolkit(t); if (it && !seen.has(it.slug)){ seen.add(it.slug); out.push(it) } }
     cursor = data?.next_cursor || data?.nextCursor || data?.pagination?.next_cursor || data?.pagination?.cursor || null
-    if (!cursor || batch.length < 500) break
+    if (!cursor) break
   }
   if (out.length) catalogCache = { ts: Date.now(), items: out }
   return out
@@ -1927,7 +1988,7 @@ export async function composioCatalog(search=''){
   for (const [slug,name,category,managed,description] of CURATED_APPS){
     const base = { ...(liveBy.get(slug)||{}) }; liveBy.delete(slug)
     list.push({ ...base, slug, name, category, description, managed_auth: managed, curated: true,
-      logo: base.logo || `https://logos.composio.dev/api/${slug}`, tools_count: base.tools_count ?? null })
+      logo: base.logo || `https://logos.composio.dev/api/${slug}`, tools_count: null })
   }
   list.push(...[...liveBy.values()].sort((a:any,b:any)=>a.name.localeCompare(b.name)))
   const perms = load().permissions
@@ -1941,9 +2002,9 @@ export async function composioCatalog(search=''){
   // baqi catalog meta count inflated/unverified hai, show nahi hoga.
   await Promise.allSettled(list.filter((i:any)=>i.connected).map(async (i:any) => {
     const t = await composioTools(i.slug).catch(() => null)
-    i.tools_count = t?.ok ? t.count : null
+    i.tools_count = t?.ok ? t.count : null; i.tools_truncated = Boolean(t?.ok && t.truncated)
   }))
-  for (const i of list) if (!i.connected) i.tools_count = null
+  for (const i of list) if (!i.connected) { i.tools_count = null; i.tools_truncated = false }
   const categories = [...new Set(list.map(i=>i.category).filter(Boolean))].sort()
   const q = search.trim().toLowerCase()
   const shown = q ? list.filter(i=> i.slug.includes(q) || i.name.toLowerCase().includes(q) || i.category.toLowerCase().includes(q) || i.description.toLowerCase().includes(q)) : list
@@ -1965,7 +2026,7 @@ export function bumpStat(kind:'tool'|'web'|'api'|'chat', tool=''){
     if(kind==='chat') st.chat_messages++
     save(s) }catch{}
 }
-export function logError(source:string, message:string){ try{ const s:any=load(); s.errors=s.errors||[]; s.errors.push({source,message:String(message).slice(0,400),at:new Date().toISOString()}); s.errors=s.errors.slice(-50); save(s) }catch{} }
+export function logError(source:string, message:string){ try{ const s:any=load(); s.errors=s.errors||[]; s.errors.push({source,message:redactText(message).slice(0,400),at:new Date().toISOString()}); s.errors=s.errors.slice(-50); save(s) }catch{} }
 export async function nexoraStats(){
   const s:any=load(); const st=statsOf(s)
   let accounts:Array<any>=[], catalogTotal:number|null=null
@@ -1984,12 +2045,14 @@ export async function nexoraStats(){
 }
 const _toolsCache = new Map<string,{at:number,data:any}>()
 export async function composioTools(toolkit:string){
+  if (!/^[a-z0-9_-]+$/i.test(toolkit||'')) return { ok:false, tools:[], count:0, error:'toolkit slug missing' }
   if (!composioConfigured()) return { ok:false, setup_required:true, tools:[], count:0, error:'COMPOSIO_API_KEY env nahi lagi' }
   const hit = _toolsCache.get(toolkit)
   if (hit && Date.now()-hit.at < 600_000) return hit.data
   // Pagination: 500 cap par count adhoora rehta tha (GitHub). Cursor
   // follow karke poori listed list gino, slug dedupe ke saath.
   const seen = new Set<string>(); const tools:any[] = []
+  const seenCursors = new Set<string>()
   let cursor:any = null
   for (let page=0; page<20; page++){
     const params:Record<string,string> = {toolkit_slug:toolkit,limit:'500'}
@@ -2004,8 +2067,10 @@ export async function composioTools(toolkit:string){
         description:String(t.description||'').slice(0,400),
         params:Object.keys(t.input_parameters?.properties||t.parameters?.properties||{}) })
     }
-    cursor = d?.next_cursor || d?.nextCursor || d?.pagination?.next_cursor || d?.pagination?.cursor || null
-    if (!cursor || batch.length < 500) break
+    const next = d?.next_cursor || d?.nextCursor || d?.pagination?.next_cursor || d?.pagination?.cursor || null
+    if (!next) { cursor = null; break }
+    if (seenCursors.has(String(next))) { cursor = next; break }
+    seenCursors.add(String(next)); cursor = next
   }
   // Sach label: page cap (20x500) par rukay to count asal kul nahi —
   // truncated flag UI ko "capped" dikhata hai, 500 ko kul nahi kehta.

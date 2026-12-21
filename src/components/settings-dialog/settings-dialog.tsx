@@ -125,7 +125,7 @@ function Row({
           </p>
         )}
       </div>
-      <div className="flex items-center gap-2">{children}</div>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
     </div>
   )
 }
@@ -210,7 +210,7 @@ function HermesContent() {
       {msg && (
         <div
           className={cn(
-            'rounded-lg px-3 py-2 text-sm font-medium',
+            'break-all rounded-lg px-3 py-2 text-sm font-medium',
             msg.includes('Failed')
               ? 'bg-red-500/15 text-red-400'
               : 'bg-green-500/15 text-green-400',
@@ -223,19 +223,19 @@ function HermesContent() {
       {/* Provider Selection — ek hi system (model-selection) */}
       <div>
         <p className="mb-1 text-xs font-semibold uppercase tracking-wider" style={mutedStyle}>Provider & Model</p>
-        <p className="mb-3 text-[11px]" style={mutedStyle}>
+        <p className="mb-3 break-all text-[11px]" style={mutedStyle}>
           Jo select hai, asal brain wahi chalega. Settings page aur yahan ek hi system hai.
           {actual?.fallback ? ` ⚠ Abhi fallback chal raha hai: ${actual.label || actual.provider} · ${actual.model}` : actual ? ` ✓ Asal mein chal raha hai: ${actual.label || actual.provider} · ${actual.model}` : ' Pehli call par asal model confirm hoga.'}
         </p>
         <div className="space-y-2">
           {providers.map((prov: any) => (
             <div key={prov.id} className="rounded-xl px-3 py-2.5" style={cardStyle}>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className={cn('size-2 rounded-full', prov.connected ? 'bg-green-500' : 'bg-neutral-500')} />
                 <span className="text-sm font-semibold">{prov.label}</span>
                 {activeProvider === prov.id && <span className="text-[10px] font-bold text-indigo-500">✓ SELECTED</span>}
                 {actual?.fallback && actual.provider === prov.id && <span className="text-[10px] font-bold text-amber-600">● ASAL CHAL RAHA</span>}
-                <span className="ml-auto text-[10px]" style={mutedStyle}>{prov.connected ? 'API key connected' : 'Not connected'}</span>
+                <span className="ml-auto shrink-0 text-[10px]" style={mutedStyle}>{prov.connected ? 'API key connected' : 'Not connected'}</span>
               </div>
               {prov.note && <p className="mt-1 text-[11px]" style={mutedStyle}>{prov.note}</p>}
               {prov.models?.length > 0 ? (
@@ -243,7 +243,7 @@ function HermesContent() {
                   {prov.models.map((m: any) => (
                     <button key={m.id} type="button" disabled={!prov.connected}
                       onClick={() => void selectProvider(prov.id, m.id)}
-                      className={cn('rounded-lg px-3 py-1.5 text-xs font-medium transition-all disabled:opacity-50',
+                      className={cn('max-w-full min-w-0 break-all text-left rounded-lg px-3 py-1.5 text-xs font-medium transition-all disabled:opacity-50',
                         activeProvider === prov.id && activeModel === m.id ? 'ring-2 ring-accent-500' : 'hover:brightness-110')}
                       style={cardStyle}>{m.id}</button>
                   ))}
@@ -316,13 +316,13 @@ function HermesContent() {
         </div>
         <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
           <span style={mutedStyle}>Model</span>
-          <span className="font-mono font-medium">{actual?.model || activeModel || '—'}{actual?.fallback ? ' (fallback)' : ''}</span>
+          <span className="min-w-0 break-all font-mono font-medium">{actual?.model || activeModel || '—'}{actual?.fallback ? ' (fallback)' : ''}</span>
           <span style={mutedStyle}>Provider</span>
-          <span className="font-mono font-medium">
+          <span className="min-w-0 break-all font-mono font-medium">
             {providers.find((p: any) => p.id === activeProvider)?.label || activeProvider || '—'}
           </span>
           <span style={mutedStyle}>Config</span>
-          <span className="font-mono font-medium">model-selection (ek system)</span>
+          <span className="min-w-0 break-all font-mono font-medium">model-selection (ek system)</span>
         </div>
       </div>
     </div>
@@ -437,7 +437,7 @@ function _ProfileContent() {
           </div>
         </Row>
         <Row label="Avatar">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <label className="block">
               <input
                 type="file"
